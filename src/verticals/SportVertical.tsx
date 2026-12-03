@@ -1,3 +1,5 @@
+import { eventCardMembership, shouldOpenEventCard } from "../eventCardInteraction";
+import "../event-card-membership.css";
 import { useEffect, useRef, useState } from "react";
 import { CalendarDays, CalendarPlus, Check, ChevronRight, CircleUserRound, Clock3, Bug, Copy, Ellipsis, MapPin, Pencil, ShieldCheck, Sparkles, Thermometer, Ticket, Trash2, Umbrella, UsersRound, Wind, X } from "lucide-react";
 import { getTranslation, localeByLanguage } from "../i18n";
@@ -293,7 +295,7 @@ export function SportActivityCard({ activity, language, onOpen, onJoin, showWeat
   }, [activity.id]);
 
   return (
-    <article className="sport-card compact-sport-card unified-event-card glass-event-card">
+    <article className="sport-card compact-sport-card unified-event-card glass-event-card" data-event-membership={eventCardMembership(isOrganizer, joined)} onClick={(event) => { if (shouldOpenEventCard(event)) onOpen(activity); }} >
       <EventCardArtwork icon={avatar} activity={activity.activity[language]} title={activity.title[language]} />
       <div className="sport-card-top-actions">
         <CardReminderAction activityId={activity.id} date={activity.date} time={activity.time} />
