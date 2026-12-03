@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.108.2";
 import { resolveCityTelegramChatId, resolveCityTelegramPromotionsTopicId, resolveCityTelegramTopicId, resolveCityTelegramTopicIdForKind, resolveCityTelegramUsername, type CityTelegramPublicationKind } from "../../../api/_shared/telegram-city-publication-core.ts";
+import { parseCityPostersSportTeams, resolveCityPostersSportTeamRendererEmblem } from "../../../api/_shared/city-posters-sport-team-emblems.ts";
 import { appendTelegramPostShareButton } from "../../../api/_shared/telegram-event-card.ts";
 import { resolveTelegramUser, type TelegramCallbackUser } from "./activityJoinCallbackBase.ts";
 import { sendCommunicationVerificationRequests } from "./communicationVerification.ts";
@@ -30,10 +31,15 @@ const isTelegramPhotoProcessingFailure=(error:unknown)=>error instanceof Error&&
 const telegramDeleteTerminalPrefix="terminal_telegram_delete:";
 const isTelegramDeleteTerminal=(error:unknown)=>error instanceof Error&&/message (?:can't be deleted|to delete not found)/i.test(error.message);
 const cacheBustedMediaUrl=(url:string,version:string|null|undefined)=>{try{const parsed=new URL(url);parsed.searchParams.set("v",version||"1");return parsed.toString()}catch{return url}};
-const telegramPhotoUpload=async(url:string,version:string)=>{
+const telegramPhotoUpload=async(url:string,version:string,jpegRequired=false)=>{
  const response=await fetch(cacheBustedMediaUrl(url,version),{cache:"no-store"});if(!response.ok)throw new Error(`city_poster_media_fetch_failed:${response.status}`);
  const contentType=(response.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();if(!contentType.startsWith("image/"))throw new Error("city_poster_media_type_invalid");
  const blob=await response.blob();if(blob.size<=0||blob.size>10*1024*1024)throw new Error("city_poster_media_size_invalid");
+ if(jpegRequired){
+  if(contentType!=="image/jpeg"||blob.size<5)throw new Error("city_poster_sport_jpeg_required");
+  const head=new Uint8Array(await blob.slice(0,3).arrayBuffer()),tail=new Uint8Array(await blob.slice(-2).arrayBuffer());
+  if(head[0]!==255||head[1]!==216||head[2]!==255||tail[0]!==255||tail[1]!==217)throw new Error("city_poster_sport_jpeg_invalid");
+ }
  const fallbackFilename=`city-poster.${contentType==="image/png"?"png":contentType==="image/webp"?"webp":"jpg"}`;
  let filename:string;try{const candidate=decodeURIComponent(new URL(url).pathname.split("/").pop()||"");filename=/\.(?:jpe?g|png|webp)$/i.test(candidate)?candidate:fallbackFilename}catch{filename=fallbackFilename}
  return{blob,filename};
@@ -50,7 +56,7 @@ const loadEvent=async(db:SupabaseClient,eventId:string,language:UiLanguage)=>{
  const last=await db.from("city_posters_occurrences").select("starts_at,ends_at,timezone,occurrence_url,venue_id,status").eq("event_id",eventId).in("status",["scheduled","postponed","rescheduled"]).or(`ends_at.gte.${new Date().toISOString()},and(ends_at.is.null,starts_at.gte.${new Date().toISOString()})`).order("starts_at",{ascending:false}).limit(1).maybeSingle();if(last.error)throw last.error;
  let venue:{canonical_name:string|null;address:string|null}|null=null;
  if(e.data.vertical==="sport"&&o.data?.venue_id){const v=await db.from("city_posters_venues").select("canonical_name,address").eq("id",o.data.venue_id).maybeSingle();if(v.error)throw v.error;venue=v.data}
- return {...e.data,title:t?.title||"GO IRL",description:t?.description||"",occurrence:o.data,lastOccurrence:last.data,venue};
+ return {...e.data,title:t?.title||"GO IRL",sportTitle:rows.find(x=>x.language==="cs")?.title||t?.title||"",description:t?.description||"",occurrence:o.data,lastOccurrence:last.data,venue};
 };
 const keyboard=(eventId:string,detailsUrl:string,language:UiLanguage,planned:boolean)=>({inline_keyboard:[[
  {text:copy[language].details,url:detailsUrl},
@@ -70,9 +76,17 @@ export async function publishCityPosterEvent({supabase,telegramApi,eventId,langu
   "b5e9b3bb-99d7-4882-95d8-3eddfae8d895","59372640-639d-41fc-9ab2-a609ebd5a60e",
   "a31ac6a3-c5d3-41a0-8755-c0942d1b4de6",
  ]);
- const isAfishi022SportEvent=event.vertical==="sport"&&afishi022Sports.has(eventId);
+ const isLegacyAfishi022SportEvent=event.vertical==="sport"&&afishi022Sports.has(eventId);
+ const teams=event.city_id==="olomouc"&&event.vertical==="sport"?parseCityPostersSportTeams(event.sportTitle):null;
+ const localHome=event.subcategory==="ice_hockey"?"HC Olomouc":event.subcategory==="football"?"SK Sigma Olomouc":null;
+ // Phase 1: known Olomouc home teams only; never send a text fallback for these matches.
+ const isNewOlomoucSportMatch=Boolean(!isLegacyAfishi022SportEvent&&teams&&localHome&&
+  teams.homeTeamName.toLocaleLowerCase("cs-CZ")===localHome.toLocaleLowerCase("cs-CZ")&&
+  teams.homeTeamName.toLocaleLowerCase("cs-CZ")!==teams.awayTeamName.toLocaleLowerCase("cs-CZ")&&
+  ["scheduled","rescheduled"].includes(event.occurrence.status));
+ const isAfishi022SportEvent=isLegacyAfishi022SportEvent||isNewOlomoucSportMatch;
  const hasPostArtwork=Boolean(event.hero_media_url)||isAfishi022SportEvent;
- const topicSetting=typeof metadata.telegram_topic_kind==="string"?metadata.telegram_topic_kind:"auto";
+ const topicSetting=typeof metadata.telegram_topic_kind==="string"&&metadata.telegram_topic_kind!=="auto"?metadata.telegram_topic_kind:isNewOlomoucSportMatch?"sport":"auto";
  const explicitTopic=["chat","music","culture","sport","outdoor","education","games","kids","festival"].includes(topicSetting)?topicSetting as CityTelegramPublicationKind:null;
  const messageThreadId=topicSetting==="promotions"
   ?resolveCityTelegramPromotionsTopicId(event.city_id)
@@ -98,6 +112,12 @@ export async function publishCityPosterEvent({supabase,telegramApi,eventId,langu
  const reply_markup=keyboard(eventId,eventDetailsUrl,ui,false);
  if(existing.data&&!existing.data.deleted_at){
   const existingChatId=Number(existing.data.telegram_chat_id),messageId=Number(existing.data.telegram_message_id),destinationChanged=existingChatId!==chatId,replacementChatId=destinationChanged?chatId:existingChatId;
+  // Do not assume that a pre-existing Telegram message already contains a photo.
+  // Leave old posts intact; a photo repair or destination move is separately governed.
+  if(isNewOlomoucSportMatch){
+   if(destinationChanged||!Number.isSafeInteger(messageId)||messageId<=0)throw new Error("city_poster_sport_existing_post_requires_review");
+   return{published:true,reused:true,refreshed:false,photoUnverified:true,chatId,messageId} as const;
+  }
   const refreshVersion=new Date().toISOString();
   if(hasPostArtwork){
    const publishedAt=Date.parse(existing.data.published_at||"");
@@ -185,7 +205,18 @@ export async function publishCityPosterEvent({supabase,telegramApi,eventId,langu
   return{published:true,reused:true,refreshed:true,noop,chatId:existingChatId,messageId} as const;
  }
  let sent:{message_id:number};
- if(hasPostArtwork){
+ if(isNewOlomoucSportMatch){
+  if(!teams||!resolveCityPostersSportTeamRendererEmblem(teams.homeTeamName)||!resolveCityPostersSportTeamRendererEmblem(teams.awayTeamName))throw new Error("city_poster_sport_emblem_missing");
+  // Fetch and upload the verified image, avoiding Telegram's ambiguous URL-to-photo fallback.
+  const upload=await telegramPhotoUpload(telegramMediaUrl(event.canonical_slug,ui,true),"olomouc-sport-1",true);
+  const formData=new FormData();
+  formData.set("chat_id",String(chatId));
+  formData.set("photo",upload.blob,upload.filename);
+  formData.set("caption",caption);
+  formData.set("reply_markup",JSON.stringify(reply_markup));
+  if(messageThreadId)formData.set("message_thread_id",String(messageThreadId));
+  sent=await telegramApi<{message_id:number}>("sendPhoto",formData);
+ }else if(hasPostArtwork){
   try{sent=await telegramApi<{message_id:number}>("sendPhoto",{chat_id:chatId,photo:telegramMediaUrl(event.canonical_slug,ui,isAfishi022SportEvent),caption,reply_markup,...(messageThreadId?{message_thread_id:messageThreadId}:{})})}
   catch(error){if(isAfishi022SportEvent||!isTelegramPhotoProcessingFailure(error))throw error;sent=await telegramApi<{message_id:number}>("sendMessage",{chat_id:chatId,text:caption,reply_markup,...(messageThreadId?{message_thread_id:messageThreadId}:{})})}
  }else sent=await telegramApi<{message_id:number}>("sendMessage",{chat_id:chatId,text:caption,reply_markup,...(messageThreadId?{message_thread_id:messageThreadId}:{})});
