@@ -1,6 +1,17 @@
 .glass-event-card[data-event-membership] { cursor: pointer; }
-.glass-event-card[data-event-membership="joined"] { outline: 4px solid #a3d94b; outline-offset: -4px; }
-.glass-event-card[data-event-membership="organizer"] { outline: 4px solid #d5ac55; outline-offset: -4px; }
+.glass-event-card[data-event-membership="joined"] { --event-membership-frame: #a3d94b; }
+.glass-event-card[data-event-membership="organizer"] { --event-membership-frame: #d5ac55; }
+.glass-event-card[data-event-membership="joined"]::after,
+.glass-event-card[data-event-membership="organizer"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  box-sizing: border-box;
+  border: 4px solid var(--event-membership-frame);
+  border-radius: inherit;
+  pointer-events: none;
+}
 .glass-event-card[data-event-membership] .activity-card-footer,
 .glass-event-card[data-event-membership] .sport-card-top-actions,
 .glass-event-card[data-event-membership] .sport-card-members-preview { cursor: default; }
