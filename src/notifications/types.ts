@@ -6,7 +6,7 @@ export type EventNotificationKind =
   | "event_changed" | "event_cancelled" | "social.favorited" | "social.favorite_organizer_event_created"
   | "services.booking_requested" | "services.booking_confirmed" | "services.booking_declined" | "services.booking_cancelled"
   | "services.booking_rescheduled" | "services.waitlist_slot_available"
-  | "post_event.organizer_confirmation" | "post_event.participant_confirmation";
+  | "post_event.organizer_confirmation" | "post_event.participant_confirmation" | "activity.coach_interest";
 
 export type EventNotificationDeliveryKind = EventNotificationKind | "activity.organizer_join_alert";
 
