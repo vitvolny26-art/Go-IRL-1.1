@@ -1,0 +1,6 @@
+.glass-event-card[data-event-membership] { cursor: pointer; }
+.glass-event-card[data-event-membership="joined"] { outline: 2px solid #a3d94b; outline-offset: -2px; }
+.glass-event-card[data-event-membership="organizer"] { outline: 2px solid #d5ac55; outline-offset: -2px; }
+.glass-event-card[data-event-membership] .activity-card-footer,
+.glass-event-card[data-event-membership] .sport-card-top-actions,
+.glass-event-card[data-event-membership] .sport-card-members-preview { cursor: default; }
