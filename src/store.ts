@@ -408,7 +408,7 @@ const normalizeCategoryId = (categoryId: string) => {
 const inferActivityType = (categoryId: string, explicitType?: ActivityType | null): ActivityType =>
   explicitType || (normalizeCategoryId(categoryId) === "sport" ? "sport" : "custom");
 
-const mapActivity = (row: DbActivity, members: DbMember[]): Activity => ({
+const mapActivity = (row: DbActivity, members: DbMember[], joinedCount?: number): Activity => ({
   id: row.id,
   type: activityOverride(row.id).type || inferActivityType(row.category_id, row.activity_type),
   categoryId: normalizeCategoryId(row.category_id),
@@ -423,7 +423,7 @@ const mapActivity = (row: DbActivity, members: DbMember[]): Activity => ({
   participantNote: row.participant_note || activityOverride(row.id).participantNote || undefined,
   price: row.price,
   capacity: row.capacity,
-  participants: members.filter((member) => member.activity_id === row.id && member.status === "joined").length,
+  participants: joinedCount ?? members.filter((member) => member.activity_id === row.id && member.status === "joined").length,
   members: members
     .filter((member) => member.activity_id === row.id)
     .map((member) => ({ userKey: member.user_key, name: member.display_name, status: member.status })),
@@ -605,13 +605,24 @@ export const useAppStore = create<AppState>((set, get) => {
     const memberActivityIds = new Set(members.filter((member) => member.user_key === userKey).map((member) => member.activity_id));
     const visibleRows = rows.filter(isActivityStillVisible).filter((row) => row.visibility === "public" || row.organizer_key === userKey || row.id === invitedActivityId || memberActivityIds.has(row.id));
     const visibleMembers = members;
+    const joinedCounts = new Map<string, number>();
+    for (let offset = 0; offset < visibleRows.length; offset += 200) {
+      const ids = visibleRows.slice(offset, offset + 200).map((row) => row.id);
+      const result = await supabase.rpc("go_irl_activity_joined_counts", { p_activity_ids: ids });
+      if (result.error) throw result.error;
+      for (const count of (result.data || []) as { activity_id: string; joined_count: number }[]) {
+        joinedCounts.set(count.activity_id, count.joined_count);
+      }
+      if (ids.some((id) => !joinedCounts.has(id))) throw new Error("Activity occupancy unavailable");
+    }
+    if (getUserKey() !== userKey) return;
 
     set({
       organizerHistory: historyResult.history,
       organizerHistoryError: historyResult.failed,
       participantHistory: participantResult.history,
       participantHistoryError: participantResult.failed,
-      activities: visibleRows.map((row) => mapActivity(row, visibleMembers)),
+      activities: visibleRows.map((row) => mapActivity(row, visibleMembers, joinedCounts.get(row.id))),
       joinedIds: members.filter((member) => member.user_key === userKey && member.status === "joined").map((member) => member.activity_id),
       waitingIds: members.filter((member) => member.user_key === userKey && member.status === "waiting").map((member) => member.activity_id),
       pendingIds: members.filter((member) => member.user_key === userKey && member.status === "pending").map((member) => member.activity_id),
