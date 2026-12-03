@@ -34,7 +34,7 @@ export class EventNotificationDispatcher {
   constructor(private readonly options: EventNotificationDispatcherOptions) { this.fetchImpl = options.fetchImpl ?? fetch; this.now = options.now ?? (() => new Date()); }
 
   private async activityShareCard(delivery: EventNotificationDelivery) {
-    if (delivery.kind === "social.favorited" || delivery.kind.startsWith("services.")) return null;
+    if (delivery.kind === "activity.coach_interest" || delivery.kind === "social.favorited" || delivery.kind.startsWith("services.")) return null;
     const eventId = delivery.payload.eventId || delivery.activityId; if (!eventId) return null;
     try {
       const card = await loadTrustedTelegramEventCard(eventId, delivery.language);
@@ -93,6 +93,7 @@ export class EventNotificationDispatcher {
   }
 
   async send(delivery: EventNotificationDelivery): Promise<EventNotificationOutcome> {
+    if (delivery.kind === "activity.coach_interest" && delivery.provider !== "telegram") return { status: "cancelled", reason: "coach_interest_requires_telegram" };
     const messageDelivery = delivery.provider === "telegram" ? await this.postEventDelivery(delivery) : delivery;
     const postEventCleanup = messageDelivery.payload.postEventStage === "organizer_cleanup"
       || messageDelivery.payload.postEventStage === "participant_cleanup";
