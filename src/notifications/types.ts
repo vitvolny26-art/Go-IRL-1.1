@@ -6,9 +6,9 @@ export type EventNotificationKind =
   | "event_changed" | "event_cancelled" | "social.favorited" | "social.favorite_organizer_event_created"
   | "services.booking_requested" | "services.booking_confirmed" | "services.booking_declined" | "services.booking_cancelled"
   | "services.booking_rescheduled" | "services.waitlist_slot_available"
-  | "post_event.organizer_confirmation" | "post_event.participant_confirmation" | "activity.coach_interest";
+  | "post_event.organizer_confirmation" | "post_event.participant_confirmation";
 
-export type EventNotificationDeliveryKind = EventNotificationKind | "activity.organizer_join_alert";
+export type EventNotificationDeliveryKind = EventNotificationKind | "activity.organizer_join_alert" | "activity.coach_interest";
 
 export type EventNotificationPayload = {
   eventId?: string; title?: Partial<Record<UserLanguage, string>>; activity?: Partial<Record<UserLanguage, string>>; date?: string; time?: string;
