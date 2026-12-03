@@ -37,8 +37,8 @@ begin
  select pg_get_functiondef('public.go_irl_claim_event_notifications(text[],integer,integer)'::regprocedure) into d;
  if position('activity.coach_interest' in d)=0 then
  n := replace(d, 'notification.kind = ''activity.organizer_join_alert''', 'notification.kind in (''activity.organizer_join_alert'', ''activity.coach_interest'')');
- n := replace(n, '''activity.organizer_join_alert''', '''activity.organizer_join_alert'', ''activity.coach_interest''');
- n := replace(n, '''activity.coach_interest'', ''activity.coach_interest''', '''activity.coach_interest''');
+ n := regexp_replace(n, '(''post_event.participant_confirmation'',[[:space:]]*''activity.organizer_join_alert'')', '\1, ''activity.coach_interest''', 'g');
+ if n not like '%notification.kind in (''activity.organizer_join_alert'', ''activity.coach_interest'')%' then raise exception 'private_telegram_guard_missing'; end if;
  if n=d then raise exception 'notification_claim_contract_changed'; end if;
  execute n;
  end if;
