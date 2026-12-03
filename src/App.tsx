@@ -1,3 +1,5 @@
+import { eventCardMembership, shouldOpenEventCard } from "./eventCardInteraction";
+import "./event-card-membership.css";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type TouchEvent as ReactTouchEvent } from "react";
 import {
   ArrowLeft,
@@ -2695,7 +2697,7 @@ function GenericActivityCard({ activity, language, onOpen, onJoin }: { activity:
     };
   }, [activity.id]);
   return (
-    <article className="activity-card sport-card compact-sport-card unified-event-card glass-event-card">
+    <article className="activity-card sport-card compact-sport-card unified-event-card glass-event-card" data-event-membership={eventCardMembership(isOrganizer, joined)} onClick={(event) => { if (shouldOpenEventCard(event)) onOpen(activity); }} >
       <EventCardArtwork icon={avatar} activity={activity.activity[language]} title={activity.title[language]} />
       <div className="sport-card-top-actions">
         {pendingRequestCount > 0 ? (
