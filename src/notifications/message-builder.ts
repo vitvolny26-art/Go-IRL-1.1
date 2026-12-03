@@ -1,10 +1,10 @@
 import { organizerSurveyCopy } from "../../api/_shared/post-event-organizer-survey.js";
 import { contentLanguageForUserLanguage, type UserLanguage } from "../userLanguage.js";
 import { buildOrganizerFeedbackText } from "./organizer-feedback.js";
-import type { EventNotificationDelivery, EventNotificationKind } from "./types.js";
+import type { EventNotificationDelivery, EventNotificationDeliveryKind } from "./types.js";
 
 type NotificationCopy = {
-  headings: Partial<Record<EventNotificationKind, string>>;
+  headings: Partial<Record<EventNotificationDeliveryKind, string>>;
   organizerLabel: string;
   changedLabel: string;
   waitlistDisclaimer: string;
