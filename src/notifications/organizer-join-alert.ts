@@ -24,5 +24,5 @@ export const buildOrganizerJoinAlertText = (delivery: EventNotificationDelivery)
   const names = delivery.payload.participantNames;
   if (!Array.isArray(names)) return message;
   const safeNames = names.filter((name): name is string => typeof name === "string" && name.trim().length > 0);
-  return `${message}\\n${rosterLabel[delivery.language]}:\\n${safeNames.map((name, index) => `${index + 1}. ${name.trim()}`).join("\\n") || "—"}`;
+  return `${message}\n${rosterLabel[delivery.language]}:\n${safeNames.map((name, index) => `${index + 1}. ${name.trim()}`).join("\n") || "—"}`;
 };
