@@ -1,3 +1,4 @@
+import { uniqueEventsById } from "./uniqueEventsById";
 import { eventCardMembership, shouldOpenEventCard } from "./eventCardInteraction";
 import "./event-card-membership.css";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type TouchEvent as ReactTouchEvent } from "react";
@@ -919,16 +920,7 @@ function DiscoverView({ language, onOpen, onJoin, focusedActivityId }: { languag
   weekLimit.setDate(now.getDate() + 7);
   const weekLimitDate = weekLimit.toISOString().slice(0, 10);
   const displayedIds = new Set<string>();
-  const uniqueSection = (candidates: Activity[], limit = Infinity) => {
-    const result: Activity[] = [];
-    for (const activity of candidates) {
-      if (result.length >= limit) break;
-      if (displayedIds.has(activity.id)) continue;
-      displayedIds.add(activity.id);
-      result.push(activity);
-    }
-    return result;
-  };
+  const uniqueSection = (candidates: Activity[], limit = Infinity) => uniqueEventsById(candidates, displayedIds, limit);
   const interestMatches = uniqueSection(favoriteTerms.length
     ? recommended.filter((activity) => matchesActivityInterest(activity, favoriteTerms, language))
     : recommended, favoriteTerms.length ? 8 : 4);
@@ -1274,7 +1266,7 @@ function ExploreView({ language, onOpen, onJoin }: { language: Language; onOpen:
   const now = useMemo(() => new Date(), []);
   const cityActivities = activities.filter((item) => item.cityId === selectedCityId);
   const categoryActivities = selectedCategory ? cityActivities.filter((item) => item.categoryId === selectedCategory) : cityActivities;
-  const filtered = applyDiscoverFilters(searchActivities(categoryActivities, query, language), activeFilters, language, now);
+  const filtered = uniqueEventsById(applyDiscoverFilters(searchActivities(categoryActivities, query, language), activeFilters, language, now));
   const filterOptions: Array<{ id: DiscoverFilter; label: string }> = [
     { id: "today", label: t.today },
     { id: "tomorrow", label: t.tomorrow },
