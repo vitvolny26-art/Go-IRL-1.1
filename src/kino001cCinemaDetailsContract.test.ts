@@ -33,7 +33,7 @@ describe("Kino001C Cinema full details page", () => {
   });
 
   it("uses the date range as the calendar trigger and preserves per-day screening counts", () => {
-    expect(details).toContain("screeningPeriodLabel(futureRows(group.rows), language)");
+    expect(details).toContain("cinemaScreeningPeriodLabel(row.screening_period, localeByLanguage[language])");
     expect(details).toContain("setCalendarOpen(true)");
     expect(catalog).toContain("dateSet.has(date)");
     expect(catalog).toContain('<small>{rowsForDate(group, date).length || ""}</small>');
