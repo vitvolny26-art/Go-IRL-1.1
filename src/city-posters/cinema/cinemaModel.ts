@@ -1,6 +1,27 @@
 export type CinemaPosterTimeFilter = "now" | "today" | "tomorrow" | "weekend";
 
+export type CinemaScreeningPeriod = { first_screening_date: string; last_screening_date: string };
+
+export function cinemaScreeningPeriodLabel(period: CinemaScreeningPeriod | null | undefined, locale: string) {
+  const parse = (value: unknown) => {
+    if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+    const date = new Date(`${value}T12:00:00Z`);
+    return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value ? date : null;
+  };
+  const first = parse(period?.first_screening_date);
+  const last = parse(period?.last_screening_date);
+  if (!first || !last || first > last) return "";
+  const formatter = new Intl.DateTimeFormat(locale, {
+    day: "numeric",
+    month: "long",
+    ...(first.getUTCFullYear() !== last.getUTCFullYear() ? { year: "numeric" } : {}),
+    timeZone: "UTC",
+  });
+  return first.getTime() === last.getTime() ? formatter.format(first) : formatter.formatRange(first, last);
+}
+
 export type CityPosterCinemaRow = {
+  screening_period?: CinemaScreeningPeriod;
   screening_id: string;
   movie_id: string;
   cinema_id: string;

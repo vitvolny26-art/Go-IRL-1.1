@@ -20,6 +20,7 @@ import { getCurrentUserKey } from "../../authSession";
 import type { Language } from "../../types";
 import {
   cinemaScreeningActionUrl,
+  cinemaScreeningPeriodLabel,
   cinemaStringList,
   groupCinemaPosterMovies,
   selectCinemaPosterRows,
@@ -224,28 +225,6 @@ const formatDurationLabel = (minutes: number | null, language: Language) => {
     unitDisplay: "short",
   }).format(value).replace(/\./g, "");
   return [hours ? unit(hours, "hour") : "", remainder ? unit(remainder, "minute") : ""].filter(Boolean).join(" ");
-};
-
-const formatCardDate = (dateKey: string, language: Language) => new Intl.DateTimeFormat(localeByLanguage[language], {
-  day: "numeric",
-  month: "short",
-}).format(new Date(`${dateKey}T12:00:00`)).replace(/(\D)\.$/, "$1");
-
-const screeningPeriodLabel = (rows: CityPosterCinemaRow[], language: Language) => {
-  const dates = [...new Set(rows.map((row) => row.local_date).filter(Boolean))].sort();
-  if (!dates.length) return "";
-  const first = formatCardDate(dates[0], language);
-  const last = formatCardDate(dates[dates.length - 1], language);
-  if (first === last) return first;
-  if (language === "ru") {
-    if (dates[0].slice(0, 7) === dates[dates.length - 1].slice(0, 7)) {
-      const month = new Intl.DateTimeFormat("ru-RU", { month: "long" })
-        .format(new Date(`${dates[dates.length - 1]}T12:00:00`));
-      return `с ${Number(dates[0].slice(-2))} по ${Number(dates[dates.length - 1].slice(-2))} ${month}`;
-    }
-    return `с ${first} по ${last}`;
-  }
-  return `${first} — ${last}`;
 };
 
 // Runtime guard for Telegram/WebView cases where the extracted Cinema stylesheet is not applied.
@@ -471,7 +450,7 @@ function CinemaMovieDetails({
   const audioLanguages = audioLanguageLabel(dayRows);
   const subtitleLanguages = subtitleLanguageLabel(dayRows);
   const versions = versionTypeLabel(dayRows);
-  const screeningPeriod = screeningPeriodLabel(futureRows(group.rows), language);
+  const screeningPeriod = cinemaScreeningPeriodLabel(row.screening_period, localeByLanguage[language]);
   const director = String(row.director || "").trim();
   const cast = cinemaStringList(row.lead_actors).slice(0, 5);
   const detailsPosterUrl = highQualityPosterUrl(row.poster_url);
@@ -521,7 +500,7 @@ function CinemaMovieDetails({
         </section>
       </main>
       <footer className="cinema-details-sticky-actions">
-        <div><CalendarDays /><span><small>{t.date}</small><strong>{screeningPeriod || formatDate(selectedDate, language)}</strong></span></div>
+        <div><CalendarDays /><span><small>{t.date}</small><strong>{screeningPeriod || t.chooseDate}</strong></span></div>
         <button className={planned ? "is-planned" : ""} type="button" onClick={onPlan}>{planned ? <Check /> : <CalendarCheck />}{planned ? t.planned : t.wantToGo}</button>
       </footer>
       {calendarOpen ? <CinemaDateCalendar group={group} language={language} selectedDate={selectedDate} onSelect={onDateChange} onClose={() => setCalendarOpen(false)} /> : null}
@@ -566,7 +545,7 @@ function CatalogMovieCard({
   const duration = formatDurationLabel(row.duration_minutes, language);
   const audioLanguages = audioLanguageLabel(weekRows);
   const subtitleLanguages = subtitleLanguageLabel(weekRows);
-  const screeningPeriod = screeningPeriodLabel(futureRows(group.rows), language);
+  const screeningPeriod = cinemaScreeningPeriodLabel(row.screening_period, localeByLanguage[language]);
   const languageSummary = [audioLanguages, subtitleLanguages].filter(Boolean).join(" · ");
   const posterUrl = highQualityPosterUrl(row.poster_url);
   const togglePlan = () => onTogglePlan(group.movieId, selectedDate, planned);
@@ -588,7 +567,7 @@ function CatalogMovieCard({
       </div>
       <div className="cinema-for-you-bottom-panel">
         <button className="cinema-for-you-meta" type="button" onClick={() => setCalendarOpen(true)}>
-          <CalendarDays /><span><small>{t.date}</small><strong>{screeningPeriod || formatDate(selectedDate, language)}</strong></span>
+          <CalendarDays /><span><small>{t.date}</small><strong>{screeningPeriod || t.chooseDate}</strong></span>
         </button>
         <div className="cinema-for-you-meta"><span><small>{t.language}</small><strong>{languageSummary || "—"}</strong></span></div>
         <div className="cinema-for-you-actions">
@@ -639,7 +618,7 @@ function ForYouMovieCard({
   const duration = formatDurationLabel(row.duration_minutes, language);
   const nextScreening = weekRows[0] || row;
   const nextScreeningLanguage = displayLanguageCode(nextScreening.audio_language);
-  const screeningPeriod = screeningPeriodLabel(futureRows(group.rows), language);
+  const screeningPeriod = cinemaScreeningPeriodLabel(row.screening_period, localeByLanguage[language]);
   const weekVenueNames = [...new Set(
     weekRows
       .map((item) => item.cinema_name)
@@ -680,7 +659,7 @@ function ForYouMovieCard({
         <span>{genres[0] || "—"}</span>
       </div>
       <div className="cinema-for-you-bottom-panel">
-        <button className="cinema-for-you-meta cinema-for-you-date-meta" type="button" onClick={() => { setVenuesOpen(false); setCalendarOpen(true); }}><CalendarDays /><span><small>{screeningPeriod || formatDate(selectedDate, language)}</small><span className="cinema-screening-time-language"><strong>{nextScreening.local_time}</strong>{nextScreeningLanguage ? <small>{nextScreeningLanguage}</small> : null}</span></span></button>
+        <button className="cinema-for-you-meta cinema-for-you-date-meta" type="button" onClick={() => { setVenuesOpen(false); setCalendarOpen(true); }}><CalendarDays /><span><small>{screeningPeriod || t.chooseDate}</small><span className="cinema-screening-time-language"><strong>{nextScreening.local_time}</strong>{nextScreeningLanguage ? <small>{nextScreeningLanguage}</small> : null}</span></span></button>
         <button className="cinema-for-you-meta cinema-for-you-venues-toggle" type="button" aria-expanded={venuesOpen} aria-controls={venueMenuId} disabled={!weekVenueNames.length} onClick={() => setVenuesOpen((value) => !value)}><MapPin /><span><small>{whereShowing}</small><strong>{venueSummary}</strong></span><ChevronDown className={venuesOpen ? "cinema-for-you-venue-chevron is-open" : "cinema-for-you-venue-chevron"} /></button>
         {venuesOpen ? <div className="cinema-for-you-venue-menu" id={venueMenuId} role="list" aria-label={whereShowing}>{weekVenueNames.map((venueName) => <div className="cinema-for-you-venue-option" role="listitem" key={venueName}><MapPin /><span>{venueName}</span></div>)}</div> : null}
         <div className="cinema-for-you-actions">
