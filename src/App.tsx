@@ -918,10 +918,27 @@ function DiscoverView({ language, onOpen, onJoin, focusedActivityId }: { languag
   const weekLimit = new Date(now);
   weekLimit.setDate(now.getDate() + 7);
   const weekLimitDate = weekLimit.toISOString().slice(0, 10);
-  const nearby = recommended.filter((activity) => activity.cityId === city.id).slice(0, 8);
-  const interestMatches = favoriteTerms.length
-    ? recommended.filter((activity) => matchesActivityInterest(activity, favoriteTerms, language)).slice(0, 8)
-    : recommended.slice(0, 4);
+  const displayedIds = new Set<string>();
+  const uniqueSection = (candidates: Activity[], limit = Infinity) => {
+    const result: Activity[] = [];
+    for (const activity of candidates) {
+      if (result.length >= limit) break;
+      if (displayedIds.has(activity.id)) continue;
+      displayedIds.add(activity.id);
+      result.push(activity);
+    }
+    return result;
+  };
+  const interestMatches = uniqueSection(favoriteTerms.length
+    ? recommended.filter((activity) => matchesActivityInterest(activity, favoriteTerms, language))
+    : recommended, favoriteTerms.length ? 8 : 4);
+  const nearest = uniqueSection(recommended, 8);
+  const popular = uniqueSection(recommended.filter((activity) => activity.popular), 8);
+  const newest = uniqueSection([...recommended].reverse(), 8);
+  const todayEvents = uniqueSection(recommended.filter((activity) => activity.date === today));
+  const tomorrowEvents = uniqueSection(recommended.filter((activity) => activity.date === tomorrowDate));
+  const weekEvents = uniqueSection(recommended.filter((activity) => activity.date >= today && activity.date <= weekLimitDate), 8);
+  const nearby = uniqueSection(recommended.filter((activity) => activity.cityId === city.id), 8);
 
   useEffect(() => {
     const syncNow = () => setNowMs(Date.now());
@@ -1209,12 +1226,12 @@ function DiscoverView({ language, onOpen, onJoin, focusedActivityId }: { languag
       ) : (
         <>
           <DiscoverSection title={t.byInterestsSection} activities={interestMatches} language={language} onOpen={onOpen} onJoin={onJoin} />
-          <DiscoverSection title={t.nearestEvents} activities={recommended.slice(0, 8)} language={language} onOpen={onOpen} onJoin={onJoin} />
-          <DiscoverSection title={t.popularEvents} activities={recommended.filter((activity) => activity.popular).slice(0, 8)} language={language} onOpen={onOpen} onJoin={onJoin} />
-          <DiscoverSection title={t.newEvents} activities={[...recommended].reverse().slice(0, 8)} language={language} onOpen={onOpen} onJoin={onJoin} />
-          <DiscoverSection title={t.todaySection} activities={recommended.filter((activity) => activity.date === today)} language={language} onOpen={onOpen} onJoin={onJoin} />
-          <DiscoverSection title={t.tomorrowSection} activities={recommended.filter((activity) => activity.date === tomorrowDate)} language={language} onOpen={onOpen} onJoin={onJoin} />
-          <DiscoverSection title={t.thisWeekSection} activities={recommended.filter((activity) => activity.date >= today && activity.date <= weekLimitDate).slice(0, 8)} language={language} onOpen={onOpen} onJoin={onJoin} />
+          <DiscoverSection title={t.nearestEvents} activities={nearest} language={language} onOpen={onOpen} onJoin={onJoin} />
+          <DiscoverSection title={t.popularEvents} activities={popular} language={language} onOpen={onOpen} onJoin={onJoin} />
+          <DiscoverSection title={t.newEvents} activities={newest} language={language} onOpen={onOpen} onJoin={onJoin} />
+          <DiscoverSection title={t.todaySection} activities={todayEvents} language={language} onOpen={onOpen} onJoin={onJoin} />
+          <DiscoverSection title={t.tomorrowSection} activities={tomorrowEvents} language={language} onOpen={onOpen} onJoin={onJoin} />
+          <DiscoverSection title={t.thisWeekSection} activities={weekEvents} language={language} onOpen={onOpen} onJoin={onJoin} />
           <section className="discover-section">
             <div className="section-title discover-section-title">
               <MapPin />
