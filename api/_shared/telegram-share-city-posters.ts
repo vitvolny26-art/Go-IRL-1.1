@@ -3,12 +3,15 @@ import { readEnv } from "./env.js";
 import type { ShareLanguage } from "./telegram-share-event.js";
 
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+// Preserve the already-published film's canonical address and existing Telegram links.
+const legacyCinemaShareSlug = "cinema-vsichni-fotri-jsou-lotri-cs-olomouc-premiere-vsichni-";
 const publicAppFallbackOrigin = "https://go-irl.fun";
 const telegramMiniAppOrigin = "https://t.me/GOirl_bot";
 const cityPosterStartParam = (slug: string) => `city-poster-${slug}`;
 
 export const isCityPostersShareSlug = (value: unknown): value is string =>
-  typeof value === "string" && value.length <= 160 && SLUG_PATTERN.test(value.trim());
+  typeof value === "string" && value.length <= 160
+  && (SLUG_PATTERN.test(value.trim()) || value === legacyCinemaShareSlug);
 
 const publicAppOrigin = () => (readEnv("GO_IRL_PUBLIC_ORIGIN")
   || readEnv("VITE_GO_IRL_PUBLIC_ORIGIN")
