@@ -1,3 +1,4 @@
+import { createHash, randomUUID } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -80,14 +81,13 @@ export function configureTelegramShareCardFonts(scriptFontPath: string | null = 
   const boldFont = require.resolve("dejavu-fonts-ttf/ttf/DejaVuSans-Bold.ttf");
   const configDirectory = join(tmpdir(), "go-irl-fontconfig");
   const cacheDirectory = join(configDirectory, "cache");
-  const configFile = join(configDirectory, "fonts.conf");
   const fontDirectories = Array.from(new Set([
     dirname(regularFont),
     ...(scriptFontPath ? [dirname(scriptFontPath)] : []),
   ]));
 
   mkdirSync(cacheDirectory, { recursive: true });
-  writeFileSync(configFile, `<?xml version="1.0"?>
+  const configXml = `<?xml version="1.0"?>
 <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
 <fontconfig>
 ${fontDirectories.map((directory) => `  <dir>${xml(directory)}</dir>`).join("\n")}
@@ -105,7 +105,20 @@ ${fontDirectories.map((directory) => `  <dir>${xml(directory)}</dir>`).join("\n"
     <prefer><family>Great Vibes</family></prefer>
     <default><family>DejaVu Serif</family></default>
   </alias>
-</fontconfig>`, "utf8");
+</fontconfig>`;
+  // Different font sets never overwrite each other. Publish complete XML via an
+  // atomic rename so other renderer processes cannot read a truncated file.
+  const configHash = createHash("sha256").update(configXml).digest("hex");
+  const configFile = join(configDirectory, `fonts-${configHash}.conf`);
+  if (!existsSync(configFile)) {
+    const temporaryConfig = `${configFile}.${randomUUID()}.tmp`;
+    try {
+      writeFileSync(temporaryConfig, configXml, { encoding: "utf8", flag: "wx" });
+      renameSync(temporaryConfig, configFile);
+    } finally {
+      rmSync(temporaryConfig, { force: true });
+    }
+  }
 
   process.env.FONTCONFIG_PATH = configDirectory;
   process.env.FONTCONFIG_FILE = configFile;
