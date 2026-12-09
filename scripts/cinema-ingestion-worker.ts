@@ -3,7 +3,8 @@ import { cinemaAdapters } from "../api/_shared/cinema-adapters/premiere-cz.js";
 import type { CinemaSourceConfig } from "../api/_shared/cinema-ingestion-types.js";
 import { createClient } from "@supabase/supabase-js";
 import { persistDailyMovieCityCandidates } from "../api/_shared/cinema-daily-candidate-persistence.js";
-import { finalizeDailyCinemaCandidatePublication, materializeApprovedDailyCinemaCandidate, resetDailyCinemaCandidateAfterProviderFailure } from "../api/_shared/cinema-daily-candidate-publication.js";
+import { finalizeDailyCinemaCandidatePublication, materializeApprovedDailyCinemaCandidate } from "../api/_shared/cinema-daily-candidate-publication.js";
+import { createSrWorkerJournal, runJournaledSrPublication, selectSrWorkerClaim } from "../api/_shared/cinema-sr-worker-attempt.js";
 import { readEnv, requireEnv } from "../api/_shared/env.js";
 import { loadDailyMovieCityCandidates } from "../api/_shared/cinema-daily-candidate-runtime.js";
 import {
@@ -60,32 +61,18 @@ const publishTelegramCinemaEvent = async (eventId: string, supabaseUrl: string, 
   return payload;
 };
 
-const exactTelegramMessageId = (payload: Record<string, unknown>, eventId: string) => {
+const exactTelegramReceiptIdentity = (payload: Record<string, unknown>, eventId: string) => {
   const rows = Array.isArray(payload.cityPosterPublications) ? payload.cityPosterPublications : [];
   if (rows.length !== 1) throw new Error("cinema_daily_publication_telegram_identity_invalid");
   const row = rows[0] as Record<string, unknown>;
   const result = row.result && typeof row.result === "object" ? row.result as Record<string, unknown> : null;
   const messageId = Number(result?.messageId);
-  if (row.eventId !== eventId || result?.published !== true || result?.reused === true || !Number.isSafeInteger(messageId) || messageId <= 0) {
+  const chatId = Number(result?.chatId);
+  if (row.eventId !== eventId || result?.published !== true || result?.reused !== false ||
+      !Number.isSafeInteger(messageId) || messageId <= 0 || !Number.isSafeInteger(chatId) || chatId === 0) {
     throw new Error("cinema_daily_publication_telegram_identity_invalid");
   }
-  return messageId;
-};
-
-const rollbackTelegramCinemaEvent = async (eventId: string, messageId: number, supabaseUrl: string, serviceRoleKey: string) => {
-  const response = await fetch(`${supabaseUrl.replace(/\/+$/, "")}/functions/v1/telegramEventSupergroup`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      apikey: serviceRoleKey,
-      authorization: `Bearer ${serviceRoleKey}`,
-    },
-    body: JSON.stringify({ action: "rollback_city_poster_event", eventId, messageId }),
-  });
-  const payload = await response.json().catch(() => null) as Record<string, unknown> | null;
-  if (!response.ok || payload?.ok !== true || payload?.rolledBack !== true) {
-    throw new Error("cinema_daily_publication_telegram_rollback_failed");
-  }
+  return { chatId, messageId };
 };
 
 const candidateCityId = () => {
@@ -176,33 +163,55 @@ async function main() {
     const db = createClient(supabaseUrl, serviceRoleKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
-    const result = await materializeApprovedDailyCinemaCandidate({
-      db,
-      input: { catalogMovieId },
-      actorUserKey: "system:cinema-publish-exact",
-    });
-    const telegram = await publishTelegramCinemaEvent(result.event_id, supabaseUrl, serviceRoleKey).catch(async (error) => {
-      await resetDailyCinemaCandidateAfterProviderFailure({ db, catalogMovieId, eventId: result.event_id });
-      throw error;
-    });
-    const telegramMessageId = exactTelegramMessageId(telegram, result.event_id);
-    try {
+    const row = await db.from("cinema_catalog_movies").select(
+      "id,selection_week_start,selection_week_end,rank,source_movie_key,readiness,publication_state,approved_by,approved_at,published_event_id,published_at",
+    ).eq("id", catalogMovieId).single();
+    if (row.error || row.data?.id !== catalogMovieId) throw Error("cinema_sr_worker_claim_catalog_unavailable");
+    const claim = selectSrWorkerClaim(row.data);
+    const published = await runJournaledSrPublication(createSrWorkerJournal(db), claim, async () => {
+      const result = await materializeApprovedDailyCinemaCandidate({
+        db,
+        input: { catalogMovieId },
+        actorUserKey: "system:cinema-publish-exact",
+      });
+      const telegram = await publishTelegramCinemaEvent(result.event_id, supabaseUrl, serviceRoleKey);
+      const { chatId, messageId } = exactTelegramReceiptIdentity(telegram, result.event_id);
       await finalizeDailyCinemaCandidatePublication({
         db,
         catalogMovieId,
         eventId: result.event_id,
         actorUserKey: "owner:cinema-workerctl",
       });
-    } catch (error) {
-      try {
-        await rollbackTelegramCinemaEvent(result.event_id, telegramMessageId, supabaseUrl, serviceRoleKey);
-      } catch {
-        throw new Error("cinema_daily_publication_finalize_failed_cleanup_required");
+      const [catalog, site, message] = await Promise.all([
+        db.from("cinema_catalog_movies")
+          .select("id,publication_state,published_event_id,published_at").eq("id", catalogMovieId).single(),
+        db.from("city_posters_events")
+          .select("id,status,published_at").eq("id", result.event_id).single(),
+        db.from("city_posters_telegram_publications")
+          .select("event_id,telegram_chat_id,telegram_message_id,published_at,deleted_at")
+          .eq("event_id", result.event_id).eq("telegram_chat_id", chatId).eq("telegram_message_id", messageId).single(),
+      ]);
+      if (catalog.error || catalog.data?.id !== catalogMovieId || catalog.data?.publication_state !== "published" ||
+          catalog.data?.published_event_id !== result.event_id || !catalog.data?.published_at ||
+          site.error || site.data?.id !== result.event_id || site.data?.status !== "published" || !site.data?.published_at ||
+          message.error || message.data?.event_id !== result.event_id || !message.data?.published_at || message.data?.deleted_at ||
+          Number(message.data?.telegram_chat_id) !== chatId || Number(message.data?.telegram_message_id) !== messageId) {
+        throw Error("cinema_sr_worker_independent_readback_mismatch");
       }
-      await resetDailyCinemaCandidateAfterProviderFailure({ db, catalogMovieId, eventId: result.event_id });
-      throw error;
-    }
-    process.stdout.write(`${JSON.stringify({ ok: true, ...result, telegram })}\n`);
+      return {
+        result: { ok: true, ...result, telegram },
+        receipt: {
+          eventId: result.event_id,
+          chatId,
+          messageId,
+          independentProof: JSON.stringify({
+            catalogMovieId, eventId: result.event_id, chatId, messageId,
+            sitePublishedAt: site.data.published_at, telegramPublishedAt: message.data.published_at,
+          }),
+        },
+      };
+    });
+    process.stdout.write(`${JSON.stringify(published)}\n`);
     return;
   }
 

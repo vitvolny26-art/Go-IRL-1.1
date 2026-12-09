@@ -17,7 +17,7 @@ export function validateSrPublicationAttempt(raw: unknown): SrPublicationAttempt
   const r = raw && typeof raw === "object" && !Array.isArray(raw) ? raw as Record<string, unknown> : {};
   const statuses = ["started", "succeeded", "failed", "unknown"];
   if (!uuid(r.attempt_id) || typeof r.week_key !== "string" || typeof r.source_run_id !== "string" ||
-      !Number.isInteger(r.rank) || Number(r.rank) < 1 || Number(r.rank) > 7 || !uuid(r.catalog_movie_id) ||
+      !Number.isInteger(r.rank) || Number(r.rank) < 1 || Number(r.rank) > 10 || !uuid(r.catalog_movie_id) ||
       typeof r.candidate_key !== "string" || !r.candidate_key.trim() || !statuses.includes(String(r.status)) ||
       !iso(r.started_at) || (r.finished_at !== null && !iso(r.finished_at)) ||
       (r.catalog_event_id !== null && !uuid(r.catalog_event_id)) ||

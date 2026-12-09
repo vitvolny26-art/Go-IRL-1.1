@@ -39,10 +39,15 @@ describe("Cinema worker install contract", () => {
     expect(worker).toContain('eventIds: [eventId]');
     expect(worker).toContain('action: "publish_city_poster_events"');
     expect(worker).toContain('language: "ru"');
-    expect(worker).toContain("resetDailyCinemaCandidateAfterProviderFailure");
+    expect(worker).toContain("runJournaledSrPublication(createSrWorkerJournal(db), claim");
+    expect(worker.indexOf("runJournaledSrPublication(createSrWorkerJournal(db), claim")).toBeLessThan(
+      worker.indexOf("materializeApprovedDailyCinemaCandidate({"),
+    );
+    expect(worker).not.toContain("resetDailyCinemaCandidateAfterProviderFailure");
     expect(worker).toContain("finalizeDailyCinemaCandidatePublication");
-    expect(worker).toContain('action: "rollback_city_poster_event"');
-    expect(worker).toContain("cinema_daily_publication_finalize_failed_cleanup_required");
+    expect(worker).not.toContain('action: "rollback_city_poster_event"');
+    expect(worker).toContain("cinema_sr_worker_independent_readback_mismatch");
+    expect(worker).toContain('db.from("city_posters_telegram_publications")');
     expect(worker.indexOf("publishTelegramCinemaEvent(result.event_id")).toBeLessThan(
       worker.indexOf("finalizeDailyCinemaCandidatePublication({"),
     );
