@@ -1577,7 +1577,7 @@ function QuickRepeatView({ language, source, onCreated, onCancel }: { language: 
   const createActivity = useAppStore((state) => state.createActivity);
   const createWeeklyActivitySeries = useAppStore((state) => state.createWeeklyActivitySeries);
   const [date, setDate] = useState("");
-  const [time, setTime] = useState(source.time);
+  const [time, setTime] = useState(() => formatEventTime(source.time));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [settings, setSettings] = useState<{ chat: boolean; topic: boolean; occurrenceCount: number | null } | null>(null);
@@ -1609,12 +1609,13 @@ function QuickRepeatView({ language, source, onCreated, onCancel }: { language: 
     if (!settings || loading) return;
     const fieldError = validateEventDate(date, t);
     if (fieldError) { setError(fieldError); return; }
-    if (!/^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(time)) { setError(t.requiredField); return; }
+    const normalizedTime = formatEventTime(time);
+    if (!normalizedTime) { setError(t.requiredField); return; }
     if (source.organizerKey !== getUserKey()) { setError(t.publishError); return; }
     setLoading(true);
     setError("");
     try {
-      const input = buildQuickRepeatInput(source, date, time, language);
+      const input = buildQuickRepeatInput(source, date, normalizedTime, language);
       const result = settings.occurrenceCount
         ? await createWeeklyActivitySeries({ ...input, occurrenceCount: settings.occurrenceCount, idempotencyKey: createActivitySeriesIdempotencyKey() })
         : null;

@@ -52,3 +52,21 @@ describe("buildQuickRepeatInput", () => {
     expect(input.metadata?.sport).toEqual(source.metadata?.sport);
   });
 });
+
+describe("quick repeat time normalization contract", () => {
+  it("normalizes database time before initializing the input and publishing", async () => {
+    const { formatEventTime } = await import("./eventTime");
+    const { readFileSync } = await import("node:fs");
+    const app = readFileSync(new URL("./App.tsx", import.meta.url), "utf8");
+    const view = app.slice(app.indexOf("function QuickRepeatView("), app.indexOf("\nfunction CreateView("));
+    expect(formatEventTime("18:30:00")).toBe("18:30");
+    expect(formatEventTime("")).toBe("");
+    expect(formatEventTime("25:00")).toBe("");
+    expect(view).toContain("useState(() => formatEventTime(source.time))");
+    expect(view).toContain("const normalizedTime = formatEventTime(time)");
+    expect(view).toContain("buildQuickRepeatInput(source, date, normalizedTime, language)");
+    const result = buildQuickRepeatInput(source, "2026-12-10", formatEventTime("18:30:00"), "ru");
+    expect(result.time).toBe("18:30");
+    expect(result.metadata?.sport?.durationMinutes).toBe(90);
+  });
+});
