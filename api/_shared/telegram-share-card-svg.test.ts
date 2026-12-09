@@ -1,5 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import sharp from "sharp";
 import { buildMetaInvitationCardSvg, buildTelegramShareCardSvg, SPORT_SHARE_AVATAR_LEFT } from "./telegram-share-card-svg";
 import { buildMetaInvitationCtaSvg, configureTelegramShareCardFonts, hasEventShareBackground, renderMetaInvitationCardJpeg, renderTelegramShareCardJpeg } from "./telegram-share-card-image";
@@ -35,6 +37,31 @@ const dividerValue = (svg: string, attribute: "data-date-divider" | "data-price-
 };
 
 describe("Telegram event share-card image", () => {
+  beforeEach(() => {
+    const fetch = globalThis.fetch;
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) =>
+      String(input) === "https://raw.githubusercontent.com/google/fonts/main/ofl/greatvibes/GreatVibes-Regular.ttf"
+        ? Promise.resolve(new Response(null, { status: 404 }))
+        : fetch(input, init));
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it("keeps the existing font configuration intact when another renderer selects script fonts", () => {
+    const standard = configureTelegramShareCardFonts();
+    const original = readFileSync(standard.configFile, "utf8");
+    const script = configureTelegramShareCardFonts(join(tmpdir(), "go-irl-test-script-fonts", "GreatVibes-Regular.ttf"));
+    try {
+      expect(readFileSync(standard.configFile, "utf8")).toBe(original);
+      expect(script.configFile).not.toBe(standard.configFile);
+      const scriptXml = readFileSync(script.configFile, "utf8");
+      expect(scriptXml).toContain("go-irl-test-script-fonts");
+      expect(scriptXml).toContain("DejaVu Sans");
+      expect(scriptXml).toMatch(/<\/fontconfig>$/);
+    } finally {
+      expect(configureTelegramShareCardFonts().configFile).toBe(standard.configFile);
+    }
+  });
+
   it("renders the transparent original-card composition on the native 4:3 Telegram canvas", () => {
     const svg = buildTelegramShareCardSvg(card);
     expect(svg).toContain('width="1200" height="900"');
