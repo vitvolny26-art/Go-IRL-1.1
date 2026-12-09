@@ -10,7 +10,7 @@
     "bundle:check": "node scripts/check-bundle-budget.cjs",
     "typecheck": "tsc -b && tsc -p tsconfig.api.json && tsc -p tsconfig.channel-inbound-worker.json --noEmit && tsc -p tsconfig.cinema-ingestion-worker.json --noEmit",
     "lint": "eslint .",
-    "test": "vitest run && pnpm run test:staff-os && pnpm run test:kino001d-orchestration && pnpm run test:kino001d-execution-boundary && pnpm run test:kino001d-read-only-execution",
+    "test": "vitest run && pnpm run test:staff-os && pnpm run test:kino001d-orchestration && pnpm run test:kino001d-execution-boundary && pnpm run test:kino001d-read-only-execution && node --test scripts/kino000sr-owner-approval/sr-owner-button.node-test.mjs",
     "test:staff-os": "node scripts/test-n8n-staff-os.cjs",
     "verify:cinema-ingestion": "tsc -p tsconfig.cinema-ingestion-worker.json --noEmit && vitest run api/_shared/cinema-adapters/*.test.ts api/_shared/cinema-movie-enrichment.test.ts",
     "verify:cinema-live": "GO_IRL_CINEMA_LIVE_PROBE=true vitest run scripts/cinema-live-probe.test.ts",
