@@ -1,0 +1,40 @@
+import {Buffer} from 'node:buffer';
+import {log} from 'node:console';
+import assert from 'node:assert/strict';
+import {makeIntentRequest,makeOwnerPrompt,bindVerifiedTelegramMessage,readOwnerCallback,verifyClaimForWorker} from './sr-owner-button.mjs';
+
+const config={ownerId:1234,botId:8234};
+const u=i=>'00000000-0000-4000-8000-'+String(i).padStart(12,'0');
+const id=u(77), week='2026-12-10..2026-12-23', run='kino-weekly-olomouc-2026-12-09T07:17:30.070Z';
+const stamp='2026-12-09T07:18:00.095Z';
+const rows=Array.from({length:10},(_,i)=>({id:u(i+1),rank:i+1,title:'<Кино> '+(i+1),screenings:8,updated_at:stamp}));
+const report={contract:'sr_fresh_week_report_preview_v1',city_id:'olomouc',publication_authorized:false,
+ telegram_send_authorized:false,films:10,localizations:60,screenings:80,week,lo:week.split('..')[0],hi:week.split('..')[1],
+ source_run_id:run,top7:rows.slice(0,7),individual:rows.slice(7)};
+const top=makeIntentRequest(report,config);
+assert.deepEqual(top.request.p_manifest.map(x=>x.rank),[1,2,3,4,5,6,7]);
+for(let rank=8;rank<=10;rank++)assert.deepEqual(makeIntentRequest(report,config,String(rank)).request.p_manifest.map(x=>x.rank),[rank]);
+assert.throws(()=>makeIntentRequest({...report,top7:[...report.top7.slice(0,6),report.top7[0]]},config),/manifest/);
+assert.equal(makeOwnerPrompt(top,null,config),null);
+const prompt=makeOwnerPrompt(top,id,config);
+assert.match(prompt.text,/&lt;Кино&gt;/);
+const data=prompt.reply_markup.inline_keyboard[0][0].callback_data;
+assert.equal(Buffer.byteLength(data),42);
+const message={chat:{id:config.ownerId,type:'private'},from:{id:config.botId,is_bot:true},message_id:75,reply_markup:prompt.reply_markup};
+const bound=bindVerifiedTelegramMessage({result:message},prompt,config);
+assert.deepEqual(bound,{p_intent_id:id,p_chat_id:config.ownerId,p_telegram_message_id:75});
+assert.throws(()=>bindVerifiedTelegramMessage({result:{...message,reply_markup:undefined}},prompt,config),/receipt/);
+assert.throws(()=>bindVerifiedTelegramMessage({result:{...message,chat:{...message.chat,type:'group'}}},prompt,config),/receipt/);
+const query={id:'q',from:{id:config.ownerId},message,data};
+const claim=readOwnerCallback({callback_query:query},config);
+assert.deepEqual(claim,{...bound,p_owner_id:config.ownerId});
+assert.throws(()=>readOwnerCallback({callback_query:{...query,data:'sr:confirm:top7:old'}},config),/callback_identity/);
+assert.throws(()=>readOwnerCallback({callback_query:{...query,from:{id:2}}},config),/callback_identity/);
+assert.throws(()=>readOwnerCallback({callback_query:{...query,message:{...message,from:{id:14,is_bot:true}}}},config),/callback_identity/);
+assert.throws(()=>readOwnerCallback({callback_query:{...query,message:{...message,message_id:0}}},config),/callback_identity/);
+const response={intent_id:id,scope:'top7',week,source_run_id:run,people:rows.slice(0,7).map(r=>({...r,approved_by:'telegram:'+config.ownerId,approved_at:stamp}))};
+assert.deepEqual(verifyClaimForWorker(response,claim).map(r=>r.rank),[1,2,3,4,5,6,7]);
+assert.throws(()=>verifyClaimForWorker({...response,people:response.people.slice(0,6)},claim),/claim_receipt/);
+assert.throws(()=>verifyClaimForWorker({...response,intent_id:u(88)},claim),/claim_receipt/);
+assert.throws(()=>verifyClaimForWorker({...response,people:response.people.map(r=>({...r,approved_by:'telegram:11'}))},claim),/claim_receipt/);
+log('PASS: report ranks, private receipt and callback binding, old buttons, incomplete approval, wrong actor (20 assertions)');
