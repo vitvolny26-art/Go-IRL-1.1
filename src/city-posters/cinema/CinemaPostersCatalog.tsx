@@ -17,6 +17,8 @@ import {
   X,
 } from "lucide-react";
 import { getCurrentUserKey } from "../../authSession";
+import { openTelegramShareTarget } from "../../cardShareNavigation";
+import { buildTelegramShareUrl } from "../../invitationLink";
 import type { Language } from "../../types";
 import {
   cinemaScreeningActionUrl,
@@ -29,6 +31,7 @@ import {
   type CityPosterCinemaRow,
 } from "./cinemaModel";
 import { loadCityPostersCinema } from "./cinemaRepository";
+import { buildCinemaMovieShareUrl } from "./cinemaShare";
 import {
   loadCinemaPlanned,
   removeCinemaPlanned,
@@ -277,31 +280,14 @@ const highQualityPosterUrl = (value: string | null) => {
   }
 };
 
-const shareMovie = async (group: CinemaPosterMovieGroup, date: string, language: Language) => {
+const shareMovie = (group: CinemaPosterMovieGroup, date: string, language: Language, cityId: string) => {
+  if (typeof window === "undefined") return;
+  const url = buildCinemaMovieShareUrl(window.location.origin, cityId, group.movieId);
+  if (!url) return;
   const row = group.rows[0];
   const cinemas = venueNamesForDate(group, date);
   const text = [row.movie_title, formatDate(date, language, true), cinemas.join(", ")].filter(Boolean).join(" · ");
-  const url = typeof window === "undefined" ? "" : window.location.href;
-  try {
-    if (typeof navigator.share === "function") {
-      await navigator.share({ title: row.movie_title, text, url });
-      return;
-    }
-  } catch (error) {
-    if (error instanceof DOMException && error.name === "AbortError") return;
-  }
-  try {
-    await navigator.clipboard.writeText([text, url].filter(Boolean).join("\n"));
-  } catch {
-    const textarea = document.createElement("textarea");
-    textarea.value = [text, url].filter(Boolean).join("\n");
-    textarea.style.position = "fixed";
-    textarea.style.opacity = "0";
-    document.body.appendChild(textarea);
-    textarea.select();
-    document.execCommand("copy");
-    textarea.remove();
-  }
+  openTelegramShareTarget(buildTelegramShareUrl(url, text));
 };
 
 function CinemaDetailsSchedule({ rows, language }: { rows: CityPosterCinemaRow[]; language: Language }) {
@@ -512,6 +498,9 @@ function CinemaMovieDetails({
 function CatalogMovieCard({
   group,
   language,
+  cityId,
+  autoOpenDetails = false,
+  onExitFocusedMovie,
   plannedDate,
   initialDate,
   square = false,
@@ -520,6 +509,9 @@ function CatalogMovieCard({
 }: {
   group: CinemaPosterMovieGroup;
   language: Language;
+  cityId: string;
+  autoOpenDetails?: boolean;
+  onExitFocusedMovie?: () => void;
   plannedDate?: string;
   initialDate?: string;
   square?: boolean;
@@ -534,7 +526,7 @@ function CatalogMovieCard({
         ? initialDate
         : (dates[0] || ""),
   );
-  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(autoOpenDetails);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const weekRows = rowsForSelectedWeek(group, selectedDate || dates[0] || "");
@@ -555,7 +547,7 @@ function CatalogMovieCard({
       <div className="cinema-for-you-artwork" aria-hidden="true">{posterUrl ? <img src={posterUrl} alt="" loading="lazy" decoding="async" /> : <Film />}</div>
       <div className="cinema-for-you-scrim" />
       <div className="cinema-for-you-top-badges">
-        <button type="button" className="cinema-card-badge cinema-share-badge" onClick={() => void shareMovie(group, selectedDate, language)}><svg className="card-share-forward-icon" viewBox="8 12 50 36" aria-hidden="true"><path d="M10 45C16 30 27 23 42 23V13L56 28 42 43V33C29 33 20 37 10 45Z" /></svg><span>{t.share}</span></button>
+        <button type="button" className="cinema-card-badge cinema-share-badge" onClick={() => void shareMovie(group, selectedDate, language, cityId)}><svg className="card-share-forward-icon" viewBox="8 12 50 36" aria-hidden="true"><path d="M10 45C16 30 27 23 42 23V13L56 28 42 43V33C29 33 20 37 10 45Z" /></svg><span>{t.share}</span></button>
         <div className="cinema-for-you-metric-stack">
           {row.imdb_rating ? <div className="cinema-card-badge"><Star /><span>{t.rating}</span><strong>IMDb {ratingLabel(row)}</strong></div> : null}
           {duration ? <div className="cinema-card-badge"><span>{t.duration}</span><strong>{duration}</strong></div> : null}
@@ -578,13 +570,14 @@ function CatalogMovieCard({
     </article>
     {calendarOpen ? <CinemaDateCalendar group={group} language={language} selectedDate={selectedDate} onSelect={(date) => { setSelectedDate(date); setScheduleOpen(true); }} onClose={() => setCalendarOpen(false)} /> : null}
     {scheduleOpen ? <CinemaForYouScheduleSheet group={group} language={language} selectedDate={selectedDate} onClose={() => setScheduleOpen(false)} /> : null}
-    {detailsOpen ? <CinemaMovieDetails group={group} language={language} selectedDate={selectedDate} planned={planned} onDateChange={setSelectedDate} onClose={() => setDetailsOpen(false)} onPlan={togglePlan} /> : null}
+    {detailsOpen ? <CinemaMovieDetails group={group} language={language} selectedDate={selectedDate} planned={planned} onDateChange={setSelectedDate} onClose={() => { setDetailsOpen(false); if (autoOpenDetails) onExitFocusedMovie?.(); }} onPlan={togglePlan} /> : null}
   </>;
 }
 
 function ForYouMovieCard({
   group,
   language,
+  cityId,
   plannedDate,
   initialDate,
   plannedSurface = false,
@@ -593,6 +586,7 @@ function ForYouMovieCard({
 }: {
   group: CinemaPosterMovieGroup;
   language: Language;
+  cityId: string;
   plannedDate?: string;
   initialDate?: string;
   plannedSurface?: boolean;
@@ -648,7 +642,7 @@ function ForYouMovieCard({
       <div className="cinema-for-you-scrim" />
       <div className="cinema-for-you-top-badges">
         <div className="cinema-card-badge cinema-card-badge-rating"><Star /><span>IMDb</span><strong>{ratingLabel(row)}</strong></div>
-        <button type="button" className="cinema-card-badge cinema-share-badge" onClick={() => void shareMovie(group, selectedDate, language)}><svg className="card-share-forward-icon" viewBox="8 12 50 36" aria-hidden="true"><path d="M10 45C16 30 27 23 42 23V13L56 28 42 43V33C29 33 20 37 10 45Z" /></svg><span>{t.share}</span></button>
+        <button type="button" className="cinema-card-badge cinema-share-badge" onClick={() => void shareMovie(group, selectedDate, language, cityId)}><svg className="card-share-forward-icon" viewBox="8 12 50 36" aria-hidden="true"><path d="M10 45C16 30 27 23 42 23V13L56 28 42 43V33C29 33 20 37 10 45Z" /></svg><span>{t.share}</span></button>
         <div className="cinema-for-you-metric-stack">
           {duration ? <div className="cinema-card-badge"><span>{t.duration}</span><strong>{duration}</strong></div> : null}
           <div className="cinema-card-badge cinema-card-badge-language"><Languages /><span>{t.language}</span><strong>{nextScreeningLanguage || "—"}</strong></div>
@@ -704,12 +698,16 @@ export function CinemaPostersCatalog({
   timeFilter = "today",
   query = "",
   variant = "catalog",
+  focusedMovieId,
+  onExitFocusedMovie,
 }: {
   cityId: string;
   language: Language;
   timeFilter?: CinemaPosterTimeFilter;
   query?: string;
   variant?: CinemaPosterCardVariant;
+  focusedMovieId?: string;
+  onExitFocusedMovie?: () => void;
 }) {
   const t = copy[language];
   const queryClient = useQueryClient();
@@ -758,6 +756,7 @@ export function CinemaPostersCatalog({
 
   const groups = useMemo(() => {
     const rows = cinemaQuery.data || [];
+    if (focusedMovieId) return groupCinemaPosterMovies(rows.filter((row) => row.movie_id === focusedMovieId));
     if (variant === "for-you") return rankForYou(groupCinemaPosterMovies(futureRows(rows))).slice(0, 8);
     if (variant === "planned") {
       const available = futureRows(rows);
@@ -767,7 +766,7 @@ export function CinemaPostersCatalog({
       return groupCinemaPosterMovies(available.filter((row) => plannedMovieIds.has(row.movie_id)));
     }
     return catalogSelection.groups;
-  }, [catalogSelection.groups, cinemaQuery.data, plannedByMovie, variant]);
+  }, [catalogSelection.groups, cinemaQuery.data, focusedMovieId, plannedByMovie, variant]);
 
   if (cinemaQuery.isPending || (variant === "planned" && plannedQuery.isPending)) return <div className="city-posters-cinema-state"><span className="city-posters-cinema-loader" />{t.loading}</div>;
   if (cinemaQuery.isError || (variant === "planned" && plannedQuery.isError)) return <div className="city-posters-cinema-state is-error"><Film />{t.error}</div>;
@@ -776,6 +775,7 @@ export function CinemaPostersCatalog({
   if (variant === "for-you") return <><style data-go-irl-cinema-runtime-fallback>{cinemaRuntimeFallbackCss}</style><div className="cinema-for-you-grid">{groups.map((group) => <ForYouMovieCard
     group={group}
     language={language}
+    cityId={cityId}
     plannedDate={plannedByMovie.get(group.movieId)}
     planPending={planPendingFor(group.movieId)}
     onTogglePlan={togglePlan}
@@ -785,6 +785,9 @@ export function CinemaPostersCatalog({
   if (variant === "catalog") return <><style data-go-irl-cinema-runtime-fallback>{cinemaRuntimeFallbackCss}</style><div className="cinema-catalog-grid cinema-beauty-card-grid">{groups.map((group) => <CatalogMovieCard
     group={group}
     language={language}
+    cityId={cityId}
+    autoOpenDetails={group.movieId === focusedMovieId}
+    onExitFocusedMovie={onExitFocusedMovie}
     plannedDate={plannedByMovie.get(group.movieId)}
     initialDate={catalogSelection.initialDates.get(group.movieId)}
     square
@@ -796,6 +799,7 @@ export function CinemaPostersCatalog({
   return <><style data-go-irl-cinema-runtime-fallback>{cinemaRuntimeFallbackCss}</style><div className="cinema-catalog-grid cinema-beauty-card-grid">{groups.map((group) => <ForYouMovieCard
     group={group}
     language={language}
+    cityId={cityId}
     plannedDate={plannedByMovie.get(group.movieId)}
     plannedSurface
     planPending={planPendingFor(group.movieId)}
