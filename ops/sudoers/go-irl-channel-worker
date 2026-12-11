@@ -1,0 +1,2 @@
+# Replace the legacy wildcard grant; do not install both rules.
+goirl-runner ALL=(root) NOPASSWD: /usr/local/sbin/go-irl-channel-workerctl activate

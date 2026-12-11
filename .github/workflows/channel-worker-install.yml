@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       commit_sha:
-        description: Exact merged main SHA
+        description: Exact merged main SHA, independently staged and approved on the VPS
         required: true
         type: string
 permissions:
@@ -15,46 +15,17 @@ jobs:
   install:
     runs-on: [self-hosted, Linux, X64, goirl]
     environment: production
-    timeout-minutes: 20
+    timeout-minutes: 8
     steps:
-      - uses: actions/checkout@v4
-        with: { ref: '${{ inputs.commit_sha }}', fetch-depth: 0 }
-      - name: Verify exact main SHA
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = '${{ inputs.commit_sha }}'
-          git fetch origin main --depth=1
-          test "$(git rev-parse origin/main)" = '${{ inputs.commit_sha }}'
-      - name: Bootstrap governed helper
-        run: sudo -n /usr/local/sbin/go-irl-channel-workerctl install-helper '${{ inputs.commit_sha }}' "$GITHUB_WORKSPACE"
-      - name: Build worker
-        run: |
-          set -euo pipefail
-          corepack enable
-          pnpm install --frozen-lockfile
-          pnpm run build:channel-inbound-worker
-      - name: Install runtime
-        run: sudo -n /usr/local/sbin/go-irl-channel-workerctl install-runtime '${{ inputs.commit_sha }}' "$GITHUB_WORKSPACE"
-      - name: Install protected config
+      - name: Verify exact main SHA and activate approved release
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ inputs.commit_sha }}
         run: |
           set -euo pipefail
-          : "${SUPABASE_URL:?missing SUPABASE_URL}"
-          : "${SUPABASE_SERVICE_ROLE_KEY:?missing service key}"
-          f="$(mktemp)"; trap 'rm -f "$f"' EXIT; chmod 600 "$f"
-          printf 'GO_IRL_CHANNEL_INBOUND_WORKER_ENABLED=true\nGO_IRL_PUBLIC_ORIGIN=https://go-irl.fun\nSUPABASE_URL=%s\nSUPABASE_SERVICE_ROLE_KEY=%s\n' "$SUPABASE_URL" "$SUPABASE_SERVICE_ROLE_KEY" > "$f"
-          sudo -n /usr/local/sbin/go-irl-channel-workerctl install-config '${{ inputs.commit_sha }}' "$f"
-      - name: Canary and activate
-        run: |
-          set -euo pipefail
-          h=/usr/local/sbin/go-irl-channel-workerctl; s='${{ inputs.commit_sha }}'
-          sudo -n "$h" canary "$s"
-          sudo -n "$h" restart "$s"
-          sleep 5
-          sudo -n "$h" status
-      - name: Queue smoke
-        run: sudo -n /usr/local/sbin/go-irl-channel-workerctl smoke "goirl-queue-smoke-${GITHUB_RUN_ID}" '${{ inputs.commit_sha }}'
-      - name: Attest release
-        run: sudo -n /usr/local/sbin/go-irl-channel-workerctl attest-release '${{ inputs.commit_sha }}' "$GITHUB_WORKSPACE"
+          [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          actual="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
+          test "$actual" = "$RELEASE_SHA"
+          sudo -n -l /usr/local/sbin/go-irl-channel-workerctl activate >/dev/null
+          printf '%s %s %s\n' "$RELEASE_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" \
+            | sudo -n /usr/local/sbin/go-irl-channel-workerctl activate
