@@ -25,8 +25,11 @@ jobs:
           test "$(git rev-parse HEAD)" = '${{ inputs.commit_sha }}'
           git fetch origin main --depth=1
           test "$(git rev-parse origin/main)" = '${{ inputs.commit_sha }}'
-      - name: Bootstrap governed helper
-        run: sudo -n /usr/local/sbin/go-irl-channel-workerctl install-helper '${{ inputs.commit_sha }}' "$GITHUB_WORKSPACE"
+      - name: Verify installed governed helper
+        run: |
+          set -euo pipefail
+          test "$(stat -c '%U:%a' /usr/local/sbin/go-irl-channel-workerctl)" = 'root:755'
+          sudo -n /usr/local/sbin/go-irl-channel-workerctl status
       - name: Build worker
         run: |
           set -euo pipefail
