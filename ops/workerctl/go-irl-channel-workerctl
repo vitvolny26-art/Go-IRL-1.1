@@ -1,43 +1,138 @@
 #!/bin/sh
 set -eu
-SERVICE=go-irl-channel-inbound-worker.service
-RUNTIME=/opt/go-irl/channel-worker
-ENV_FILE=/etc/go-irl/channel-inbound-worker.env
-WORKER=$RUNTIME/.worker-dist/scripts/channel-inbound-worker.js
-SMOKE=$RUNTIME/.worker-dist/scripts/channel-inbound-queue-smoke.js
-fail(){ echo "BLOCKED: $*" >&2; exit 2; }
-root(){ [ "$(id -u)" -eq 0 ] || fail root_required; }
-sha(){ case "${1:-}" in [0-9a-f][0-9a-f]*) [ "${#1}" -eq 40 ] || fail invalid_sha;; *) fail invalid_sha;; esac; }
-install_helper(){ root; sha "$1"; [ -f "$2/ops/workerctl/go-irl-channel-workerctl" ] || fail helper_missing; install -o root -g root -m 0755 "$2/ops/workerctl/go-irl-channel-workerctl" /usr/local/sbin/go-irl-channel-workerctl; echo helper_installed; }
-install_runtime(){ root; sha "$1"; s=$2; [ -f "$s/.worker-dist/scripts/channel-inbound-worker.js" ] || fail worker_missing; [ -d "$s/node_modules" ] || fail modules_missing; install -d -o root -g root -m 0755 "$RUNTIME"; rm -rf "$RUNTIME/.worker-dist" "$RUNTIME/node_modules"; cp -a "$s/.worker-dist" "$RUNTIME/"; cp -a "$s/node_modules" "$RUNTIME/"; install -o root -g root -m 0644 "$s/package.json" "$RUNTIME/package.json"; echo runtime_installed; }
-install_config(){ root; sha "$1"; f=$2; grep -q '^GO_IRL_CHANNEL_INBOUND_WORKER_ENABLED=true$' "$f" || fail flag_missing; grep -q '^SUPABASE_URL=' "$f" || fail url_missing; grep -q '^SUPABASE_SERVICE_ROLE_KEY=' "$f" || fail key_missing; install -d -o root -g root -m 0750 /etc/go-irl; install -o root -g root -m 0600 "$f" "$ENV_FILE"; cat > /etc/systemd/system/$SERVICE <<EOF
-[Unit]
-Description=GO IRL durable channel inbound worker
-After=network-online.target
-[Service]
-Type=simple
-User=goirl-runner
-WorkingDirectory=$RUNTIME
-EnvironmentFile=$ENV_FILE
-ExecStart=/usr/bin/node $WORKER
-Restart=on-failure
-RestartSec=5
-NoNewPrivileges=true
-PrivateTmp=true
-[Install]
-WantedBy=multi-user.target
-EOF
-chmod 644 /etc/systemd/system/$SERVICE; systemctl daemon-reload; echo config_installed; }
-runtime(){ [ -f "$WORKER" ] || fail worker_runtime_missing; [ -f "$ENV_FILE" ] || fail env_missing; }
-canary(){ root; sha "$1"; runtime; systemd-run --pipe --wait --collect --quiet --property=User=goirl-runner --property=WorkingDirectory=$RUNTIME --property=EnvironmentFile=$ENV_FILE /usr/bin/node "$WORKER" --once; echo canary_ok; }
-restart(){ root; sha "$1"; runtime; systemctl enable --now "$SERVICE"; systemctl is-active --quiet "$SERVICE" || fail inactive; echo restart_ok; }
-smoke(){ root; sha "$2"; runtime; case "$1" in goirl-queue-smoke-*) ;; *) fail fixture_invalid;; esac; systemd-run --pipe --wait --collect --quiet --property=User=goirl-runner --property=WorkingDirectory=$RUNTIME --property=EnvironmentFile=$ENV_FILE /usr/bin/node "$SMOKE" --fixture-id="$1"; echo smoke_ok; }
-attest(){ root; sha "$1"; runtime; systemctl is-active --quiet "$SERVICE" || fail inactive; install -d -o root -g root -m 0755 "$RUNTIME"; printf '%s\n' "$1" > "$RUNTIME/release-sha"; chmod 644 "$RUNTIME/release-sha"; echo attest_ok; }
-status(){ root; systemctl is-active "$SERVICE" || true; systemctl is-enabled "$SERVICE" || true; systemctl --no-pager status "$SERVICE" 2>&1 | tail -20 || true; }
-case "${1:-}" in
- install-helper) [ $# -eq 3 ] || fail usage; install_helper "$2" "$3";;
- install-runtime) [ $# -eq 3 ] || fail usage; install_runtime "$2" "$3";;
- install-config) [ $# -eq 3 ] || fail usage; install_config "$2" "$3";;
- canary) canary "$2";; restart) restart "$2";; smoke) smoke "$2" "$3";; attest-release) attest "$2";; status) status;;
- *) fail 'allowed actions: install-helper install-runtime install-config canary restart smoke attest-release status';;
-esac
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+LC_ALL=C
+export PATH LC_ALL
+umask 077
+
+base=/opt/go-irl/channel-worker
+unit=go-irl-channel-inbound-worker.service
+worker_user=goirl-channel-worker
+env_file=/etc/go-irl/channel-inbound-worker.env
+worker=.worker-dist/scripts/channel-inbound-worker.js
+smoke=.worker-dist/scripts/channel-inbound-queue-smoke.js
+
+fail() { printf 'BLOCKED: %s\n' "$*" >&2; exit 2; }
+is_sha() {
+    case "$1" in ''|*[!0-9a-f]*) return 1;; esac
+    [ "${#1}" -eq 40 ]
+}
+protected_dir() {
+    [ -d "$1" ] && [ ! -L "$1" ] || fail unprotected_directory
+    dir_bad=$(find "$1" -maxdepth 0 \( ! -uid 0 -o -perm /022 \) -print) ||
+        fail protected_directory_audit_failed
+    [ -z "$dir_bad" ] || fail unprotected_directory
+}
+replace_link() {
+    link_tmp=$(mktemp -d "$base/.link.XXXXXXXX") || return 1
+    if ln -s "$1" "$link_tmp/current" && mv -Tf "$link_tmp/current" "$base/current"; then
+        rmdir "$link_tmp" || :
+    else
+        rm -f "$link_tmp/current"
+        rmdir "$link_tmp" || :
+        return 1
+    fi
+}
+prop() { systemctl show "$unit" --property="$1" --value; }
+check_process() {
+    systemctl is-active --quiet "$unit" || return 1
+    pid=$(prop MainPID) || return 1
+    case "$pid" in ''|0|*[!0-9]*) return 1;; esac
+    [ "$(readlink -f "/proc/$pid/cwd")" = "$release" ]
+}
+transient() {
+    systemd-run --wait --collect --quiet --pipe \
+      --property="User=$worker_user" --property="WorkingDirectory=$release" \
+      --property="EnvironmentFile=$env_file" --property=RuntimeMaxSec=60 \
+      --property=NoNewPrivileges=yes --property=PrivateTmp=yes \
+      --property=ProtectSystem=strict --property=ProtectHome=yes \
+      /usr/bin/node "$@"
+}
+rollback() {
+    status=$?
+    [ "$status" -ne 0 ] || return 0
+    trap - EXIT HUP INT TERM
+    set +e
+    if [ -n "$previous" ]; then
+        if replace_link "$previous" &&
+            { if [ "$previous_active" = yes ]; then
+                systemctl restart "$unit" && systemctl is-active --quiet "$unit"
+              else
+                systemctl stop "$unit"
+              fi; }; then
+            printf 'rollback=previous_release_restored previous_active=%s\n' "$previous_active" >&2
+        else
+            printf '%s\n' 'rollback=failed_manual_recovery_required' >&2
+        fi
+    elif systemctl stop "$unit" && rm -f "$base/current"; then
+        printf '%s\n' 'rollback=stopped_first_deploy' >&2
+    else
+        printf '%s\n' 'rollback=failed_manual_recovery_required' >&2
+    fi
+    exit "$status"
+}
+
+[ "$#" -eq 1 ] && [ "$1" = activate ] || fail unsupported_operation
+[ "$(id -u)" -eq 0 ] || fail root_required
+IFS=' ' read -r sha run attempt extra || fail invalid_request
+is_sha "$sha" || fail invalid_sha
+case "$run" in ''|*[!0-9]*) fail invalid_run;; esac
+case "$attempt" in ''|*[!0-9]*) fail invalid_attempt;; esac
+[ "${#run}" -le 20 ] && [ "${#attempt}" -le 8 ] && [ -z "$extra" ] || fail invalid_request
+if IFS= read -r _; then fail extra_input; fi
+
+for dir in /opt /opt/go-irl "$base" "$base/releases" /etc /etc/go-irl; do
+    protected_dir "$dir"
+done
+exec 9>"$base/.deploy.lock"
+flock -n 9 || fail deploy_already_running
+
+approval="$base/approved-sha"
+[ ! -L "$approval" ] && [ "$(stat -c '%u:%a:%F' "$approval" 2>/dev/null)" = '0:600:regular file' ] &&
+    [ "$(cat "$approval")" = "$sha" ] || fail administrator_approval_missing
+release="$base/releases/$sha"
+protected_dir "$release"
+bad=$(find "$release" \( ! -uid 0 -o -perm /022 -o \( ! -type f -a ! -type d \) \) -print -quit) ||
+    fail release_audit_failed
+[ -z "$bad" ] || fail release_tree_not_protected
+[ -r "$release/$worker" ] && [ -r "$release/$smoke" ] &&
+    [ -r "$release/package.json" ] && [ -d "$release/node_modules" ] || fail incomplete_release
+[ ! -L "$env_file" ] && [ "$(stat -c '%u:%a:%F' "$env_file" 2>/dev/null)" = '0:600:regular file' ] ||
+    fail protected_config_missing
+
+[ "$(prop FragmentPath)" = "/etc/systemd/system/$unit" ] &&
+    [ -z "$(prop DropInPaths)" ] && [ "$(prop User)" = "$worker_user" ] &&
+    [ "$(prop WorkingDirectory)" = "$base/current" ] || fail unit_not_bootstrapped
+[ "$(systemctl is-enabled "$unit")" = enabled ] || fail unit_not_enabled
+
+previous=
+previous_active=no
+if [ -L "$base/current" ]; then
+    previous=$(readlink "$base/current")
+    case "$previous" in "$base/releases/"*) ;; *) fail invalid_previous_release;; esac
+    is_sha "${previous##*/}" && [ "$previous" = "$base/releases/${previous##*/}" ] ||
+        fail invalid_previous_release
+    protected_dir "$previous"
+    if systemctl is-active --quiet "$unit"; then previous_active=yes; fi
+elif [ -e "$base/current" ] || systemctl is-active --quiet "$unit"; then
+    fail legacy_runtime_requires_admin_migration
+fi
+before=$(prop InvocationID)
+transient "$release/$worker" --once
+# Only a trusted, fixed-path candidate can become current. Preserve the previous release.
+trap rollback EXIT
+trap 'exit 1' HUP INT TERM
+replace_link "$release"
+systemctl restart "$unit"
+check_process || fail worker_process_not_running_candidate
+invocation=$(prop InvocationID)
+[ -n "$invocation" ] && [ "$invocation" != "$before" ] || fail worker_not_restarted
+transient "$release/$smoke" "--fixture-id=goirl-queue-smoke-$run-$attempt"
+check_process && [ "$(prop InvocationID)" = "$invocation" ] || fail worker_restarted_during_smoke
+att=$(mktemp "$base/.attest.XXXXXXXX")
+printf '%s\n' "$sha" > "$att"
+chmod 0644 "$att"
+mv -Tf "$att" "$base/release-sha"
+trap - EXIT HUP INT TERM
+rm -f "$approval"
+printf 'release_sha=%s\ninvocation_id=%s\nqueue_smoke=ok\n' "$sha" "$invocation"
