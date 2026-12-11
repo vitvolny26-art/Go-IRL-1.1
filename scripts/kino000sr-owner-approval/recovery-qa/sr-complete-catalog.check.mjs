@@ -1,3 +1,5 @@
+import {URL} from 'node:url';
+import {log as logCheck} from 'node:console';
 import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import {PGlite} from '@electric-sql/pglite';
@@ -29,4 +31,4 @@ assert.deepEqual(await shown('olomouc'),{count:10,day:'2099-12-11'});
 await seed('brno','2099-12-03',10); await seed('brno','2099-12-10',2);
 assert.deepEqual(await shown('brno'),{count:2,day:'2099-12-10'});
 await db.close();
-console.log('PASS both public readers: keep prior full Olomouc, reject duplicate event IDs, switch only on 10, maintain Brno behavior');
+logCheck('PASS both public readers: keep prior full Olomouc, reject duplicate event IDs, switch only on 10, maintain Brno behavior');

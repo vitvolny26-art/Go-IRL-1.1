@@ -1,3 +1,5 @@
+import {URL} from 'node:url';
+import {log as logCheck} from 'node:console';
 import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import {PGlite} from '@electric-sql/pglite';
@@ -87,4 +89,4 @@ await db.exec("set role service_role");
 await db.exec('reset role; update public.city_posters_telegram_publications set deleted_at=clock_timestamp(); set role service_role');
 assert.equal(await verified(),false);
 await db.close();
-console.log('PASS carry: permission, owner/run/revision, independent receipts, idempotency, same public IDs/title/poster, date extension, no Telegram or worker write');
+logCheck('PASS carry: permission, owner/run/revision, independent receipts, idempotency, same public IDs/title/poster, date extension, no Telegram or worker write');

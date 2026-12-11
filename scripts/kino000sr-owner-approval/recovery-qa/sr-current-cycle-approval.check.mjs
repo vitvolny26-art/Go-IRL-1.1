@@ -1,3 +1,5 @@
+import {URL} from 'node:url';
+import {log as logCheck} from 'node:console';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {PGlite} from '@electric-sql/pglite';
@@ -116,5 +118,5 @@ await assertReject(()=>stale.claim(staleId),/outside_current_cycle/,'Newer verif
 await assertReject(()=>stale.issue(),/invalid_request/,'Newer verified ten block issuing an old button');
 assert.equal(await stale.num(),0);
 await stale.db.close();
-console.log(counts.map(label=>'PASS '+label).join('\n'));
-console.log('TOTAL '+counts.length);
+logCheck(counts.map(label=>'PASS '+label).join('\n'));
+logCheck('TOTAL '+counts.length);
