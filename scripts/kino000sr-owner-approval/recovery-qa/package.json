@@ -1,0 +1,10 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node sr-current-cycle-approval.check.mjs && node sr-complete-catalog.check.mjs && node sr-carry-confirmed-cards.check.mjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.3.15"
+  }
+}
