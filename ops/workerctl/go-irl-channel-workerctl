@@ -8,7 +8,6 @@ SMOKE=$RUNTIME/.worker-dist/scripts/channel-inbound-queue-smoke.js
 fail(){ echo "BLOCKED: $*" >&2; exit 2; }
 root(){ [ "$(id -u)" -eq 0 ] || fail root_required; }
 sha(){ case "${1:-}" in [0-9a-f][0-9a-f]*) [ "${#1}" -eq 40 ] || fail invalid_sha;; *) fail invalid_sha;; esac; }
-install_helper(){ root; sha "$1"; [ -f "$2/ops/workerctl/go-irl-channel-workerctl" ] || fail helper_missing; install -o root -g root -m 0755 "$2/ops/workerctl/go-irl-channel-workerctl" /usr/local/sbin/go-irl-channel-workerctl; echo helper_installed; }
 install_runtime(){ root; sha "$1"; s=$2; [ -f "$s/.worker-dist/scripts/channel-inbound-worker.js" ] || fail worker_missing; [ -d "$s/node_modules" ] || fail modules_missing; install -d -o root -g root -m 0755 "$RUNTIME"; rm -rf "$RUNTIME/.worker-dist" "$RUNTIME/node_modules"; cp -a "$s/.worker-dist" "$RUNTIME/"; cp -a "$s/node_modules" "$RUNTIME/"; install -o root -g root -m 0644 "$s/package.json" "$RUNTIME/package.json"; echo runtime_installed; }
 install_config(){ root; sha "$1"; f=$2; grep -q '^GO_IRL_CHANNEL_INBOUND_WORKER_ENABLED=true$' "$f" || fail flag_missing; grep -q '^SUPABASE_URL=' "$f" || fail url_missing; grep -q '^SUPABASE_SERVICE_ROLE_KEY=' "$f" || fail key_missing; install -d -o root -g root -m 0750 /etc/go-irl; install -o root -g root -m 0600 "$f" "$ENV_FILE"; cat > /etc/systemd/system/$SERVICE <<EOF
 [Unit]
@@ -35,7 +34,6 @@ smoke(){ root; sha "$2"; runtime; case "$1" in goirl-queue-smoke-*) ;; *) fail f
 attest(){ root; sha "$1"; runtime; systemctl is-active --quiet "$SERVICE" || fail inactive; install -d -o root -g root -m 0755 "$RUNTIME"; printf '%s\n' "$1" > "$RUNTIME/release-sha"; chmod 644 "$RUNTIME/release-sha"; echo attest_ok; }
 status(){ root; systemctl is-active "$SERVICE" || true; systemctl is-enabled "$SERVICE" || true; systemctl --no-pager status "$SERVICE" 2>&1 | tail -20 || true; }
 case "${1:-}" in
- install-helper) [ $# -eq 3 ] || fail usage; install_helper "$2" "$3";;
  install-runtime) [ $# -eq 3 ] || fail usage; install_runtime "$2" "$3";;
  install-config) [ $# -eq 3 ] || fail usage; install_config "$2" "$3";;
  canary) canary "$2";; restart) restart "$2";; smoke) smoke "$2" "$3";; attest-release) attest "$2";; status) status;;
