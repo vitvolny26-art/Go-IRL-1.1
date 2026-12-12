@@ -15,7 +15,7 @@ export function publicApi(rpc: Rpc) {
   if(request.method==="OPTIONS") return new Response(null,{status:204,headers});
   if(request.method!=="GET") return json({error:"method_not_allowed"},405);
   const u=new URL(request.url), p=u.searchParams, route=u.pathname.split("/").filter(Boolean).pop();
-  if(!["cities","movies","screenings","events","search"].includes(route||"")) return json({error:"not_found"},404);
+  if(!["cities","movies","screenings","events","search","services"].includes(route||"")) return json({error:"not_found"},404);
   const lang=locales.find(l=>l===(p.get("language")||"cs"));
   const city=cities.find(c=>c.id===(p.get("city")||"olomouc"));
   const time=p.get("time")||"upcoming", q=(p.get("q")||"").trim(), vertical=p.get("vertical")||"all";
@@ -36,6 +36,11 @@ export function publicApi(rpc: Rpc) {
    };
    const envelope=(rows:unknown[],cap:boolean)=>({data:rows.slice(0,limit),meta:{city:city.id,language:lang,timezone:city.timezone,limit,returned:Math.min(rows.length,limit),truncated:cap||rows.length>limit,sourceCapReached:cap}});
    const movies=(rows:CityPosterCinemaRow[])=>groupCinemaPosterMovies(rows).map(g=>{const r=g.rows[0];return {movie_id:r.movie_id,movie_title:r.movie_title,original_title:r.original_title,release_year:r.release_year,duration_minutes:r.duration_minutes,genres:r.genres,age_rating:r.age_rating,imdb_rating:r.imdb_rating,poster_url:r.poster_url,description:r.description,director:r.director,lead_actors:r.lead_actors,screening_period:r.screening_period,first_start:g.firstStart,screening_count:g.rows.length};});
+   if(route==="services"){
+    const raw=await rpc("go_irl_list_public_beauty_professionals_v3",{p_requested_city_id:city.id,p_language:lang});
+    const rows=raw.filter(r=>r.city_id===city.id).map(r=>({display_name:r.display_name,service_name:r.service_name,public_location:r.public_location,price_czk:r.price_czk,currency:r.currency,duration_minutes:r.duration_minutes,specialization:r.service_specialization,slug:r.slug})).filter(r=>!q||normalize([r.display_name,r.service_name,r.specialization].join(" ")).includes(normalize(q)));
+    return json(envelope(rows,false));
+   }
    if(route==="events"){const e=await events();return json(envelope(e.rows,e.sourceCapReached));}
    if(route==="search"){const [c,e]=await Promise.all([cinema(),events()]);return json({movies:envelope(movies(c.rows),c.sourceCapReached),events:envelope(e.rows,e.sourceCapReached)});}
    const c=await cinema();return json(envelope(route==="movies"?movies(c.rows):c.rows,c.sourceCapReached));
