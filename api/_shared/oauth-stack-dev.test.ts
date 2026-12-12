@@ -1,18 +1,15 @@
-import {execFile} from "node:child_process";
-import {promisify} from "node:util";
+import {createRequire} from "node:module";
+import {afterAll} from "vitest";
+import {createDevPgQuery,type DevPgPool} from "./oauth-pg-driver-dev.js";
 import {createHmac} from "node:crypto";
 import {describe,it,expect} from "vitest";
 import {mcpHandler} from "./go-irl-mcp.js";
 import {createDevOAuthStack} from "./oauth-stack-dev.js";
 const origin="https://example.invalid",uri=origin+"/callback",v="dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",c="E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
 const persistent=process.env.INT004_POSTGRES_FIXTURE==="1";
-const query=async(sql:string,params:readonly string[])=>{
- const statement=sql.replace(/\$(\d+)/g,(_,n:string)=>"'"+params[Number(n)-1].replace(/'/g,"''")+"'");
- const returning=/ returning /i.test(statement);
- const command=returning?"with changed as ("+statement+") select coalesce(json_agg(changed),'[]'::json) from changed":statement;
- const {stdout}=await promisify(execFile)("psql",["-h","localhost","-U","postgres","-Atq","-v","ON_ERROR_STOP=1","-c",command]);
- return returning?JSON.parse(stdout):[];
-};
+const pool=persistent?new (createRequire(import.meta.url)(process.env.INT004_PG_MODULE||"pg").Pool)({host:"127.0.0.1",port:5432,user:"postgres",database:"postgres",password:process.env.PGPASSWORD,max:12,connectionTimeoutMillis:3000}):null;
+const query=createDevPgQuery((pool??{query:async()=>{throw Error("fixture disabled");}}) as DevPgPool);
+afterAll(async()=>{if(pool)await pool.end();});
 describe("isolated OAuth stack E2E",()=>{
  it("verifies session, consent, PKCE, token and MCP guard",async()=>{
  const h=Buffer.from(JSON.stringify({alg:"HS256",typ:"JWT"})).toString("base64url"),p=Buffer.from(JSON.stringify({iss:"go-irl-supabase-edge",aud:"authenticated",role:"authenticated",sub:"00000000-0000-0000-0000-000000000001",go_irl_user_key:"00000000-0000-0000-0000-000000000001",exp:Math.floor(Date.now()/1000)+300})).toString("base64url");
@@ -24,6 +21,9 @@ describe("isolated OAuth stack E2E",()=>{
  const params={grant_type:"authorization_code",code,client_id:"client",redirect_uri:uri,code_verifier:v};
  const tokens=await Promise.all(Array.from({length:8},()=>stack.token(req(params))));expect(tokens.filter(x=>x.status===200)).toHaveLength(1);const t=tokens.find(x=>x.status===200)!;const {access_token}=await t.json();
  expect((await stack.token(req(params))).status).toBe(400);
+ expect((await stack.token(new Request(origin,{method:"POST",body:"x"}))).status).toBe(415);
+ expect((await stack.token(req({x:"x".repeat(4097)}))).status).toBe(413);
+ expect((await stack.token(new Request(origin,{method:"POST",body:new URLSearchParams("grant_type=authorization_code&grant_type=authorization_code")}))).status).toBe(400);
  expect((await stack.mcp(new Request(origin+"/mcp"))).status).toBe(401);
  const call=(method:string,params?:unknown)=>stack.mcp(new Request(origin+"/mcp",{method:"POST",headers:{authorization:"Bearer "+access_token,"content-type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method,params})}));
  const r=await call("tools/list");expect(r.status).toBe(200);expect((await r.json()).result.tools).toHaveLength(8);
@@ -39,5 +39,6 @@ describe("isolated OAuth stack E2E",()=>{
  await query("select oauth_dev_cleanup()",[]);
  const rows=await query("delete from oauth_dev_consents where user_id=$1 returning digest",[user]);
  expect(rows).toHaveLength(0);
+ const attempts=await Promise.all(Array.from({length:124},()=>store.allowToken()));expect(attempts.filter(Boolean)).toHaveLength(120);
  });
 });
