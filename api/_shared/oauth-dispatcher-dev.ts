@@ -12,7 +12,7 @@ type Config = {
   pool: DevPgPool;
   redirects: Readonly<Record<string, readonly string[]>>;
 };
-const headers = {"Cache-Control":"no-store","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"};
+const headers = {"Cache-Control":"no-store","Referrer-Policy":"same-origin","X-Content-Type-Options":"nosniff"};
 const fail = (status:number) => new Response(null,{status,headers});
 
 // Mount only on a dedicated DEV host. The login adapter owns the Secure,
