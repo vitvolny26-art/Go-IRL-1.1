@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { publicReadSuccess, parsePublicReadPagination } from "./public-read-contract.js";
+import { publicReadSuccess, parsePublicReadPagination } from "../_shared/public-read-contract.js";
 
 describe("public events route contract", () => {
   it("supports bounded paging for the event catalog projection", () => {
