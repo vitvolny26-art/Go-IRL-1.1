@@ -14,7 +14,7 @@ export function publicApi(rpc: Rpc) {
  return async (request: Request): Promise<Response> => {
   if(request.method==="OPTIONS") return new Response(null,{status:204,headers});
   if(request.method!=="GET") return json({error:"method_not_allowed"},405);
-  const u=new URL(request.url), p=u.searchParams, route=u.pathname.split("/").filter(Boolean).at(-1);
+  const u=new URL(request.url), p=u.searchParams, route=u.pathname.split("/").filter(Boolean).pop();
   if(!["cities","movies","screenings","events","search"].includes(route||"")) return json({error:"not_found"},404);
   const lang=locales.find(l=>l===(p.get("language")||"cs"));
   const city=cities.find(c=>c.id===(p.get("city")||"olomouc"));
