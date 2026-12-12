@@ -36,7 +36,7 @@ jobs:
               async with streamablehttp_client(f"https://{url.hostname}/mcp") as (read, write, _):
                   async with ClientSession(read, write) as session:
                       await session.initialize()
-                      expected = {"list_cities", "list_movies", "list_screenings", "list_events", "search_catalog", "list_services"}
+                      expected = {"list_cities", "list_movies", "list_screenings", "list_events", "search_catalog", "list_services", "list_activities"}
                       listed = await session.list_tools()
                       assert {t.name for t in listed.tools} == expected
                       for name in sorted(expected):
