@@ -14,6 +14,10 @@
   },
   "rewrites": [
     {
+      "source": "/mcp",
+      "destination": "/api/cinema?route=mcp"
+    },
+    {
       "source": "/api/v1/cities",
       "destination": "/api/cinema?route=public-cities"
     },
