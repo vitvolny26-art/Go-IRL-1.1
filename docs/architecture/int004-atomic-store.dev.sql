@@ -41,3 +41,11 @@ create function oauth_dev_rate_cleanup() returns void language sql set search_pa
  delete from public.oauth_dev_rate where (user_id,resource,bucket) in (select user_id,resource,bucket from public.oauth_dev_rate where bucket < floor(extract(epoch from now())/60)::bigint-2 order by bucket limit 1000);
 $$;
 revoke all on function oauth_dev_rate_cleanup() from public, anon, authenticated;
+
+create table oauth_dev_token_rate(resource text not null,bucket bigint not null,count integer not null check(count between 1 and 120),primary key(resource,bucket));
+alter table oauth_dev_token_rate enable row level security;
+revoke all on oauth_dev_token_rate from public,anon,authenticated;
+create function oauth_dev_token_rate_cleanup() returns void language sql set search_path=public,pg_temp as $$
+ delete from public.oauth_dev_token_rate where (resource,bucket) in (select resource,bucket from public.oauth_dev_token_rate where bucket<floor(extract(epoch from now())/60)::bigint-2 limit 1000);
+$$;
+revoke all on function oauth_dev_token_rate_cleanup() from public,anon,authenticated;
