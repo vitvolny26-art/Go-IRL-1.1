@@ -19,3 +19,5 @@ jobs:
       - run: node scripts/city-posters-sport-probe.mjs
 
       - run: node scripts/city-posters-festival-probe.mjs
+
+      - run: node scripts/city-posters-festival-probe.mjs --fixture
