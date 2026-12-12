@@ -2,7 +2,7 @@
 import {createRateLimiter} from "./go-irl-mcp.js";
 const tokenQuota=createRateLimiter(Date.now,120,60000);
 import {DevAuthorizationCodes} from "./oauth-code-dev.js";
-export function createDevOAuthHandlers(codes:{issue:(...args:Parameters<DevAuthorizationCodes['issue']>)=>string|Promise<string>;redeem:(...args:Parameters<DevAuthorizationCodes['redeem']>)=>ReturnType<DevAuthorizationCodes['redeem']>|Promise<ReturnType<DevAuthorizationCodes['redeem']>>},authenticate:(request:Request)=>Promise<string|null>,issueToken:(identity:{userId:string;clientId:string})=>Promise<string>){
+export function createDevOAuthHandlers(codes:{issue:(...args:Parameters<DevAuthorizationCodes['issue']>)=>string|Promise<string>;redeem:(...args:Parameters<DevAuthorizationCodes['redeem']>)=>ReturnType<DevAuthorizationCodes['redeem']>|Promise<ReturnType<DevAuthorizationCodes['redeem']>>},authenticate:(request:Request)=>Promise<string|null>,issueToken:(identity:{userId:string;clientId:string})=>Promise<string>,allowToken:()=>boolean|Promise<boolean>=()=>tokenQuota("token")){
  const reply=(body:unknown,status=200)=>Response.json(body,{status,headers:{"Cache-Control":"no-store","Pragma":"no-cache"}});
  return {
  async authorize(request:Request){
@@ -19,7 +19,7 @@ export function createDevOAuthHandlers(codes:{issue:(...args:Parameters<DevAutho
  async token(request:Request){
   if(request.method!=="POST")return reply({error:"invalid_request"},405);
   try{
-   if(!tokenQuota("token"))return new Response(JSON.stringify({error:"temporarily_unavailable"}),{status:429,headers:{"Content-Type":"application/json","Cache-Control":"no-store","Retry-After":"60"}});
+   if(!await allowToken())return new Response(JSON.stringify({error:"temporarily_unavailable"}),{status:429,headers:{"Content-Type":"application/json","Cache-Control":"no-store","Retry-After":"60"}});
    if(!request.headers.get("content-type")?.toLowerCase().startsWith("application/x-www-form-urlencoded"))return reply({error:"invalid_request"},415);
    const reader=request.body?.getReader();if(!reader)return reply({error:"invalid_request"},400);
    let size=0,body="";const decoder=new TextDecoder();
