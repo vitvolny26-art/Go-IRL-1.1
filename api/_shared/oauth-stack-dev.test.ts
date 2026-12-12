@@ -29,4 +29,15 @@ describe("isolated OAuth stack E2E",()=>{
  const r=await call("tools/list");expect(r.status).toBe(200);expect((await r.json()).result.tools).toHaveLength(8);
  const result=await call("tools/call",{name:"list_cities",arguments:{language:"cs"}});expect((await result.json()).result.structuredContent.items).toEqual([{id:"fixture-city"}]);
  });
+ it.skipIf(!persistent)("enforces persistent quota and cleans expired rows",async()=>{
+ const {postgresOAuthStore}=await import("./oauth-postgres-dev.js");
+ const user="00000000-0000-0000-0000-000000000002",resource=origin+"/quota";
+ const store=postgresOAuthStore(query,{client:[uri]},resource);
+ const results=await Promise.allSettled(Array.from({length:24},()=>store.begin({user,session:"fixture",params:"fixture"})));
+ expect(results.filter(x=>x.status==="fulfilled")).toHaveLength(20);
+ await query("update oauth_dev_consents set expires_at=now()-interval '1 second' where user_id=$1",[user]);
+ await query("select oauth_dev_cleanup()",[]);
+ const rows=await query("delete from oauth_dev_consents where user_id=$1 returning digest",[user]);
+ expect(rows).toHaveLength(0);
+ });
 });
