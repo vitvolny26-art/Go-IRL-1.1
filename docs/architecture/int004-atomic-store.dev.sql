@@ -35,3 +35,9 @@ create table oauth_dev_rate (
 );
 alter table oauth_dev_rate enable row level security;
 revoke all on oauth_dev_rate from public, anon, authenticated;
+
+create index oauth_dev_rate_bucket on oauth_dev_rate(bucket);
+create function oauth_dev_rate_cleanup() returns void language sql set search_path = public, pg_temp as $$
+ delete from public.oauth_dev_rate where (user_id,resource,bucket) in (select user_id,resource,bucket from public.oauth_dev_rate where bucket < floor(extract(epoch from now())/60)::bigint-2 order by bucket limit 1000);
+$$;
+revoke all on function oauth_dev_rate_cleanup() from public, anon, authenticated;
