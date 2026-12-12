@@ -10,19 +10,50 @@ on:
         type: string
 permissions:
   contents: read
+  deployments: read
 jobs:
   smoke:
     if: github.event_name == 'workflow_dispatch' || github.head_ref == 'dev/int002-mcp-reconcile'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: python -m pip install 'mcp==1.23.0'
-      - name: Official MCP client
+      - name: Resolve exact commit Preview
         env:
-          PREVIEW_URL: ${{ inputs.preview_url || 'https://go-irl-1-1-l30lgk6k2-vitvolny26-5251s-projects.vercel.app' }}
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          REPO: ${{ github.repository }}
+          MANUAL_URL: ${{ inputs.preview_url }}
+        run: |
+          python - <<'PY'
+          import json, os, time, urllib.request
+          from urllib.parse import urlsplit
+          def get(path):
+              req=urllib.request.Request("https://api.github.com/repos/"+os.environ["REPO"]+path,headers={"Authorization":"Bearer "+os.environ["GH_TOKEN"],"Accept":"application/vnd.github+json"})
+              with urllib.request.urlopen(req,timeout=10) as r: return json.load(r)
+          def valid(url):
+              u=urlsplit(url)
+              return u.scheme=="https" and u.hostname and u.hostname.startswith("go-irl-1-1-") and u.hostname.endswith("-vitvolny26-5251s-projects.vercel.app") and not u.username and not u.password and not u.port and not u.query and not u.fragment and u.path in ("","/")
+          url=os.environ.get("MANUAL_URL","")
+          if not url:
+              for attempt in range(18):
+                  for d in get("/deployments?sha="+os.environ["HEAD_SHA"]+"&per_page=30"):
+                      if d.get("production_environment") or "preview" not in d.get("environment","").lower(): continue
+                      for status in get("/deployments/"+str(d["id"])+"/statuses"):
+                          candidate=status.get("environment_url") or ""
+                          if status.get("state")=="success" and valid(candidate):
+                              url=candidate
+                              break
+                      if url: break
+                  if url: break
+                  time.sleep(10)
+          assert valid(url), "No matching READY Preview for commit"
+          with open(os.environ["GITHUB_ENV"],"a") as out: out.write("PREVIEW_URL="+url+"\n")
+          PY
+      - name: Official MCP client
         run: |
           python - <<'PY'
           import asyncio, os
