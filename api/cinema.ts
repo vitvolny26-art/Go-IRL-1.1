@@ -71,7 +71,7 @@ export default {
     const rawRoute = incoming.searchParams.get("route");
     if (rawRoute === "mcp") return mcpHandler()(request);
     const legacyEvents = rawRoute === "public-events" && (["city_id", "page", "page_size", "time_filter", "query"].some(key => incoming.searchParams.has(key)) || !["city", "time", "q", "limit"].some(key => incoming.searchParams.has(key)));
-    if (rawRoute && !legacyEvents && ["public-cities","public-movies","public-screenings","public-events","public-search","public-services"].includes(rawRoute)) {
+    if (rawRoute && !legacyEvents && ["public-cities","public-movies","public-screenings","public-events","public-search","public-services","public-activities"].includes(rawRoute)) {
       const target = new URL(incoming);
       target.pathname = "/api/v1/" + rawRoute.slice(7);
       target.searchParams.delete("route");
