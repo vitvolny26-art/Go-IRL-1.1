@@ -24,7 +24,7 @@ it.runIf(process.env.INT004_POSTGRES_FIXTURE==="1")("handles browser consent, de
  try {
  const app=createDevDispatcher({...config,pool});
  const h=Buffer.from(JSON.stringify({alg:"HS256",typ:"JWT"})).toString("base64url"),p=Buffer.from(JSON.stringify({iss:"go-irl-supabase-edge",aud:"authenticated",role:"authenticated",sub:"00000000-0000-0000-0000-000000000001",go_irl_user_key:"00000000-0000-0000-0000-000000000001",exp:Math.floor(Date.now()/1000)+300})).toString("base64url");
- 
+
  const cookie="__Host-goirl-dev="+h+"."+p+"."+createHmac("sha256",sessionSecret).update(h+"."+p).digest("base64url");
  const form=async()=>{
    const page=await app(new Request(start,{headers:{cookie}}));
