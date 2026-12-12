@@ -17,6 +17,10 @@
     "api/render/share-card.ts",
     "api/_shared/offers.ts",
     "api/_shared/city-posters-maintenance.ts",
-    "api/cinema.ts"
+    "api/cinema.ts",
+    "api/_shared/unified-public-api.ts",
+    "api/_shared/unified-public-api.test.ts",
+    "api/_shared/go-irl-mcp.ts",
+    "api/_shared/go-irl-mcp.test.ts"
   ]
 }
