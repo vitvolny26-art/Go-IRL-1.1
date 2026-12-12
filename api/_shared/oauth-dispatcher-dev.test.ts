@@ -3,7 +3,7 @@ import {createHmac} from "node:crypto";
 import {expect,it} from "vitest";
 import {createRequire} from "node:module";
 import type {DevPgPool} from "./oauth-pg-driver-dev.js";
-const origin="https://example.invalid",uri=origin+"/callback",v="dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",c="E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
+const origin="https://example.invalid",uri="https://client.invalid/callback",v="dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",c="E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
 
 const sessionSecret="s".repeat(32);
 const config={environment:"development" as const,issuer:origin,sessionSecret,tokenKey:Buffer.alloc(32,7),redirects:{client:[uri]}};
@@ -51,5 +51,32 @@ it.runIf(process.env.INT004_POSTGRES_FIXTURE==="1")("handles browser consent, de
  const exchange=()=>app(new Request(origin+"/oauth/token",{method:"POST",body:new URLSearchParams({grant_type:"authorization_code",code:target.searchParams.get("code")!,client_id:"client",redirect_uri:uri,code_verifier:v})}));
  expect((await exchange()).status).toBe(200);
  expect((await exchange()).status).toBe(400);
+ if(process.env.INT004_BROWSER_MODULE){
+   const {chromium}=createRequire(import.meta.url)(process.env.INT004_BROWSER_MODULE);
+   const browser=await chromium.launch({channel:"chrome"});
+   try {
+     const page=await browser.newPage();
+     page.setDefaultTimeout(5000);
+     await page.context().addCookies([{url:origin,name:"__Host-goirl-dev",value:cookie.split("=")[1],secure:true,httpOnly:true,sameSite:"Lax"}]);
+     type Route={
+       request():{url():string;method():string;allHeaders():Promise<Record<string,string>>;postData():string|null};
+       fulfill(opts:{body:string;status:number;headers?:Record<string,string>}):Promise<void>;
+     };
+     // No external traffic or real accounts. Chromium drives the Fetch dispatcher.
+     await page.route("**/*",async (route:Route)=>{
+       const r=route.request();
+       if(new URL(r.url()).origin!==origin) return route.fulfill({status:200,body:"callback"});
+       const response=await app(new Request(r.url(),{method:r.method(),headers:await r.allHeaders(),body:r.postData()||undefined}));
+       await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:await response.text()});
+     });
+     for(const decision of ["deny","approve"]){
+       await page.goto(start);
+       const response=page.waitForResponse(origin+"/oauth/consent");
+       await page.locator("button[value="+decision+"]").click();
+       expect((await response).status()).toBe(decision==="deny"?403:303);
+     }
+     await page.waitForURL((u:URL)=>u.origin+u.pathname===uri && u.searchParams.has("code") && u.searchParams.get("state")==="test");
+   } finally {await browser.close();}
+ }
  } finally {await pool.end();}
-});
+},30000);
