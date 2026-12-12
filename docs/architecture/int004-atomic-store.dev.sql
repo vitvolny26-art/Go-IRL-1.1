@@ -20,3 +20,18 @@ create table oauth_dev_consents (
 );
 alter table oauth_dev_consents enable row level security;
 revoke all on oauth_dev_consents from public, anon, authenticated;
+
+-- DEV only: bounded cleanup; schedule only after explicit deployment approval.
+create index oauth_dev_codes_expiry on oauth_dev_codes(expires_at);
+create index oauth_dev_consents_expiry on oauth_dev_consents(expires_at);
+create function oauth_dev_cleanup() returns void language sql set search_path = public, pg_temp as $$
+ delete from public.oauth_dev_codes where digest in (select digest from public.oauth_dev_codes where expires_at < now() order by expires_at limit 1000);
+ delete from public.oauth_dev_consents where digest in (select digest from public.oauth_dev_consents where expires_at < now() order by expires_at limit 1000);
+$$;
+revoke all on function oauth_dev_cleanup() from public, anon, authenticated;
+create table oauth_dev_rate (
+ user_id uuid not null, resource text not null, bucket bigint not null, count integer not null check(count between 1 and 20),
+ primary key(user_id,resource,bucket)
+);
+alter table oauth_dev_rate enable row level security;
+revoke all on oauth_dev_rate from public, anon, authenticated;
