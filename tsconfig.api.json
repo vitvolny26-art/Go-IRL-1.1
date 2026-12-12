@@ -17,6 +17,8 @@
     "api/render/share-card.ts",
     "api/_shared/offers.ts",
     "api/_shared/city-posters-maintenance.ts",
+    "api/_shared/oauth-dispatcher-dev.ts",
+    "api/_shared/oauth-dispatcher-dev.test.ts",
     "api/cinema.ts",
     "api/_shared/unified-public-api.ts",
     "api/_shared/unified-public-api.test.ts",

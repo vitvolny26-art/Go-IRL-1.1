@@ -36,8 +36,6 @@ jobs:
         with:
           node-version: 22
       - run: pnpm install --frozen-lockfile
-      - run: npm install --prefix "$RUNNER_TEMP/int004-pg" --no-audit --no-fund --ignore-scripts pg@8.16.3
-      - run: pnpm exec vitest run api/_shared/oauth-stack-dev.test.ts
+      - run: pnpm exec vitest run api/_shared/oauth-stack-dev.test.ts api/_shared/oauth-dispatcher-dev.test.ts
         env:
           INT004_POSTGRES_FIXTURE: '1'
-          INT004_PG_MODULE: ${{ runner.temp }}/int004-pg/node_modules/pg
