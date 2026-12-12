@@ -1,11 +1,12 @@
+import type {postgresOAuthStore} from "./oauth-postgres-dev.js";
 import {randomBytes,createHash} from "node:crypto";
 import {createSessionVerifier} from "./oauth-session-dev.js";
 import {createDevOAuthHandlers} from "./oauth-dev-endpoints.js";
 import {DevAuthorizationCodes} from "./oauth-code-dev.js";
 // Isolated fixture only: no public routes, no real token issuer.
-export function createConsentFlow(secret:string,lookup:Parameters<typeof createSessionVerifier>[1],redirects:Readonly<Record<string,readonly string[]>>,origin:string,issueToken:(identity:{userId:string;clientId:string})=>Promise<string>){
+export function createConsentFlow(secret:string,lookup:Parameters<typeof createSessionVerifier>[1],redirects:Readonly<Record<string,readonly string[]>>,origin:string,issueToken:(identity:{userId:string;clientId:string})=>Promise<string>,store?:ReturnType<typeof postgresOAuthStore>){
  const authenticate=createSessionVerifier(secret,lookup);
- const handlers=createDevOAuthHandlers(new DevAuthorizationCodes(redirects),authenticate,issueToken);
+ const handlers=createDevOAuthHandlers(store??new DevAuthorizationCodes(redirects),authenticate,issueToken);
  const pending=new Map<string,{user:string;session:string;params:string;expires:number}>();
  const digest=(v:string)=>createHash("sha256").update(v).digest("hex");
  const reply=(status:number,body:unknown)=>Response.json(body,{status,headers:{"Cache-Control":"no-store"}});
@@ -14,6 +15,7 @@ export function createConsentFlow(secret:string,lookup:Parameters<typeof createS
   if(request.method!=="POST"||request.headers.get("origin")!==origin)return reply(403,{error:"access_denied"});
   const user=await authenticate(request);if(!user)return reply(401,{error:"login_required"});
   const params=await request.text();if(params.length>4096)return reply(413,{error:"invalid_request"});
+  if(store){try{return reply(200,{csrf:await store.begin({user,session:digest(request.headers.get("authorization")||""),params}),consent_required:true});}catch{return reply(503,{error:"temporarily_unavailable"});}}
   for(const [k,v] of pending)if(v.expires<=Date.now())pending.delete(k);
   if(pending.size>=1000)return reply(503,{error:"temporarily_unavailable"});
   const csrf=randomBytes(32).toString("base64url");
@@ -24,7 +26,9 @@ export function createConsentFlow(secret:string,lookup:Parameters<typeof createS
   if(request.method!=="POST"||request.headers.get("origin")!==origin)return reply(403,{error:"access_denied"});
   const user=await authenticate(request);if(!user)return reply(401,{error:"login_required"});
   const body=await request.text();if(body.length>4096)return reply(413,{error:"invalid_request"});
-  const p=new URLSearchParams(body),key=digest(p.get("csrf")||""),grant=pending.get(key);
+  const p=new URLSearchParams(body);
+  if(store){try{const grant=await store.consume(p.get("csrf")||"",user,digest(request.headers.get("authorization")||""));if(!grant||p.get("decision")!=="approve")return reply(403,{error:"access_denied"});return handlers.authorize(new Request(request.url,{method:"POST",headers:{authorization:request.headers.get("authorization")||""},body:grant.params}));}catch{return reply(503,{error:"temporarily_unavailable"});}}
+  const key=digest(p.get("csrf")||""),grant=pending.get(key);
   if(!grant||grant.expires<=Date.now()||grant.user!==user||grant.session!==digest(request.headers.get("authorization")||""))return reply(403,{error:"access_denied"});
   pending.delete(key);
   if(p.get("decision")!=="approve")return reply(403,{error:"access_denied"});
