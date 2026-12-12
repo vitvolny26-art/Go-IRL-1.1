@@ -15,7 +15,7 @@ export function publicApi(rpc: Rpc) {
   if(request.method==="OPTIONS") return new Response(null,{status:204,headers});
   if(request.method!=="GET") return json({error:"method_not_allowed"},405);
   const u=new URL(request.url), p=u.searchParams, route=u.pathname.split("/").filter(Boolean).pop();
-  if(!["cities","movies","screenings","events","search","services","activities"].includes(route||"")) return json({error:"not_found"},404);
+  if(!["cities","movies","screenings","events","search","services","activities","offers"].includes(route||"")) return json({error:"not_found"},404);
   const lang=locales.find(l=>l===(p.get("language")||"cs"));
   const city=cities.find(c=>c.id===(p.get("city")||"olomouc"));
   const time=p.get("time")||"upcoming", q=(p.get("q")||"").trim(), vertical=p.get("vertical")||"all";
@@ -36,6 +36,13 @@ export function publicApi(rpc: Rpc) {
    };
    const envelope=(rows:unknown[],cap:boolean)=>({data:rows.slice(0,limit),meta:{city:city.id,language:lang,timezone:city.timezone,limit,returned:Math.min(rows.length,limit),truncated:cap||rows.length>limit,sourceCapReached:cap}});
    const movies=(rows:CityPosterCinemaRow[])=>groupCinemaPosterMovies(rows).map(g=>{const r=g.rows[0];return {movie_id:r.movie_id,movie_title:r.movie_title,original_title:r.original_title,release_year:r.release_year,duration_minutes:r.duration_minutes,genres:r.genres,age_rating:r.age_rating,imdb_rating:r.imdb_rating,poster_url:r.poster_url,description:r.description,director:r.director,lead_actors:r.lead_actors,screening_period:r.screening_period,first_start:g.firstStart,screening_count:g.rows.length};});
+   if(route==="offers"){
+    if(vertical!=="all"&&vertical!=="cinema"&&vertical!=="city_special") return json({error:"invalid_parameters"},400);
+    const kinds=vertical==="all"?["city_special","cinema"]:[vertical];
+    const sets=await Promise.all(kinds.map(v=>rpc("city_posters_event_catalog",{p_city_id:city.id,p_vertical:v,p_language:lang,p_time_filter:time,p_query:q,p_limit:500})));
+    const rows=unique(sets.flatMap((set,i)=>set.filter(r=>r.vertical===kinds[i]&&r.subcategory===(kinds[i]==="cinema"?"promotion":"offer"))),"occurrence_id").map(r=>({event_id:r.event_id,occurrence_id:r.occurrence_id,vertical:r.vertical,subcategory:r.subcategory,title:r.title,description:r.description,starts_at:r.starts_at,ends_at:r.ends_at,timezone:r.timezone,organizer_name:r.organizer_name,venue_name:r.venue_name,canonical_slug:r.canonical_slug})).sort((a,b)=>String(a.starts_at).localeCompare(String(b.starts_at)));
+    return json(envelope(rows,sets.some(s=>s.length>=500)));
+   }
    if(route==="activities"){
     if(time!=="upcoming"||vertical!=="all") return json({error:"invalid_parameters"},400);
     const raw=await rpc("go_irl_list_public_activity_previews_v2",{p_requested_city_id:city.id,p_limit:100});
