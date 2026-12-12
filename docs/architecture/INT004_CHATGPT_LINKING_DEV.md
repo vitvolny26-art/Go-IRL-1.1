@@ -1,0 +1,3 @@
+# INT004 — ChatGPT identity boundary
+
+DEV only. MCP OAuth authorizes an existing GO IRL account; it does not prove a ChatGPT provider subject. Do not infer identity from email, display name, MCP client_id or access token issued by GO IRL. External ChatGPT sign-in requires a supported provider flow and server verification of issuer, audience, signature, expiration and nonce, followed by explicit linking consent bound to the existing GO IRL session. Unique provider issuer+subject mapping must reject conflicting owners atomically; no auto-create or merge on email. Provider configuration and real user E2E remain pending. No production routes or migrations authorized.
