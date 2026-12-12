@@ -47,7 +47,11 @@ export function createDevDispatcher(config:Config) {
         const h=new Headers(request.headers);
         h.delete("cookie");
         h.set("authorization",authorization);
-        return await http(new Request(request,{headers:h}));
+        const result=await http(new Request(request,{headers:h}));
+        if(result.status===403) return new Response("Доступ не предоставлен. Можно закрыть эту вкладку.",{
+          status:403,headers:{...headers,"Content-Type":"text/plain; charset=utf-8","Content-Security-Policy":"default-src 'none'; frame-ancestors 'none'"}
+        });
+        return result;
       }
       const p=url.searchParams;
       const client=p.get("client_id")||"";

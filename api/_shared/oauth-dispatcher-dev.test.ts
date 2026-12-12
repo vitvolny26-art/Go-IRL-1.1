@@ -74,6 +74,7 @@ it.runIf(process.env.INT004_POSTGRES_FIXTURE==="1")("handles browser consent, de
        const response=page.waitForResponse(origin+"/oauth/consent");
        await page.locator("button[value="+decision+"]").click();
        expect((await response).status()).toBe(decision==="deny"?403:303);
+       if(decision==="deny") await page.getByText("Доступ не предоставлен.",{exact:false}).waitFor();
      }
      await page.waitForURL((u:URL)=>u.origin+u.pathname===uri && u.searchParams.has("code") && u.searchParams.get("state")==="test");
    } finally {await browser.close();}

@@ -14,7 +14,7 @@ export function createSessionVerifier(secret:string,lookup:(key:string)=>Promise
    const c=JSON.parse(Buffer.from(p,"base64url").toString("utf8"));
    if(c.iss!=="go-irl-supabase-edge"||c.aud!=="authenticated"||c.role!=="authenticated"||typeof c.sub!=="string"||!c.sub||typeof c.go_irl_user_key!=="string"||!c.go_irl_user_key||!Number.isSafeInteger(c.exp)||c.exp<=now())return null;
    const user=await lookup(c.go_irl_user_key);
-   return user?.id===c.sub&&user.user_key===c.go_irl_user_key?user.id:null;
+   return user && user.id===c.sub&&user.user_key===c.go_irl_user_key?user.id:null;
   }catch{return null;}
  };
 }
