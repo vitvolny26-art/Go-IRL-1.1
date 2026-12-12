@@ -55,4 +55,15 @@ describe("isolated OAuth stack E2E",()=>{
  expect(await link.link(b,"session-b",n2,JSON.stringify({...JSON.parse(token),nonce:n2}),true)).toBe("conflict");
  expect(await link.link(b,"session-b",n2,JSON.stringify({...JSON.parse(token),nonce:n2}),true)).toBe("denied");
  });
+ it.skipIf(!persistent)("isolates provider clients and looks up canonical fixture accounts",async()=>{
+ const {createChatGPTLink}=await import("./chatgpt-link-dev.js");
+ const {createDevAccountLookup}=await import("./oauth-account-lookup-dev.js");
+ const id="00000000-0000-0000-0000-000000000005",issuer="https://provider.example.invalid";
+ await query("insert into oauth_dev_accounts(id,user_key) values ($1,$2)",[id,"canonical-fixture"]);
+ const lookup=createDevAccountLookup(query);
+ expect(await lookup("canonical-fixture")).toEqual({id,user_key:"canonical-fixture"});
+ expect(await lookup("missing")).toBeNull();
+ for(const aud of ["client-a","client-b"]){const link=createChatGPTLink(query,issuer,aud,async token=>JSON.parse(token));const nonce=await link.begin(id,"session");expect(await link.link(id,"session",nonce,JSON.stringify({iss:issuer,aud,sub:"same-subject",nonce,exp:Math.floor(Date.now()/1000)+60}),true)).toBe("linked");}
+ const rows=await query("select client_id from oauth_dev_provider_links where issuer=$1 and subject=$2",[issuer,"same-subject"]);expect(rows).toHaveLength(2);
+ });
 });
