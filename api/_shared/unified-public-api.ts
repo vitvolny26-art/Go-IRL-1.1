@@ -46,6 +46,8 @@ export const publicRpc: Rpc = async (name,args)=>{
  const base=process.env.SUPABASE_URL||process.env.VITE_SUPABASE_URL;
  const key=process.env.SUPABASE_PUBLISHABLE_KEY||process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
  if(!base||!key) throw new Error("public_catalog_config_missing");
+ if(!/^sb_publishable_[A-Za-z0-9_-]+$/.test(key)) throw new Error("public_key_required");
+ if(new URL(base).protocol!=="https:") throw new Error("https_required");
  const url=new URL("/rest/v1/rpc/"+name,base);
  for(const [k,v] of Object.entries(args)) url.searchParams.set(k,String(v));
  const response=await fetch(url,{headers:{apikey:key},signal:AbortSignal.timeout(10000)});
