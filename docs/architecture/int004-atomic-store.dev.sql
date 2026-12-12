@@ -12,3 +12,11 @@ revoke all on oauth_dev_codes from public, anon, authenticated;
 -- and challenge = $4 and resource = $5 and consumed_at is null
 -- and expires_at > now() returning user_id, client_id, resource, scopes;
 -- Exactly one row required. Server-only access and cleanup policy required.
+
+create table oauth_dev_consents (
+ digest text primary key, user_id uuid not null, session_digest text not null,
+ params text not null check (length(params)<=4096), resource text not null,
+ expires_at timestamptz not null, consumed_at timestamptz
+);
+alter table oauth_dev_consents enable row level security;
+revoke all on oauth_dev_consents from public, anon, authenticated;
