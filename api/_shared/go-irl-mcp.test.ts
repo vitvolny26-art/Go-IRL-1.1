@@ -4,7 +4,7 @@ const req=(method:string,params:unknown={},origin?:string)=>new Request("https:/
 describe("INT005 MCP",()=>{
  it("negotiates protocol",async()=>{const r=await mcpHandler()(req("initialize",{protocolVersion:"2025-06-18"}));expect((await r.json()).result.protocolVersion).toBe("2025-06-18");});
  it("discovers five read-only tools",async()=>{const r=await mcpHandler()(req("tools/list"));const t=(await r.json()).result.tools;expect(t).toHaveLength(5);expect(t.every((x:{annotations:{readOnlyHint:boolean}})=>x.annotations.readOnlyHint)).toBe(true);});
- it.each(["list_cities","list_movies","list_screenings","list_events","search_catalog"])("calls %s",async(name)=>{const catalog=vi.fn(async(_r:Request)=>Response.json({data:[]}));const r=await mcpHandler(catalog)(req("tools/call",{name,arguments:{language:"cs"}}));expect((await r.json()).result.structuredContent).toEqual({data:[]});expect(catalog).toHaveBeenCalledOnce();});
+ it.each(["list_cities","list_movies","list_screenings","list_events","search_catalog"])("calls %s",async(name)=>{const catalog=vi.fn(async()=>Response.json({data:[]}));const r=await mcpHandler(catalog)(req("tools/call",{name,arguments:{language:"cs"}}));expect((await r.json()).result.structuredContent).toEqual({data:[]});expect(catalog).toHaveBeenCalledOnce();});
  it("rejects arbitrary origin",async()=>{expect((await mcpHandler()(req("tools/list",{},"https://evil.example"))).status).toBe(403);});
  it("rejects unknown tool",async()=>{expect((await (await mcpHandler()(req("tools/call",{name:"delete"}))).json()).error.code).toBe(-32602);});
  it("rejects arbitrary URL",async()=>{expect((await (await mcpHandler()(req("tools/call",{name:"list_movies",arguments:{url:"https://evil.example"}}))).json()).error.code).toBe(-32602);});
