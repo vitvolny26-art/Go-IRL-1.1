@@ -19,8 +19,9 @@ export function createOAuthHttp(issuer:string,redirects:Readonly<Record<string,r
  if(path==="/oauth/consent/begin")return stack.begin(r);
  if(path==="/oauth/consent"&&r.method==="POST"){
  const result=await stack.consent(r);if(!result.ok)return result;
- // Redirect is bound to the original validated authorization parameters by the caller.
- return result;
+ const grant=await result.json();const target=new URL(grant.redirect_uri);
+ target.searchParams.set("code",grant.code);if(grant.state)target.searchParams.set("state",grant.state);
+ return new Response(null,{status:303,headers:{...headers,Location:target.href}});
  }
  return json({error:"not_found"},404);
  };
