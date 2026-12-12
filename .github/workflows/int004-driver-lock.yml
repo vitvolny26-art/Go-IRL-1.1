@@ -1,0 +1,26 @@
+name: INT004 driver lockfile candidate
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/int004-driver-lock.yml']
+permissions:
+  contents: read
+jobs:
+  lock:
+    if: github.head_ref == 'dev/int002-mcp-reconcile'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: corepack enable
+      - run: pnpm add --save-exact --lockfile-only --ignore-scripts pg@8.16.3
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: int004-driver-lock
+          path: |
+            package.json
+            pnpm-lock.yaml
