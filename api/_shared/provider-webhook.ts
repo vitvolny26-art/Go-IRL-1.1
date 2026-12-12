@@ -265,11 +265,13 @@ export async function handleProviderWebhook(provider: MessagingProvider, request
     } finally { reader.releaseLock(); }
   }
   const signature = request.headers.get("x-hub-signature-256") || "";
-  if (!await verifyMetaSignature(rawBody, signature, providerSecret(
-    provider,
-    "INSTAGRAM_APP_SECRET",
-    "META_APP_SECRET",
-  ))) {
+  let secret: string;
+  try {
+    secret = providerSecret(provider, "INSTAGRAM_APP_SECRET", "META_APP_SECRET");
+  } catch {
+    return jsonResponse({ error: "webhook_unavailable" }, 503);
+  }
+  if (!await verifyMetaSignature(rawBody, signature, secret)) {
     return jsonResponse({ error: "invalid_signature" }, 401);
   }
 
