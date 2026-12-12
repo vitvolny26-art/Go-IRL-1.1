@@ -15,7 +15,7 @@ expect(r.status).toBe(413);
 });
 });
 
-it("fails closed when shared signing configuration is missing",async()=>{ 
+it("fails closed when shared signing configuration is missing",async()=>{
 vi.stubEnv("META_APP_SECRET","");
 try {
 const r=await handleProviderWebhook("messenger",new Request("https://example.invalid",{method:"POST",body:"{}",headers:{"x-hub-signature-256":"sha256="+"0".repeat(64)}}));
