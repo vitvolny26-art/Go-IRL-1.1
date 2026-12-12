@@ -1,5 +1,7 @@
 name: MCP SDK Preview smoke
 on:
+  pull_request:
+    types: [opened, synchronize, reopened]
   workflow_dispatch:
     inputs:
       preview_url:
@@ -10,6 +12,7 @@ permissions:
   contents: read
 jobs:
   smoke:
+    if: github.event_name == 'workflow_dispatch' || github.head_ref == 'dev/int002-mcp-reconcile'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -19,7 +22,7 @@ jobs:
       - run: python -m pip install 'mcp==1.23.0'
       - name: Official MCP client
         env:
-          PREVIEW_URL: ${{ inputs.preview_url }}
+          PREVIEW_URL: ${{ inputs.preview_url || 'https://go-irl-1-1-bntoh96im-vitvolny26-5251s-projects.vercel.app' }}
         run: |
           python - <<'PY'
           import asyncio, os
