@@ -1,0 +1,6 @@
+# OAuth atomic storage contract — DEV only
+No database migration or production changes.
+Persist only SHA-256 authorization code digest, canonical user ID, client ID, exact redirect URI, S256 challenge, resource/audience, approved scopes, expiration and consumption timestamp. Never store raw code or verifier.
+Issue only after verified existing account session and explicit consent. Bind CSRF state to session. Reject duplicate parameters and unregistered clients.
+Redeem using a single transaction with conditional UPDATE ... WHERE digest matches AND consumed_at IS NULL AND expires_at > now() AND client/redirect/challenge match RETURNING canonical identity. Exactly one concurrent request may succeed. Compute S256 before transaction; never issue token on zero rows. Restrict store to server-only role; no anonymous access. Expire and purge records; rate-limit issuance and redemption.
+Token issuance must enforce audience, scopes, expiry, revocation and secure signing key. Never expose the DEV fixture handlers publicly. Their JSON authorization response is a test interface, not a standards-compliant redirect endpoint. Production requires consent UI, discovery, registered client policy, request size limits, CSRF, persistent atomic storage and E2E tests.
