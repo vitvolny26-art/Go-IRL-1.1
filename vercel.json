@@ -13,9 +13,32 @@
     }
   },
   "rewrites": [
+    {"source":"/api/v1/offers","destination":"/api/cinema?route=public-offers"},
+    {"source":"/api/v1/activities","destination":"/api/cinema?route=public-activities"},
+    {"source":"/api/v1/services","destination":"/api/cinema?route=public-services"},
+    {
+      "source": "/mcp",
+      "destination": "/api/cinema?route=mcp"
+    },
+    {
+      "source": "/api/v1/cities",
+      "destination": "/api/cinema?route=public-cities"
+    },
+    {
+      "source": "/api/v1/movies",
+      "destination": "/api/cinema?route=public-movies"
+    },
+    {
+      "source": "/api/v1/screenings",
+      "destination": "/api/cinema?route=public-screenings"
+    },
     {
       "source": "/api/v1/events",
-      "destination": "/api/cinema?route=v1-events"
+      "destination": "/api/cinema?route=public-events"
+    },
+    {
+      "source": "/api/v1/search",
+      "destination": "/api/cinema?route=public-search"
     },
     {
       "source": "/api/cinema/approval",

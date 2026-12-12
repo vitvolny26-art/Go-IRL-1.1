@@ -1,0 +1,21 @@
+name: City Posters DEV read-only probe
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  probe:
+    if: github.head_ref == 'dev/int002-mcp-reconcile'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/city-posters-readonly-probe.mjs
+
+      - run: node scripts/city-posters-sport-probe.mjs
+
+      - run: node scripts/city-posters-festival-probe.mjs
