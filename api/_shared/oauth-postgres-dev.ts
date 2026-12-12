@@ -8,6 +8,10 @@ const random=()=>randomBytes(32).toString("base64url");
 const valid=(s:string)=>s.length===43&&!/[^A-Za-z0-9_-]/.test(s);
 export function postgresOAuthStore(query:Query,redirects:Readonly<Record<string,readonly string[]>>,resource:string){
  return {
+ async allowToken(){
+ const rows=await query("insert into oauth_dev_token_rate(resource,bucket,count) values ($1,floor(extract(epoch from now())/60)::bigint,1) on conflict(resource,bucket) do update set count=oauth_dev_token_rate.count+1 where oauth_dev_token_rate.count<120 returning count",[resource]);
+ return rows.length===1;
+ },
  async issue(userId:string,clientId:string,redirect:string,challenge:string){
   if(!userId||!Object.hasOwn(redirects,clientId)||!exactRedirect(redirect,redirects[clientId])||!valid(challenge))throw Error("invalid_request");
   const code=random();
