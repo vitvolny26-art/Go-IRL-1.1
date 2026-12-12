@@ -1,0 +1,33 @@
+name: INT004 isolated PostgreSQL
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  postgres:
+    if: github.head_ref == 'dev/int002-mcp-reconcile'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: fixture-only
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGPASSWORD: fixture-only
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -c "create role anon; create role authenticated;"
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f docs/architecture/int004-atomic-store.dev.sql
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -c "insert into oauth_dev_codes values ('fixture','00000000-0000-0000-0000-000000000001','client','redirect','challenge','resource',array['read'],now()+interval '1 minute',null)"
+          for i in $(seq 1 8); do
+            psql -h localhost -U postgres -v ON_ERROR_STOP=1 -Atq -c "update oauth_dev_codes set consumed_at=now() where digest='fixture' and client_id='client' and redirect_uri='redirect' and challenge='challenge' and resource='resource' and consumed_at is null and expires_at>now() returning digest" > "/tmp/result-$i" &
+          done
+          wait
+          test "$(grep -hxc fixture /tmp/result-* | awk '{s+=$1} END {print s}')" = 1
+          echo "PostgreSQL concurrent redemption PASS"
