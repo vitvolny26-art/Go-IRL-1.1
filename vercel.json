@@ -13,6 +13,7 @@
     }
   },
   "rewrites": [
+    {"source":"/api/v1/services","destination":"/api/cinema?route=public-services"},
     {
       "source": "/mcp",
       "destination": "/api/cinema?route=mcp"
