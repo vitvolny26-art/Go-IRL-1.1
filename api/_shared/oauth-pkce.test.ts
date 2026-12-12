@@ -12,3 +12,5 @@ describe("OAuth DEV validation",()=>{
  it("rejects redirect query injection",()=>expect(exactRedirect(allowed[0]+"?next=evil",allowed)).toBe(false));
  it("rejects HTTP even if registered",()=>expect(exactRedirect("http://example.invalid/callback",["http://example.invalid/callback"])).toBe(false));
 });
+
+ it("rejects trailing newline without throwing",()=>{expect(verifyS256("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk","E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM\n")).toBe(false);});
