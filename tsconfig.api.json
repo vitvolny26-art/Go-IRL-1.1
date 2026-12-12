@@ -18,7 +18,6 @@
     "api/_shared/offers.ts",
     "api/_shared/city-posters-maintenance.ts",
     "api/cinema.ts",
-    "api/v1/[...route].ts",
     "api/_shared/unified-public-api.ts",
     "api/_shared/unified-public-api.test.ts"
   ]
