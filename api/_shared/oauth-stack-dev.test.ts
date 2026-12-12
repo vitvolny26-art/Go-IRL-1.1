@@ -41,4 +41,18 @@ describe("isolated OAuth stack E2E",()=>{
  expect(rows).toHaveLength(0);
  const attempts=await Promise.all(Array.from({length:124},()=>store.allowToken()));expect(attempts.filter(Boolean)).toHaveLength(120);
  });
+ it.skipIf(!persistent)("links verified fixture subject once and rejects conflicting owners",async()=>{
+ const {createChatGPTLink}=await import("./chatgpt-link-dev.js");
+ const issuer="https://provider.example.invalid",aud="fixture-client",a="00000000-0000-0000-0000-000000000003",b="00000000-0000-0000-0000-000000000004";
+ const link=createChatGPTLink(query,issuer,aud,async token=>JSON.parse(token));
+ const nonce=await link.begin(a,"session-a");
+ const token=JSON.stringify({iss:issuer,aud,sub:"fixture-subject",nonce,exp:Math.floor(Date.now()/1000)+60});
+ expect(await link.link(a,"wrong",nonce,token,true)).toBe("denied");
+ expect(await link.link(a,"session-a",nonce,token,false)).toBe("denied");
+ const results=await Promise.all(Array.from({length:8},()=>link.link(a,"session-a",nonce,token,true)));
+ expect(results.filter(x=>x==="linked")).toHaveLength(1);
+ const n2=await link.begin(b,"session-b");
+ expect(await link.link(b,"session-b",n2,JSON.stringify({...JSON.parse(token),nonce:n2}),true)).toBe("conflict");
+ expect(await link.link(b,"session-b",n2,JSON.stringify({...JSON.parse(token),nonce:n2}),true)).toBe("denied");
+ });
 });
