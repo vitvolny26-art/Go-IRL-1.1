@@ -13,7 +13,7 @@ export function createDevOAuthHandlers(codes:{issue:(...args:Parameters<DevAutho
    const p=new URLSearchParams(await request.text());
    if(p.get("response_type")!=="code"||p.get("code_challenge_method")!=="S256")return reply({error:"invalid_request"},400);
    const code=await codes.issue(user,p.get("client_id")||"",p.get("redirect_uri")||"",p.get("code_challenge")||"");
-   return reply({code,state:p.get("state")});
+   return reply({code,state:p.get("state"),redirect_uri:p.get("redirect_uri")});
   }catch{return reply({error:"invalid_request"},400);}
  },
  async token(request:Request){
