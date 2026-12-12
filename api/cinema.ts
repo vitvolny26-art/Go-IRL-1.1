@@ -1,3 +1,4 @@
+import {previewOAuth} from "./_shared/oauth-preview-dev.js";
 import { mcpHandler } from "./_shared/go-irl-mcp.js";
 import { publicApi, publicRpc } from "./_shared/unified-public-api.js";
 import { handleCinemaApproval } from "./_shared/cinema-route-handlers/approval.js";
@@ -69,6 +70,10 @@ export default {
   async fetch(request: Request) {
     const incoming = new URL(request.url);
     const rawRoute = incoming.searchParams.get("route");
+    if (rawRoute?.startsWith("int004-") || rawRoute === "mcp") {
+      const oauth = await previewOAuth(request, rawRoute);
+      if (oauth) return oauth;
+    }
     if (rawRoute === "mcp") return mcpHandler()(request);
     const legacyEvents = rawRoute === "public-events" && (["city_id", "page", "page_size", "time_filter", "query"].some(key => incoming.searchParams.has(key)) || !["city", "time", "q", "limit", "vertical"].some(key => incoming.searchParams.has(key)));
     if (rawRoute && !legacyEvents && ["public-cities","public-movies","public-screenings","public-events","public-search","public-services","public-activities","public-offers"].includes(rawRoute)) {

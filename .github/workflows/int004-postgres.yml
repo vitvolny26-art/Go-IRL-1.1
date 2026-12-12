@@ -37,6 +37,7 @@ jobs:
           node-version: 22
       - run: pnpm install --frozen-lockfile
       - run: npm install --prefix "$RUNNER_TEMP/int004-browser" --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+      - run: openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=localhost' -keyout int004-fixture.key -out int004-fixture.crt
       - run: pnpm exec vitest run api/_shared/oauth-stack-dev.test.ts api/_shared/oauth-dispatcher-dev.test.ts
         env:
           INT004_BROWSER_MODULE: ${{ runner.temp }}/int004-browser/node_modules/playwright-core

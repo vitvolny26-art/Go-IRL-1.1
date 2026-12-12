@@ -13,6 +13,11 @@
     }
   },
   "rewrites": [
+    {"source":"/oauth/authorize","destination":"/api/cinema?route=int004-authorize"},
+    {"source":"/oauth/consent","destination":"/api/cinema?route=int004-consent"},
+    {"source":"/oauth/token","destination":"/api/cinema?route=int004-token"},
+    {"source":"/.well-known/oauth-authorization-server","destination":"/api/cinema?route=int004-server"},
+    {"source":"/.well-known/oauth-protected-resource/mcp","destination":"/api/cinema?route=int004-resource"},
     {"source":"/api/v1/offers","destination":"/api/cinema?route=public-offers"},
     {"source":"/api/v1/activities","destination":"/api/cinema?route=public-activities"},
     {"source":"/api/v1/services","destination":"/api/cinema?route=public-services"},

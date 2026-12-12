@@ -1,9 +1,12 @@
+import {previewConfig,previewOAuth} from "./oauth-preview-dev.js";
+import {createServer} from "node:https";
+import {readFileSync} from "node:fs";
 import {createDevDispatcher} from "./oauth-dispatcher-dev.js";
 import {createHmac} from "node:crypto";
 import {expect,it} from "vitest";
 import {createRequire} from "node:module";
 import type {DevPgPool} from "./oauth-pg-driver-dev.js";
-const origin="https://example.invalid",uri="https://client.invalid/callback",v="dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",c="E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
+const origin="https://example.invalid",uri=process.env.INT004_BROWSER_MODULE?"https://127.0.0.1:18443/callback":"https://client.invalid/callback",v="dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",c="E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
 
 const sessionSecret="s".repeat(32);
 const config={environment:"development" as const,issuer:origin,sessionSecret,tokenKey:Buffer.alloc(32,7),redirects:{client:[uri]}};
@@ -54,8 +57,11 @@ it.runIf(process.env.INT004_POSTGRES_FIXTURE==="1")("handles browser consent, de
  if(process.env.INT004_BROWSER_MODULE){
    const {chromium}=createRequire(import.meta.url)(process.env.INT004_BROWSER_MODULE);
    const browser=await chromium.launch({channel:"chrome"});
+   const server=createServer({key:readFileSync("int004-fixture.key"),cert:readFileSync("int004-fixture.crt")},
+     (_req,res)=>{res.writeHead(200,{"Content-Type":"text/plain"});res.end("Local callback received");});
    try {
-     const page=await browser.newPage();
+     await new Promise<void>((resolve,reject)=>server.once("error",reject).listen(18443,"127.0.0.1",resolve));
+     const page=await browser.newPage({ignoreHTTPSErrors:true});
      page.setDefaultTimeout(5000);
      await page.context().addCookies([{url:origin,name:"__Host-goirl-dev",value:cookie.split("=")[1],secure:true,httpOnly:true,sameSite:"Lax"}]);
      type Route={
@@ -63,9 +69,8 @@ it.runIf(process.env.INT004_POSTGRES_FIXTURE==="1")("handles browser consent, de
        fulfill(opts:{body:string;status:number;headers?:Record<string,string>}):Promise<void>;
      };
      // No external traffic or real accounts. Chromium drives the Fetch dispatcher.
-     await page.route("**/*",async (route:Route)=>{
+     await page.route(origin+"/**",async (route:Route)=>{
        const r=route.request();
-       if(new URL(r.url()).origin!==origin) return route.fulfill({status:200,body:"callback"});
        const response=await app(new Request(r.url(),{method:r.method(),headers:await r.allHeaders(),body:r.postData()||undefined}));
        await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:await response.text()});
      });
@@ -77,7 +82,21 @@ it.runIf(process.env.INT004_POSTGRES_FIXTURE==="1")("handles browser consent, de
        if(decision==="deny") await page.getByText("Доступ не предоставлен.",{exact:false}).waitFor();
      }
      await page.waitForURL((u:URL)=>u.origin+u.pathname===uri && u.searchParams.has("code") && u.searchParams.get("state")==="test");
-   } finally {await browser.close();}
+     await page.getByText("Local callback received").waitFor();
+   } finally {server.close();await browser.close();}
  }
  } finally {await pool.end();}
 },30000);
+
+it("limits OAuth to a configured branch Preview and the TEST database",async()=>{
+ const env={VERCEL_ENV:"preview",VERCEL_GIT_COMMIT_REF:"dev/int002-mcp-reconcile",
+   INT004_TEST_PROJECT_REF:"fgajrdwtpvmhgnxhwjqs",VERCEL_URL:"fixture.vercel.app",
+   INT004_CLIENT_ID:"fixture",INT004_REDIRECT_URI:uri,INT004_DB_PASSWORD:"fixture",
+   INT004_TOKEN_KEY:"k".repeat(32),INT004_SESSION_SECRET:sessionSecret};
+ expect(previewConfig(env)?.issuer).toBe("https://fixture.vercel.app");
+ for(const change of [{VERCEL_ENV:"production"},{VERCEL_GIT_COMMIT_REF:"main"},{INT004_TEST_PROJECT_REF:"other"},
+   {INT004_CLIENT_ID:""},{INT004_REDIRECT_URI:"http://other.invalid"},{INT004_TOKEN_KEY:sessionSecret}]){
+   expect(previewConfig({...env,...change})).toBeNull();
+ }
+ expect((await previewOAuth(new Request(start),"int004-authorize"))?.status).toBe(404);
+});
