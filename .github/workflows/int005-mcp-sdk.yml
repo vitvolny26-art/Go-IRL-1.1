@@ -1,0 +1,45 @@
+name: MCP SDK Preview smoke
+on:
+  workflow_dispatch:
+    inputs:
+      preview_url:
+        description: Exact Vercel Preview deployment URL (HTTPS)
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'mcp==1.23.0'
+      - name: Official MCP client
+        env:
+          PREVIEW_URL: ${{ inputs.preview_url }}
+        run: |
+          python - <<'PY'
+          import asyncio, os
+          from urllib.parse import urlsplit
+          from mcp import ClientSession
+          from mcp.client.streamable_http import streamablehttp_client
+          async def main():
+              url = urlsplit(os.environ["PREVIEW_URL"])
+              assert url.scheme == "https" and url.hostname and url.hostname.startswith("go-irl-1-1-") and url.hostname.endswith(".vercel.app")
+              assert not url.username and not url.password and not url.port and not url.query and not url.fragment and url.path in ("", "/")
+              async with streamablehttp_client(f"https://{url.hostname}/mcp") as (read, write, _):
+                  async with ClientSession(read, write) as session:
+                      await session.initialize()
+                      expected = {"list_cities", "list_movies", "list_screenings", "list_events", "search_catalog"}
+                      listed = await session.list_tools()
+                      assert {t.name for t in listed.tools} == expected
+                      for name in sorted(expected):
+                          args = {"language": "cs"} if name == "list_cities" else {"city": "olomouc", "language": "cs", "limit": 2}
+                          result = await session.call_tool(name, args)
+                          assert not result.isError and result.content, name
+                          print(name, "PASS")
+          asyncio.run(main())
+          PY
