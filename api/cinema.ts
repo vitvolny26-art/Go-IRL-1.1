@@ -31,7 +31,7 @@ const handlePublicEvents = async (request: Request) => {
   if (!cityId) return publicReadJson(publicReadError(requestId, "missing_city_id", "city_id is required"), 400);
   if (!languages.has(language)) return publicReadJson(publicReadError(requestId, "invalid_language", "Unsupported language", { language }), 400);
   if (!verticals.has(vertical)) return publicReadJson(publicReadError(requestId, "invalid_vertical", "Unsupported vertical", { vertical }), 400);
-  if ("error" in pagination) return publicReadJson(publicReadError(requestId, pagination.error, "page_size exceeds the contract maximum", { max: PUBLIC_READ_PAGE_MAX }), 400);
+  if ("error" in pagination && pagination.error) return publicReadJson(publicReadError(requestId, pagination.error, "page_size exceeds the contract maximum", { max: PUBLIC_READ_PAGE_MAX }), 400);
 
   const client = getPublicSupabaseClient();
   const { data, error } = await client.rpc("city_posters_event_catalog", {
