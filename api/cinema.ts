@@ -70,7 +70,7 @@ export default {
     const incoming = new URL(request.url);
     const rawRoute = incoming.searchParams.get("route");
     if (rawRoute === "mcp") return mcpHandler()(request);
-    const legacyEvents = rawRoute === "public-events" && (["city_id", "page", "page_size", "time_filter", "query"].some(key => incoming.searchParams.has(key)) || !["city", "time", "q", "limit"].some(key => incoming.searchParams.has(key)));
+    const legacyEvents = rawRoute === "public-events" && (["city_id", "page", "page_size", "time_filter", "query"].some(key => incoming.searchParams.has(key)) || !["city", "time", "q", "limit", "vertical"].some(key => incoming.searchParams.has(key)));
     if (rawRoute && !legacyEvents && ["public-cities","public-movies","public-screenings","public-events","public-search","public-services","public-activities","public-offers"].includes(rawRoute)) {
       const target = new URL(incoming);
       target.pathname = "/api/v1/" + rawRoute.slice(7);
