@@ -21,6 +21,8 @@ export function postgresOAuthStore(query:Query,redirects:Readonly<Record<string,
   return rows.length===1?{userId:String(rows[0].user_id),clientId:String(rows[0].client_id)}:null;
  },
  async begin(grant:Consent){
+  const allowed=await query("insert into oauth_dev_rate(user_id,resource,bucket,count) values ($1,$2,floor(extract(epoch from now())/60)::bigint,1) on conflict(user_id,resource,bucket) do update set count=oauth_dev_rate.count+1 where oauth_dev_rate.count<20 returning count",[grant.user,resource]);
+  if(allowed.length!==1)throw Error("rate_limited");
   const csrf=random();
   await query("insert into oauth_dev_consents(digest,user_id,session_digest,params,resource,expires_at) values ($1,$2,$3,$4,$5,now()+interval '60 seconds')",[digest(csrf),grant.user,grant.session,grant.params,resource]);
   return csrf;
