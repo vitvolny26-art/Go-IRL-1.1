@@ -1,3 +1,4 @@
+import { mcpHandler } from "./_shared/go-irl-mcp.js";
 import { publicApi, publicRpc } from "./_shared/unified-public-api.js";
 import { handleCinemaApproval } from "./_shared/cinema-route-handlers/approval.js";
 import { handleCinemaDailyPublish } from "./_shared/cinema-route-handlers/daily-publish.js";
@@ -21,6 +22,7 @@ const notFound = () => new Response(JSON.stringify({ error: "cinema_route_not_fo
 export default {
   async fetch(request: Request) {
     const incoming = new URL(request.url);
+    if (incoming.searchParams.get("route") === "mcp") return mcpHandler()(request);
     const route = incoming.searchParams.get("route") as keyof typeof handlers | null;
     if (route && ["public-cities","public-movies","public-screenings","public-events","public-search"].includes(route)) {
       const target = new URL(incoming);
