@@ -6,7 +6,7 @@ import {DevAuthorizationCodes} from "./oauth-code-dev.js";
 // Isolated fixture only: no public routes, no real token issuer.
 export function createConsentFlow(secret:string,lookup:Parameters<typeof createSessionVerifier>[1],redirects:Readonly<Record<string,readonly string[]>>,origin:string,issueToken:(identity:{userId:string;clientId:string})=>Promise<string>,store?:ReturnType<typeof postgresOAuthStore>){
  const authenticate=createSessionVerifier(secret,lookup);
- const handlers=createDevOAuthHandlers(store??new DevAuthorizationCodes(redirects),authenticate,issueToken);
+ const handlers=createDevOAuthHandlers(store??new DevAuthorizationCodes(redirects),authenticate,issueToken,store?()=>store.allowToken():undefined);
  const pending=new Map<string,{user:string;session:string;params:string;expires:number}>();
  const digest=(v:string)=>createHash("sha256").update(v).digest("hex");
  const reply=(status:number,body:unknown)=>Response.json(body,{status,headers:{"Cache-Control":"no-store"}});
