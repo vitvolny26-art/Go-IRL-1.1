@@ -31,3 +31,11 @@ jobs:
           wait
           test "$(grep -hxc fixture /tmp/result-* | awk '{s+=$1} END {print s}')" = 1
           echo "PostgreSQL concurrent redemption PASS"
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec vitest run api/_shared/oauth-stack-dev.test.ts
+        env:
+          INT004_POSTGRES_FIXTURE: '1'
