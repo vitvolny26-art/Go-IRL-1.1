@@ -1,3 +1,5 @@
+import { mcpHandler } from "./_shared/go-irl-mcp.js";
+import { publicApi, publicRpc } from "./_shared/unified-public-api.js";
 import { handleCinemaApproval } from "./_shared/cinema-route-handlers/approval.js";
 import { handleCinemaDailyPublish } from "./_shared/cinema-route-handlers/daily-publish.js";
 import { handleCinemaSrCatalogPlan } from "./_shared/cinema-route-handlers/sr-catalog-plan.js";
@@ -66,8 +68,17 @@ const notFound = () => new Response(JSON.stringify({ error: "cinema_route_not_fo
 export default {
   async fetch(request: Request) {
     const incoming = new URL(request.url);
-    const route = incoming.searchParams.get("route") as keyof typeof handlers | null;
-    const handler = route ? handlers[route] : undefined;
+    const rawRoute = incoming.searchParams.get("route");
+    if (rawRoute === "mcp") return mcpHandler()(request);
+    const legacyEvents = rawRoute === "public-events" && (["city_id", "page", "page_size", "time_filter", "query"].some(key => incoming.searchParams.has(key)) || !["city", "time", "q", "limit"].some(key => incoming.searchParams.has(key)));
+    if (rawRoute && !legacyEvents && ["public-cities","public-movies","public-screenings","public-events","public-search"].includes(rawRoute)) {
+      const target = new URL(incoming);
+      target.pathname = "/api/v1/" + rawRoute.slice(7);
+      target.searchParams.delete("route");
+      return publicApi(publicRpc)(new Request(target, request));
+    }
+    const route = (legacyEvents ? "v1-events" : rawRoute) as keyof typeof handlers | null;
+    const handler = route && Object.prototype.hasOwnProperty.call(handlers, route) ? handlers[route] : undefined;
     if (!handler) return notFound();
 
     const target = new URL(incoming);
