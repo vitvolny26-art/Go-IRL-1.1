@@ -1,6 +1,7 @@
 import {describe,it,expect,vi} from "vitest";
 import {createDistributedLimiter} from "./int005-rate-limit.js";
 import {publicApi} from "./unified-public-api.js";
+import {mcpHandler} from "./go-irl-mcp.js";
 
 // All rows here are synthetic TEST fixtures. No production data or DB writes.
 // These test API defense-in-depth; actual SQL publication policies require separate TEST DB RPC E2E.
@@ -48,4 +49,25 @@ describe("INT005 isolated security gates",()=>{
   expect(body).toContain("public-activity");
   expect(body).not.toContain("private-activity");
  });
+ it("rejects unsupported MCP protocol version before tool dispatch",async()=>{
+  const handler=mcpHandler(async()=>new Response("{}"),()=>true);
+  const r=await handler(new Request("https://preview.test.invalid/mcp",{method:"POST",headers:{"Content-Type":"application/json","mcp-protocol-version":"1900-01-01"},body:JSON.stringify({jsonrpc:"2.0",id:1,method:"ping"})}));
+  expect(r.status).toBe(400);
+ });
+ it("accepts valid MCP notification without invoking catalog",async()=>{
+  const catalog=vi.fn(async()=>new Response("{}"));
+  const handler=mcpHandler(catalog,()=>true);
+  const r=await handler(new Request("https://preview.test.invalid/mcp",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",method:"notifications/initialized"})}));
+  expect(r.status).toBe(202);
+  expect(catalog).not.toHaveBeenCalled();
+ });
+ it("rejects invalid MCP tool arguments and disallowed origin",async()=>{
+  const handler=mcpHandler(async()=>new Response("{}"),()=>true);
+  const body=JSON.stringify({jsonrpc:"2.0",id:2,method:"tools/call",params:{name:"list_cities",arguments:{limit:1}}});
+  const r=await handler(new Request("https://preview.test.invalid/mcp",{method:"POST",headers:{"Content-Type":"application/json"},body}));
+  expect((await r.json()).error.code).toBe(-32602);
+  const blocked=await handler(new Request("https://preview.test.invalid/mcp",{method:"POST",headers:{"Content-Type":"application/json","Origin":"https://untrusted.example"},body}));
+  expect(blocked.status).toBe(403);
+ });
+
 });
