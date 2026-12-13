@@ -113,7 +113,7 @@ jobs:
       - name: Independent Vercel deployments shared Redis counter E2E
         env:
           DEPLOYMENT_A: https://go-irl-1-1-5jj13vq4u-vitvolny26-5251s-projects.vercel.app
-          DEPLOYMENT_B: https://go-irl-1-1-10nh1hnml-vitvolny26-5251s-projects.vercel.app
+          DEPLOYMENT_B: https://go-irl-1-1-hye2yice8-vitvolny26-5251s-projects.vercel.app
         run: |
           python - <<'PY'
           import os,time,urllib.request,urllib.error,json
