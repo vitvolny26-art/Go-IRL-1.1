@@ -2,15 +2,19 @@ import {createRequire} from "node:module";
 import {createDevDispatcher} from "./oauth-dispatcher-dev.js";
 import type {DevPgPool} from "./oauth-pg-driver-dev.js";
 import {exactRedirect} from "./oauth-pkce.js";
+import {createDevSessionAdapter} from "./oauth-session-adapter-dev.js";
+import {createDevAccountLookup} from "./oauth-account-lookup-dev.js";
+import {createDevPgQuery} from "./oauth-pg-driver-dev.js";
 
 const project="fgajrdwtpvmhgnxhwjqs";
 const routes=new Map([
-  ["int004-authorize","/oauth/authorize"],["int004-consent","/oauth/consent"],
+  ["int004-session","/oauth/session"],["int004-authorize","/oauth/authorize"],["int004-consent","/oauth/consent"],
   ["int004-token","/oauth/token"],["int004-server","/.well-known/oauth-authorization-server"],
   ["int004-resource","/.well-known/oauth-protected-resource/mcp"],["mcp","/mcp"]
 ]);
 const disabled=()=>new Response(null,{status:404,headers:{"Cache-Control":"no-store"}});
 let dispatch:ReturnType<typeof createDevDispatcher>|undefined;
+let session:ReturnType<typeof createDevSessionAdapter>|undefined;
 
 export function previewConfig(env:NodeJS.ProcessEnv){
   if(env.VERCEL_ENV!=="preview" || env.VERCEL_GIT_COMMIT_REF!=="dev/int002-mcp-reconcile" ||
@@ -40,7 +44,10 @@ export async function previewOAuth(request:Request,route:string):Promise<Respons
         user:"int004_oauth_login",password,ssl:{rejectUnauthorized:true},max:2,connectionTimeoutMillis:3000,
         idleTimeoutMillis:10000,statement_timeout:4000});
       dispatch=createDevDispatcher({...options,environment:"development",pool});
+      session=createDevSessionAdapter(config.issuer,config.sessionSecret,createDevAccountLookup(createDevPgQuery(pool)));
     }
+    if(path==="/oauth/session") return await session!(new Request(url,request));
     return await dispatch(new Request(url,request));
   } catch {return new Response(null,{status:503,headers:{"Cache-Control":"no-store"}});}
 }
+

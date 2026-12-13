@@ -13,6 +13,7 @@
     }
   },
   "rewrites": [
+    {"source":"/oauth/session","destination":"/api/cinema?route=int004-session"},
     {"source":"/oauth/authorize","destination":"/api/cinema?route=int004-authorize"},
     {"source":"/oauth/consent","destination":"/api/cinema?route=int004-consent"},
     {"source":"/oauth/token","destination":"/api/cinema?route=int004-token"},
@@ -167,3 +168,4 @@
     }
   ]
 }
+
