@@ -186,7 +186,7 @@ export function buildSrCatalogStagingPlan(source: SrSourcePackage, venues: SrVer
     }
     seenDates.sort();
     if(!dateOk(m.showing_from) || !dateOk(m.showing_until) ||
-       seenDates.length!==m.screenings.length || seenDates[0]!==m.showing_from || seenDates.at(-1)!==m.showing_until) {
+       seenDates.length!==m.screenings.length || seenDates[0]!==m.showing_from || seenDates[seenDates.length - 1]!==m.showing_until) {
       fail("screening_date_range_not_verified");
     }
     // A snapshot proves staging input, not canonical poster, independent provenance, or full source horizon.

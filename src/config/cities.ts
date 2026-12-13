@@ -1,4 +1,4 @@
-import type { UiLanguage } from "../i18n";
+import type { Language as UiLanguage } from "../types.js";
 
 export type City = {
   id: string;
