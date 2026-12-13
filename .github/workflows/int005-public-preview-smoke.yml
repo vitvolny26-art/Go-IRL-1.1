@@ -22,7 +22,7 @@ jobs:
           TARGET_SHA: a48f664480dbcbf909094c239c23d08b41d0b199
         run: |
           python - <<'PY'
-          import json, os, urllib.request, urllib.error, urllib.parse
+          import json, os, time, urllib.request, urllib.error, urllib.parse
           base=os.environ["PREVIEW"]
           assert base.startswith("https://go-irl-1-1-") and base.endswith("-vitvolny26-5251s-projects.vercel.app")
           print("Pinned target SHA:",os.environ["TARGET_SHA"])
@@ -35,8 +35,11 @@ jobs:
               code,body=call("/mcp","POST",{"jsonrpc":"2.0","id":id,"method":method,"params":params or {}})
               assert code==200,(method,code,body[:300])
               return json.loads(body)
-          code,body=call("/api/v1/events")
-          assert code==400,(code,body[:300])
+          for attempt in range(24):
+              code,body=call("/api/v1/events")
+              if code==400: break
+              time.sleep(10)
+          assert code==400,("Preview not ready",code,body[:300])
           assert json.loads(body)["error"]["code"]=="missing_city_id"
           print("Legacy /api/v1/events missing city contract PASS")
           code,body=call("/api/v1/events?city_id=olomouc&language=zz")
