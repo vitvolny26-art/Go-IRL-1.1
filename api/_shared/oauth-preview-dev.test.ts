@@ -1,3 +1,4 @@
+import {X509Certificate} from "node:crypto";
 import {afterEach,beforeEach,describe,expect,it,vi} from "vitest";
 
 const issuer="https://int004-test.vercel.app";
@@ -22,11 +23,16 @@ afterEach(()=>vi.unstubAllEnvs());
 describe("INT004 Vercel Preview boundary",()=>{
   it("uses only the verified TEST pooler tenant and enforces TLS verification",async()=>{
     const {testPoolOptions}=await import("./oauth-preview-dev.js");
-    expect(testPoolOptions("fixture")).toEqual({
+    const options=testPoolOptions("fixture");
+    expect(options).toEqual({
       host:"aws-1-eu-west-3.pooler.supabase.com",port:6543,database:"postgres",
-      user:"int004_oauth_login."+project,password:"fixture",ssl:{rejectUnauthorized:true},
+      user:"int004_oauth_login."+project,password:"fixture",ssl:{rejectUnauthorized:true,servername:"aws-1-eu-west-3.pooler.supabase.com",ca:expect.any(String)},
       max:2,connectionTimeoutMillis:3000,idleTimeoutMillis:10000,query_timeout:4000,
     });
+    const ca=new X509Certificate(options.ssl.ca);
+    expect(ca.ca).toBe(true);
+    expect(ca.verify(ca.publicKey)).toBe(true);
+    expect(ca.fingerprint256).toBe("80:70:25:AD:50:D4:ED:21:9D:2C:9C:7D:29:9C:00:4F:82:4E:B0:0C:F7:F6:5A:FE:F6:07:D0:7B:72:E6:CA:FA");
   });
 
   it("loads the real pg driver for discovery without connecting to a database",async()=>{
