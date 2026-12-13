@@ -42,7 +42,7 @@ describe("INT004 Vercel Preview boundary",()=>{
       previewOAuth(route("int004-resource"),"int004-resource"),
     ]);
     expect(server?.status).toBe(200);
-    await expect(server?.json()).resolves.toMatchObject({issuer,code_challenge_methods_supported:["S256"]});
+    await expect(server?.json()).resolves.toMatchObject({issuer,authorization_response_iss_parameter_supported:true,code_challenge_methods_supported:["S256"]});
     expect(resource?.status).toBe(200);
     await expect(resource?.json()).resolves.toMatchObject({resource:`${issuer}/mcp`,authorization_servers:[issuer]});
     const mcp=await previewOAuth(route("mcp"),"mcp");

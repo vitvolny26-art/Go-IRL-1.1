@@ -41,7 +41,9 @@ it.runIf(process.env.INT004_POSTGRES_FIXTURE==="1")("handles browser consent, de
  expect((await app(new Request(start,{headers:{cookie}}))).status).toBe(401);
  await pool.query("insert into oauth_dev_accounts(id,user_key) values ($1,$2)",Array(2).fill("00000000-0000-0000-0000-000000000001"));
  const denied=await form();
- expect((await post(denied,"deny")).status).toBe(403);
+ const denyResult=await post(denied,"deny");
+ expect(denyResult.status).toBe(303);
+ expect(Object.fromEntries(new URL(denyResult.headers.get("location")!).searchParams)).toEqual({error:"access_denied",iss:origin,state:"test"});
  expect((await post(denied)).status).toBe(403);
  const csrf=await form();
  expect((await post(csrf,"approve","https://other.invalid")).status).toBe(403);
@@ -51,6 +53,7 @@ it.runIf(process.env.INT004_POSTGRES_FIXTURE==="1")("handles browser consent, de
  const target=new URL(result.headers.get("location")!);
  expect(target.origin+target.pathname).toBe(uri);
  expect(target.searchParams.get("state")).toBe("test");
+ expect(target.searchParams.get("iss")).toBe(origin);
  const exchange=()=>app(new Request(origin+"/oauth/token",{method:"POST",body:new URLSearchParams({grant_type:"authorization_code",code:target.searchParams.get("code")!,client_id:"client",redirect_uri:uri,code_verifier:v})}));
  expect((await exchange()).status).toBe(200);
  expect((await exchange()).status).toBe(400);
@@ -78,8 +81,9 @@ it.runIf(process.env.INT004_POSTGRES_FIXTURE==="1")("handles browser consent, de
        await page.goto(start);
        const response=page.waitForResponse(origin+"/oauth/consent");
        await page.locator("button[value="+decision+"]").click();
-       expect((await response).status()).toBe(decision==="deny"?403:303);
-       if(decision==="deny") await page.getByText("Доступ не предоставлен.",{exact:false}).waitFor();
+       expect((await response).status()).toBe(303);
+       if(decision==="deny") await page.waitForURL((u:URL)=>u.origin+u.pathname===uri &&
+         u.searchParams.get("error")==="access_denied" && u.searchParams.get("iss")===origin && !u.searchParams.has("code"));
      }
      await page.waitForURL((u:URL)=>u.origin+u.pathname===uri && u.searchParams.has("code") && u.searchParams.get("state")==="test");
      await page.getByText("Local callback received").waitFor();

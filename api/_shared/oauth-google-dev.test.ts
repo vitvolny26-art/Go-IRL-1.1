@@ -18,6 +18,7 @@ const sessionAccountLookup="select id,user_key from oauth_dev_accounts where use
 const key="sb_publishable_fake-test-key";
 function fixture({link=true,identities=[{provider:"google",provider_id:subject,identity_data:{sub:subject}}],duplicate=false}={}){
   let issued=false;
+  let pending: {digest:string;user:string;session:string;params:string}|undefined;
   const googleFetch=vi.fn<typeof fetch>(async (url,options)=>{
     if(url===testSupabaseOrigin+"/auth/v1/token?grant_type=pkce"){
       expect(options?.redirect).toBe("error");
@@ -36,7 +37,16 @@ function fixture({link=true,identities=[{provider:"google",provider_id:subject,i
     if(query===dbAccountLookup){expect(values).toEqual([subject]);return {rows:duplicate?[account,account]:link?[account]:[]};}
     if(query===sessionAccountLookup){expect(values).toEqual([account.user_key]);return {rows:[account]};}
     if(query.startsWith("insert into oauth_dev_rate")){expect(values[0]).toBe(account.id);return {rows:[{count:1}]};}
-    if(query.startsWith("insert into oauth_dev_consents")){expect(values[1]).toBe(account.id);return {rows:[]};}
+    if(query.startsWith("insert into oauth_dev_consents")){
+      expect(values[1]).toBe(account.id);
+      pending={digest:values[0],user:values[1],session:values[2],params:values[3]};
+      return {rows:[]};
+    }
+    if(query.startsWith("update oauth_dev_consents")&&pending&&values[0]===pending.digest&&values[1]===pending.user&&values[2]===pending.session){
+      const params=pending.params;pending=undefined;return {rows:[{params}]};
+    }
+    if(query.startsWith("update oauth_dev_consents"))return {rows:[]};
+    if(query.startsWith("insert into oauth_dev_codes")){expect(values[1]).toBe(account.id);return {rows:[]};}
     throw Error("Unexpected SQL: "+query);
   });
   const app=createDevDispatcher({environment:"development",issuer,sessionSecret:"test-secret-".repeat(4),
@@ -55,7 +65,7 @@ function fixture({link=true,identities=[{provider:"google",provider_id:subject,i
     expect(loc.searchParams.get("code_challenge")).toMatch(/^[\w-]{43}$/);
     return start.headers.get("set-cookie")!.split(";")[0];
   };
-  return {sql,googleFetch,get,startLogin};
+  return {sql,googleFetch,get,startLogin,app};
 }
 describe("INT004 Google login for a linked TEST profile",()=>{
   it("verifies Supabase proof, signs only the existing account and still requires explicit MCP consent",async()=>{
@@ -74,6 +84,27 @@ describe("INT004 Google login for a linked TEST profile",()=>{
     expect((await get(issuer+"/mcp",session)).status).toBe(401);
     expect(googleFetch).toHaveBeenCalledTimes(2);
     expect(sql.mock.calls.some(([q])=>q.includes("oauth_dev_codes"))).toBe(false);
+  });
+  it.each(["approve","deny"])("returns the discovered issuer after explicit %s",async decision=>{
+    const {app,get,startLogin,sql}=fixture();
+    const login=await get(cb+"?code=google-code",await startLogin());
+    const session=login.headers.getSetCookie()[1].split(";")[0];
+    const page=await get(authorize,session);
+    const csrf=(await page.text()).match(/name="csrf" value="([\w-]{43})"/)![1];
+    const send=(site:string)=>app(new Request(issuer+"/oauth/consent",{
+      method:"POST",headers:{origin:site,cookie:session},body:new URLSearchParams({csrf,decision}),
+    }));
+    expect((await send("https://unregistered.invalid")).headers.get("location")).toBeNull();
+    const result=await send(issuer);
+    expect(result.status).toBe(303);
+    const url=new URL(result.headers.get("location")!);
+    expect(url.origin+url.pathname).toBe(redirect);
+    expect(url.searchParams.get("iss")).toBe(issuer);
+    expect(url.searchParams.get("state")).toBe("mcp-state");
+    expect(url.searchParams.has("code")).toBe(decision==="approve");
+    expect(url.searchParams.get("error")).toBe(decision==="deny"?"access_denied":null);
+    expect(sql.mock.calls.some(([q])=>q.includes("oauth_dev_codes"))).toBe(decision==="approve");
+    expect((await send(issuer)).headers.get("location")).toBeNull();
   });
   it.each([{link:false},{duplicate:true}])("does not issue a session without exactly one active canonical link: %j",async opt=>{
     const {get,startLogin,sql}=fixture(opt);

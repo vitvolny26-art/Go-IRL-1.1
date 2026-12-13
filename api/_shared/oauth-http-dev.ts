@@ -20,7 +20,13 @@ export function createOAuthHttp(issuer:string,redirects:Readonly<Record<string,r
  if(path==="/oauth/consent"&&r.method==="POST"){
  const result=await stack.consent(r);if(!result.ok)return result;
  const grant=await result.json();const target=new URL(grant.redirect_uri);
- target.searchParams.set("code",grant.code);if(grant.state)target.searchParams.set("state",grant.state);
+ // RFC 9207: bind every redirect response to the same issuer as discovery.
+ target.searchParams.delete("code");target.searchParams.delete("error");
+ target.searchParams.set("iss",issuer);
+ if(grant.oauth_denied===true)target.searchParams.set("error","access_denied");
+ else if(typeof grant.code==="string")target.searchParams.set("code",grant.code);
+ else return json({error:"temporarily_unavailable"},503);
+ if(grant.state)target.searchParams.set("state",grant.state);
  return new Response(null,{status:303,headers:{...headers,Location:target.href}});
  }
  return json({error:"not_found"},404);

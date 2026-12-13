@@ -1,3 +1,4 @@
+import {exactRedirect} from "./oauth-pkce.js";
 import type {postgresOAuthStore} from "./oauth-postgres-dev.js";
 import {randomBytes,createHash} from "node:crypto";
 import {createSessionVerifier} from "./oauth-session-dev.js";
@@ -16,6 +17,20 @@ export function createConsentFlow(secret:string,lookup:Parameters<typeof createS
  const pending=new Map<string,{user:string;session:string;params:string;expires:number}>();
  const digest=(v:string)=>createHash("sha256").update(v).digest("hex");
  const reply=(status:number,body:unknown)=>Response.json(body,{status,headers:{"Cache-Control":"no-store"}});
+ const decision=(request:Request,p:URLSearchParams,grant:{params:string})=>{
+  if(p.getAll("decision").length!==1)return reply(403,{error:"access_denied"});
+  if(p.get("decision")==="approve"){
+   return handlers.authorize(new Request(request.url,{method:"POST",
+     headers:{authorization:request.headers.get("authorization")||""},body:grant.params}));
+  }
+  if(p.get("decision")!=="deny")return reply(403,{error:"access_denied"});
+  const params=new URLSearchParams(grant.params), client=params.get("client_id")||"",
+    redirect=params.get("redirect_uri")||"",state=params.get("state");
+  // Only a valid, consumed, session-bound consent may report denial to the registered callback.
+  if(!state||[...params.keys()].some(k=>params.getAll(k).length!==1)||
+    !Object.hasOwn(redirects,client)||!exactRedirect(redirect,redirects[client]))return reply(403,{error:"access_denied"});
+  return reply(200,{oauth_denied:true,redirect_uri:redirect,state});
+ };
  return {
  async begin(request:Request){
   if(request.method!=="POST"||request.headers.get("origin")!==origin)return reply(403,{error:"access_denied"});
@@ -33,12 +48,11 @@ export function createConsentFlow(secret:string,lookup:Parameters<typeof createS
   const user=await authenticate(request);if(!user)return reply(401,{error:"login_required"});
   const body=await boundedBody(request);if(body===null)return reply(413,{error:"invalid_request"});
   const p=new URLSearchParams(body);
-  if(store){try{const grant=await store.consume(p.get("csrf")||"",user,digest(request.headers.get("authorization")||""));if(!grant||p.get("decision")!=="approve")return reply(403,{error:"access_denied"});return handlers.authorize(new Request(request.url,{method:"POST",headers:{authorization:request.headers.get("authorization")||""},body:grant.params}));}catch{return reply(503,{error:"temporarily_unavailable"});}}
+  if(store){try{const grant=await store.consume(p.get("csrf")||"",user,digest(request.headers.get("authorization")||""));if(!grant)return reply(403,{error:"access_denied"});return decision(request,p,grant);}catch{return reply(503,{error:"temporarily_unavailable"});}}
   const key=digest(p.get("csrf")||""),grant=pending.get(key);
   if(!grant||grant.expires<=Date.now()||grant.user!==user||grant.session!==digest(request.headers.get("authorization")||""))return reply(403,{error:"access_denied"});
   pending.delete(key);
-  if(p.get("decision")!=="approve")return reply(403,{error:"access_denied"});
-  return handlers.authorize(new Request(request.url,{method:"POST",headers:{authorization:request.headers.get("authorization")||""},body:grant.params}));
+  return decision(request,p,grant);
  },
  token:handlers.token
  };
