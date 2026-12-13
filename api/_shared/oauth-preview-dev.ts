@@ -39,7 +39,9 @@ export async function previewOAuth(request:Request,route:string):Promise<Respons
   try {
     if(!dispatch){
       const {password,...options}=config;
-      const Pool=createRequire(import.meta.url)("pg").Pool;
+      // Keep the loader binding explicit so Vercel Node File Trace packages pg.
+      const loadPackage=createRequire(import.meta.url);
+      const Pool=loadPackage("pg").Pool;
       const pool:DevPgPool=new Pool({host:"db."+project+".supabase.co",port:5432,database:"postgres",
         user:"int004_oauth_login",password,ssl:{rejectUnauthorized:true},max:2,connectionTimeoutMillis:3000,
         idleTimeoutMillis:10000,statement_timeout:4000});
