@@ -13,22 +13,50 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  deployments: read
 jobs:
   smoke:
     if: github.repository == 'vitvolny26-art/Go-IRL-1.1' && github.event.pull_request.number == 1646
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
-      - name: Pinned SHA DEV Preview MCP / legacy / security
+      - name: Resolve exact HEAD Preview from GitHub deployments
         env:
-          PREVIEW: https://go-irl-1-1-5jj13vq4u-vitvolny26-5251s-projects.vercel.app
-          TARGET_SHA: a8c91e0e0aff6e75c61f4bf56ccb6ccc11bbc64c
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          python - <<'PY'
+          import os,json,time,urllib.request
+          sha=os.environ["HEAD_SHA"]
+          assert len(sha)==40 and all(c in "0123456789abcdef" for c in sha)
+          api=f"https://api.github.com/repos/{os.environ['GH_REPO']}/deployments?sha={sha}&per_page=100"
+          headers={"Authorization":"Bearer "+os.environ["GH_TOKEN"],"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"}
+          def get(url):
+              with urllib.request.urlopen(urllib.request.Request(url,headers=headers),timeout=20) as r:return json.load(r)
+          found=None
+          for attempt in range(24):
+              for d in get(api):
+                  if d.get("sha")!=sha:continue
+                  for s in get(d["statuses_url"]):
+                      url=s.get("environment_url") or s.get("target_url") or ""
+                      if s.get("state")=="success" and url.startswith("https://go-irl-1-1-") and url.endswith("-vitvolny26-5251s-projects.vercel.app"):
+                          found=url;break
+                  if found:break
+              if found:break
+              time.sleep(10)
+          assert found,("No successful exact-HEAD Vercel Preview deployment registered in GitHub deployments",sha)
+          with open(os.environ["GITHUB_ENV"],"a") as out:
+              out.write("PREVIEW="+found+"\nTARGET_SHA="+sha+"\n")
+          print("Exact HEAD Preview resolved:",sha,found)
+          PY
+      - name: Exact SHA DEV Preview MCP / legacy / security
         run: |
           python - <<'PY'
           import json, os, time, urllib.request, urllib.error, urllib.parse
           base=os.environ["PREVIEW"]
           assert base.startswith("https://go-irl-1-1-") and base.endswith("-vitvolny26-5251s-projects.vercel.app")
-          print("Pinned target SHA:",os.environ["TARGET_SHA"])
+          print("Verified target HEAD SHA:",os.environ["TARGET_SHA"])
           def call(path,method="GET",payload=None,headers=None):
               req=urllib.request.Request(base+path,data=json.dumps(payload).encode() if payload is not None else None,method=method,headers={"Accept":"application/json, text/event-stream","Content-Type":"application/json",**(headers or {})})
               try:
