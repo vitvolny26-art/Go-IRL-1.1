@@ -1,4 +1,5 @@
-import {createDistributedLimiter,createLocalLimiter} from "./_shared/int005-rate-limit.js";
+import {createServerlessSafeLimiter} from "./_shared/int005-rate-limit.js";
+import {createPostgresLimiter} from "./_shared/int005-postgres-rate-limit.js";
 import {mcpHandler} from "./_shared/go-irl-mcp.js";
 import {publicApi, publicRpc} from "./_shared/unified-public-api.js";
 import { handleCinemaApproval } from "./_shared/cinema-route-handlers/approval.js";
@@ -56,9 +57,7 @@ const catalog = publicApi(publicRpc);
 // Distributed mode owns the MCP quota; retain the legacy in-memory limiter only
 // when distributed mode is disabled for backwards compatibility.
 const mcp = mcpHandler(catalog, () => true);
-const sharedLimit = createDistributedLimiter();
-const localLimit = createLocalLimiter();
-const gate = async (request:Request,scope:"mcp"|"catalog") => process.env.INT005_DISTRIBUTED_RATE_LIMIT === "1" ? sharedLimit(request,scope) : localLimit(request,scope);
+const gate = createServerlessSafeLimiter(process.env,undefined,undefined,createPostgresLimiter());
 const publicRoutes = new Set(["cities","movies","screenings","events","search","services","activities","offers"]);
 
 const handlers = {

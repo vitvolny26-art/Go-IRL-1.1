@@ -1,5 +1,5 @@
 import { describe,it,expect,vi } from "vitest";
-import { clientIdentity,createDistributedLimiter,createLocalLimiter } from "./int005-rate-limit.js";
+import { clientIdentity,createDistributedLimiter,createLocalLimiter,createServerlessSafeLimiter } from "./int005-rate-limit.js";
 const env={INT005_DISTRIBUTED_RATE_LIMIT:"1",UPSTASH_REDIS_REST_URL:"https://redis.example.test",UPSTASH_REDIS_REST_TOKEN:"test-only"};
 const req=(headers:Record<string,string>={"x-vercel-forwarded-for":"2001:db8::1"})=>new Request("https://preview.example.test/mcp",{headers});
 describe("INT005 shared security limiter",()=>{
@@ -58,5 +58,33 @@ describe("INT005 free local fallback (per-instance only)",()=>{
  it("does not treat untrusted forwarding headers as identity",()=>{
   const gate=createLocalLimiter();
   expect(gate(req({"x-forwarded-for":"1.2.3.4"}),"catalog")?.status).toBe(503);
+ });
+});
+
+describe("INT005 Redis-disabled Serverless regression",()=>{
+ it("fails closed on Vercel even across fresh instances",async()=>{
+  const env={VERCEL:"1",INT005_DISTRIBUTED_RATE_LIMIT:"0"};
+  const a=createServerlessSafeLimiter(env);
+  const b=createServerlessSafeLimiter(env);
+  for(const gate of [a,b]){
+   const result=await gate(req(),"mcp");
+   expect(result?.status).toBe(503);
+   expect(result?.headers.get("Cache-Control")).toBe("no-store");
+   expect(result?.headers.get("Retry-After")).toBe("60");
+   expect(await result?.json()).toEqual({error:"rate_limit_backend_required"});
+  }
+ });
+ it("keeps local fallback available only outside Vercel",async()=>{
+  const gate=createServerlessSafeLimiter({VERCEL:"",INT005_DISTRIBUTED_RATE_LIMIT:"0"});
+  for(let i=0;i<60;i++)expect(await gate(req(),"mcp")).toBeNull();
+  expect((await gate(req(),"mcp"))?.status).toBe(429);
+ });
+ it("preserves distributed backend selection when enabled",async()=>{
+  const distributed=vi.fn().mockResolvedValue(null);
+  const local=vi.fn();
+  const gate=createServerlessSafeLimiter({VERCEL:"1",INT005_DISTRIBUTED_RATE_LIMIT:"1"},distributed,local);
+  expect(await gate(req(),"catalog")).toBeNull();
+  expect(distributed).toHaveBeenCalledOnce();
+  expect(local).not.toHaveBeenCalled();
  });
 });
