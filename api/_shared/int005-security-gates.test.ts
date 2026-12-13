@@ -10,19 +10,20 @@ const request=()=>new Request("https://preview.test.invalid/mcp",{headers:{"x-ve
 describe("INT005 isolated security gates",()=>{
  it("shares an atomic rate counter between two independent limiter instances",async()=>{
   let counter=0;
-  const transport=vi.fn(async (_url:unknown,options?:RequestInit)=>{
+  const mockTransport=vi.fn(async (_url:unknown,options?:RequestInit)=>{
    const command=JSON.parse(String(options?.body));
    expect(command[0]).toBe("EVAL");
    counter++;
    return new Response(JSON.stringify({result:counter}),{status:200});
-  }) as unknown as typeof fetch;
+  });
+  const transport=mockTransport as unknown as typeof fetch;
   const instanceA=createDistributedLimiter(env,transport);
   const instanceB=createDistributedLimiter(env,transport);
   const results=await Promise.all(Array.from({length:64},(_,i)=>(i%2?instanceA:instanceB)(request(),"mcp")));
   expect(results.filter(r=>r?.status===429)).toHaveLength(4);
   expect(results.filter(r=>r===null)).toHaveLength(60);
-  expect(transport).toHaveBeenCalledTimes(64);
-  const keys=transport.mock.calls.map((call:unknown[])=>JSON.parse(String((call[1] as RequestInit).body))[3]);
+  expect(mockTransport).toHaveBeenCalledTimes(64);
+  const keys=mockTransport.mock.calls.map(call=>JSON.parse(String(call[1]?.body))[3]);
   expect(new Set(keys).size).toBe(1);
  });
  it("never returns unpublished events from an isolated published-only RPC fixture",async()=>{
