@@ -23,6 +23,15 @@ describe("ProfilePanel", () => {
     expect(html).not.toContain("/beauty/workspace");
   });
 
+  it("offers sign-out for an owned web session, but not for a guest", () => {
+    const props = { language: "ru" as const, editing: false, renderSection: () => null };
+    expect(renderToStaticMarkup(<ProfilePanel {...props} />)).not.toContain("Выйти из аккаунта");
+    const signOut = async () => {};
+    expect(renderToStaticMarkup(<ProfilePanel {...props} onSignOut={signOut} />)).toContain(">Выйти из аккаунта<");
+    expect(renderToStaticMarkup(<ProfilePanel {...props} editing onSignOut={signOut} />))
+      .toMatch(/class="profile-sign-out"[^>]*disabled/);
+  });
+
   it("does not render a standalone Beauty workspace banner", () => {
     for (const userRole of ["professional", "admin"] as const) {
       const html = renderToStaticMarkup(

@@ -1,10 +1,13 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import {
+  canSignOutFromGoIrlWeb,
   getCurrentAuthIdentity,
+  signOutGoIrlOnThisSite,
   getCurrentDisplayName,
   initializeTrustedAuth,
   trustedAuthSessionChangedEvent,
 } from "../authSession";
+import { GoIrlSignOutButton } from "../components/GoIrlSignOutButton";
 import { defaultCityId } from "../config/cities";
 import { createProfileRepository } from "../profile/profileRepository";
 import type { UserProfile } from "../profile/profileTypes";
@@ -246,6 +249,7 @@ export function FirstOnboardingGate() {
           {error ? <p className="first-onboarding-error" role="alert">{error}</p> : null}
           <button className="first-onboarding-primary" type="submit" disabled={saving}>{saving ? ui.saving : ui.continue}</button>
           <button className="first-onboarding-secondary" type="button" onClick={() => setOpen(false)}>{ui.backToEvent}</button>
+          {canSignOutFromGoIrlWeb() && <GoIrlSignOutButton language={language} onSignOut={signOutGoIrlOnThisSite} disabled={saving} />}
         </form>
       </section>
     </div>

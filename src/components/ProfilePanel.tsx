@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Bell, CircleUserRound, KeyRound, LockKeyhole, Settings2, ShieldCheck } from "lucide-react";
+import { GoIrlSignOutButton } from "./GoIrlSignOutButton";
 import { AccountSecuritySection } from "./AccountSecuritySection";
 import { FavoriteOrganizersSection } from "./FavoriteOrganizersSection";
 import { ProfileLayout } from "./ProfileLayout";
@@ -125,9 +126,10 @@ type ProfilePanelProps = {
   renderSection: (section: ProfilePanelSection) => ReactNode;
   onSectionChange?: (section: ProfilePanelSection) => void;
   userRole?: UserRole;
+  onSignOut?: () => Promise<void>;
 };
 
-export function ProfilePanel({ language, editing, renderSection, onSectionChange }: ProfilePanelProps) {
+export function ProfilePanel({ language, editing, renderSection, onSectionChange, onSignOut }: ProfilePanelProps) {
   const [activeSection, setActiveSection] = useState<ProfilePanelSection>(() => (
     typeof window === "undefined" ? defaultProfilePanelSection : resolveProfileSectionFromPath(window.location.pathname)
   ));
@@ -174,7 +176,11 @@ export function ProfilePanel({ language, editing, renderSection, onSectionChange
   return (
     <ProfileLayout activeSection={activeSection} editing={editing} onSectionChange={applySection}>
       <div className="profile-panel" data-profile-panel-section={activeSection}>
-        <header className="profile-panel-header"><h2>{labels.title}</h2><p>{labels.hint}</p></header>
+        <header className="profile-panel-header">
+          <h2>{labels.title}</h2>
+          <p>{labels.hint}</p>
+          {onSignOut && <GoIrlSignOutButton language={language} onSignOut={onSignOut} disabled={editing} />}
+        </header>
         <div className="profile-panel-shell">
           <div className="profile-panel-primary">
             <div className="profile-panel-pinned-identity">{identityContent}</div>

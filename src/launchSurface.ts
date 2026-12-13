@@ -1,3 +1,4 @@
+import { isLoggedOutBrowserGuest } from "./authSession";
 import { webAuthCallbackPath } from "./auth/webAuthFlow";
 import { parseBeautyStartAttribution, parseBeautyStartParam } from "./beauty/beautyPublicSlug";
 import { isPublicGuestAppRoute } from "./guestAppAccess";
@@ -40,7 +41,7 @@ const hasFreshTrustedBrowserSession = () => {
 
 export const isCanonicalWebGuest = (telegramStartParam?: string) =>
   typeof window !== "undefined"
-  && window.location.hostname === "go-irl.fun"
+  && (window.location.hostname === "go-irl.fun" || isLoggedOutBrowserGuest())
   && !telegramStartParam
   && !window.Telegram?.WebApp?.initData
   && !hasFreshTrustedBrowserSession();
