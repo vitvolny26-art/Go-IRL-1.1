@@ -72,14 +72,15 @@ const notFound = () => new Response(JSON.stringify({ error: "cinema_route_not_fo
 export default {
   async fetch(request: Request) {
     const incoming = new URL(request.url);
-    const route = incoming.searchParams.get("route") as keyof typeof handlers | null;
-    if (route === "mcp") return mcp(request);
-    if (route && publicRoutes.has(route)) {
+    const rawRoute = incoming.searchParams.get("route");
+    if (rawRoute === "mcp") return mcp(request);
+    if (rawRoute && publicRoutes.has(rawRoute)) {
       const target = new URL(incoming);
-      target.pathname = `/api/public/v1/${route}`;
+      target.pathname = `/api/public/v1/${rawRoute}`;
       target.searchParams.delete("route");
       return catalog(new Request(target, request));
     }
+    const route = rawRoute as keyof typeof handlers | null;
     const handler = route ? handlers[route] : undefined;
     if (!handler) return notFound();
 
