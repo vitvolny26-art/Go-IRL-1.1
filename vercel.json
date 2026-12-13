@@ -18,35 +18,35 @@
       "destination": "/api/catalog?route=mcp"
     },
     {
-      "source": "/api/v1/cities",
+      "source": "/api/public/v1/cities",
       "destination": "/api/catalog?route=cities"
     },
     {
-      "source": "/api/v1/movies",
+      "source": "/api/public/v1/movies",
       "destination": "/api/catalog?route=movies"
     },
     {
-      "source": "/api/v1/screenings",
+      "source": "/api/public/v1/screenings",
       "destination": "/api/catalog?route=screenings"
     },
     {
-      "source": "/api/v1/events",
+      "source": "/api/public/v1/events",
       "destination": "/api/catalog?route=events"
     },
     {
-      "source": "/api/v1/search",
+      "source": "/api/public/v1/search",
       "destination": "/api/catalog?route=search"
     },
     {
-      "source": "/api/v1/services",
+      "source": "/api/public/v1/services",
       "destination": "/api/catalog?route=services"
     },
     {
-      "source": "/api/v1/activities",
+      "source": "/api/public/v1/activities",
       "destination": "/api/catalog?route=activities"
     },
     {
-      "source": "/api/v1/offers",
+      "source": "/api/public/v1/offers",
       "destination": "/api/catalog?route=offers"
     },
     {
