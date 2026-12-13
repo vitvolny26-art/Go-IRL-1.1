@@ -35,3 +35,24 @@ export function createDistributedLimiter(env: Record<string,string|undefined> = 
     }
   };
 }
+
+/** Free, per-instance fallback. Not a distributed or global quota. */
+export function createLocalLimiter(now:()=>number=Date.now, maxEntries=2048) {
+ const buckets=new Map<string,{count:number;until:number}>();
+ return (request:Request,scope:"mcp"|"catalog"):Response|null=>{
+  const ip=clientIdentity(request);
+  if(ip==="unidentified") return new Response(JSON.stringify({error:"client_identity_unavailable"}),{status:503,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
+  const t=now();
+  for(const [key,bucket] of buckets) if(bucket.until<=t) buckets.delete(key);
+  const key=scope+":"+ip;
+  let bucket=buckets.get(key);
+  if(!bucket){
+   // Fail closed under excessive unique-client cardinality, never silently evict a live bucket.
+   if(buckets.size>=maxEntries) return new Response(JSON.stringify({error:"rate_limit_capacity_exceeded"}),{status:503,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
+   bucket={count:0,until:t+60000};buckets.set(key,bucket);
+  }
+  if(bucket.count >= (scope==="mcp"?60:120)) return new Response(JSON.stringify({error:"rate_limited"}),{status:429,headers:{"Content-Type":"application/json","Retry-After":String(Math.max(1,Math.ceil((bucket.until-t)/1000))),"Cache-Control":"no-store"}});
+  bucket.count++;
+  return null;
+ };
+}
