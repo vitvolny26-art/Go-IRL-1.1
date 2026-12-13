@@ -22,8 +22,8 @@ export function createPostgresLimiter(env:Record<string,string|undefined>=proces
    });
    if(!r.ok)return unavailable();
    const count:unknown=await r.json();
-   if(!Number.isSafeInteger(count) || (count as number)<1)return unavailable();
-   if((count as number)>(scope==="mcp"?60:120))return new Response(JSON.stringify({error:"rate_limited"}),{status:429,headers:{"Content-Type":"application/json","Retry-After":"60","Cache-Control":"no-store"}});
+   if(typeof count!=="number" || !Number.isSafeInteger(count) || count<1)return unavailable();
+   if(count>(scope==="mcp"?60:120))return new Response(JSON.stringify({error:"rate_limited"}),{status:429,headers:{"Content-Type":"application/json","Retry-After":"60","Cache-Control":"no-store"}});
    return null;
   }catch{return unavailable();}
  };
