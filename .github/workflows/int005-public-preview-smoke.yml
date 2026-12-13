@@ -18,8 +18,8 @@ jobs:
     steps:
       - name: Pinned SHA DEV Preview MCP / legacy / security
         env:
-          PREVIEW: https://go-irl-1-1-bv3u5pres-vitvolny26-5251s-projects.vercel.app
-          TARGET_SHA: a48f664480dbcbf909094c239c23d08b41d0b199
+          PREVIEW: https://go-irl-1-1-jhnxu8lvi-vitvolny26-5251s-projects.vercel.app
+          TARGET_SHA: 10cddeb7d6d0a2eec3bbb96254cf734aac7d20a0
         run: |
           python - <<'PY'
           import json, os, time, urllib.request, urllib.error, urllib.parse
