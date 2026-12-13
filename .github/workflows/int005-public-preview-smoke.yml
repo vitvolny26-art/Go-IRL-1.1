@@ -4,6 +4,8 @@ on:
     paths:
       - '.github/workflows/int005-public-preview-smoke.yml'
       - 'api/cinema.ts'
+      - 'api/_shared/int005-rate-limit.ts'
+      - 'api/_shared/int005-rate-limit.test.ts'
       - 'api/_shared/go-irl-mcp.ts'
       - 'api/_shared/unified-public-api.ts'
       - 'vercel.json'
@@ -61,7 +63,19 @@ jobs:
           assert code==400,code
           code,_=call("/mcp","POST",{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"delete_user","arguments":{}}})
           assert code==200 and json.loads(_)["error"]["code"]==-32602,(code,_[:300])
-          print("Negative security 6/6 PASS")
+          code,body=call("/mcp","POST",{"jsonrpc":"2.0","id":90,"method":"ping"},headers={"Origin":"https://evil.example"})
+          assert code==403,(code,body[:200])
+          code,body=call("/mcp","POST",{"jsonrpc":"2.0","id":91,"method":"ping"},headers={"Origin":"https://chatgpt.com"})
+          assert code==200,(code,body[:200])
+          code,body=call("/api/public/v1/cities","OPTIONS")
+          assert code==204,(code,body[:200])
+          code,body=call("/api/public/v1/cities","PUT",{})
+          assert code==405,(code,body[:200])
+          code,body=call("/mcp","POST",{"jsonrpc":"2.0","id":92,"method":"ping","padding":"x"*17000})
+          assert code==413,(code,body[:200])
+          code,body=call("/mcp","POST",{"jsonrpc":"2.0","id":93,"method":"ping"},headers={"X-Forwarded-For":"1.2.3.4"})
+          assert code==200,(code,body[:200])
+          print("Negative security 12/12 PASS")
           initialized=rpc("initialize",2,{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"go-irl-smoke","version":"1"}})
           assert initialized["result"]["capabilities"].get("tools") is not None
           listed=rpc("tools/list",3)
