@@ -6,6 +6,7 @@ on:
       - 'api/cinema.ts'
       - 'api/_shared/int005-rate-limit.ts'
       - 'api/_shared/int005-rate-limit.test.ts'
+      - 'api/_shared/int005-security-gates.test.ts'
       - 'api/_shared/go-irl-mcp.ts'
       - 'api/_shared/unified-public-api.ts'
       - 'vercel.json'
