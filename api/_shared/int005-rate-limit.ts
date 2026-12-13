@@ -56,3 +56,30 @@ export function createLocalLimiter(now:()=>number=Date.now, maxEntries=2048) {
   return null;
  };
 }
+
+
+/**
+ * Serverless-safe policy selector.
+ * A per-instance Map cannot enforce a global quota across Vercel functions.
+ * In Vercel, disabling Redis therefore fails closed instead of allowing
+ * unmetered traffic. Local-only testing remains possible outside Vercel.
+ *
+ * This does NOT provide a Redis-free distributed quota. To restore public
+ * availability without Redis, provision a separately reviewed atomic backend.
+ */
+export function createServerlessSafeLimiter(
+ env: Record<string,string|undefined> = process.env,
+ distributed = createDistributedLimiter(env),
+ local = createLocalLimiter(),
+) {
+ return async (request:Request,scope:"mcp"|"catalog"):Promise<Response|null> => {
+  if (env.INT005_DISTRIBUTED_RATE_LIMIT === "1") return distributed(request,scope);
+  if (env.VERCEL === "1" || env.VERCEL === "true") {
+   return new Response(JSON.stringify({error:"rate_limit_backend_required"}),{
+    status:503,
+    headers:{"Content-Type":"application/json","Cache-Control":"no-store","Retry-After":"60"},
+   });
+  }
+  return local(request,scope);
+ };
+}
