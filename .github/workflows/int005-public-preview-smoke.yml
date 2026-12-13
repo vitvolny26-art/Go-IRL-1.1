@@ -1,0 +1,79 @@
+name: INT005 isolated Preview Runtime smoke
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/int005-public-preview-smoke.yml'
+      - 'api/cinema.ts'
+      - 'api/_shared/go-irl-mcp.ts'
+      - 'api/_shared/unified-public-api.ts'
+      - 'vercel.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    if: github.repository == 'vitvolny26-art/Go-IRL-1.1' && github.event.pull_request.number == 1646
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Pinned SHA DEV Preview MCP / legacy / security
+        env:
+          PREVIEW: https://go-irl-1-1-4tjbug59r-vitvolny26-5251s-projects.vercel.app
+          TARGET_SHA: e18dd1977c7711ed90c63e205cd16715cbf0ccf0
+        run: |
+          python - <<'PY'
+          import json, os, urllib.request, urllib.error, urllib.parse
+          base=os.environ["PREVIEW"]
+          assert base.startswith("https://go-irl-1-1-") and base.endswith("-vitvolny26-5251s-projects.vercel.app")
+          print("Pinned target SHA:",os.environ["TARGET_SHA"])
+          def call(path,method="GET",payload=None,headers=None):
+              req=urllib.request.Request(base+path,data=json.dumps(payload).encode() if payload is not None else None,method=method,headers={"Accept":"application/json, text/event-stream","Content-Type":"application/json",**(headers or {})})
+              try:
+                  with urllib.request.urlopen(req,timeout=20) as res: return res.status,res.read(1024*1024)
+              except urllib.error.HTTPError as e: return e.code,e.read(1024*1024)
+          def rpc(method,id,params=None):
+              code,body=call("/mcp","POST",{"jsonrpc":"2.0","id":id,"method":method,"params":params or {}})
+              assert code==200,(method,code,body[:300])
+              return json.loads(body)
+          code,body=call("/api/v1/events")
+          assert code==400,(code,body[:300])
+          assert json.loads(body)["error"]["code"]=="missing_city_id"
+          print("Legacy /api/v1/events missing city contract PASS")
+          code,body=call("/api/v1/events?city_id=olomouc&language=zz")
+          assert code==400,(code,body[:300])
+          print("Legacy validation PASS")
+          code,body=call("/api/public/v1/cities?language=cs")
+          assert code==200,(code,body[:300])
+          assert any(x.get("id")=="olomouc" for x in json.loads(body)["data"])
+          print("Public API cities PASS")
+          code,_=call("/mcp")
+          assert code==405,code
+          code,_=call("/api/public/v1/cities","POST",{})
+          assert code==405,code
+          code,_=call("/api/public/v1/missing")
+          assert code==404,code
+          code,_=call("/api/public/v1/cities?language=invalid")
+          assert code==400,code
+          code,_=call("/api/public/v1/movies?limit=999")
+          assert code==400,code
+          code,_=call("/mcp","POST",{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"delete_user","arguments":{}}})
+          assert code==200 and json.loads(_)["error"]["code"]==-32602,(code,_[:300])
+          print("Negative security 6/6 PASS")
+          initialized=rpc("initialize",2,{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"go-irl-smoke","version":"1"}})
+          assert initialized["result"]["capabilities"].get("tools") is not None
+          listed=rpc("tools/list",3)
+          expected={"list_cities","list_movies","list_screenings","list_events","search_catalog","list_services","list_activities","list_offers"}
+          assert {x["name"] for x in listed["result"]["tools"]}==expected
+          for i,name in enumerate(sorted(expected),4):
+              args={"language":"cs"} if name=="list_cities" else {"city":"olomouc","language":"cs","limit":2}
+              result=rpc("tools/call",i,{"name":name,"arguments":args})["result"]
+              assert not result.get("isError"),(name,result)
+              data=result.get("structuredContent")
+              assert isinstance(data,dict),(name,result)
+              if name=="search_catalog":
+                  assert all(isinstance(data.get(k,{}).get("data"),list) for k in ("movies","events")),name
+              else:
+                  assert isinstance(data.get("data"),list),name
+              print(name,"PASS")
+          print("MCP 8/8 PASS")
+          PY
