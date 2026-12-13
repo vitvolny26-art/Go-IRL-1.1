@@ -3,7 +3,7 @@
 type Fetcher = typeof fetch;
 export function clientIdentity(request: Request): string {
   // Do not trust arbitrary X-Forwarded-For supplied by the caller.
-  const ip = request.headers.get("x-vercel-ip") || request.headers.get("x-real-ip");
+  const ip = request.headers.get("x-vercel-forwarded-for")?.split(",")[0];
   return ip && /^[a-fA-F0-9:.]{3,45}$/.test(ip.trim()) ? ip.trim() : "unidentified";
 }
 export function createDistributedLimiter(env: Record<string,string|undefined> = process.env, transport: Fetcher = fetch) {
