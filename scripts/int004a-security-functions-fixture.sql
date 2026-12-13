@@ -10,6 +10,9 @@ revoke all on public.oauth_dev_openai_rate from public,int004a_runtime;
 grant select on public.oauth_dev_openai_accounts to int004a_functions;
 grant update(id) on public.oauth_dev_openai_accounts to int004a_functions;
 grant select,insert,delete on public.oauth_dev_openai_transactions to int004a_functions;
+-- SELECT FOR UPDATE SKIP LOCKED requires column UPDATE privilege for the NOLOGIN function owner.
+-- Runtime and maintenance callers retain EXECUTE-only grants.
+grant update(expires_at) on public.oauth_dev_openai_transactions to int004a_functions;
 grant select,insert,update(user_id) on public.oauth_dev_openai_links to int004a_functions;
 grant select,insert,update(hits),delete on public.oauth_dev_openai_rate to int004a_functions;
 create policy int004a_fn_account_read on public.oauth_dev_openai_accounts for select to int004a_functions using(active);
