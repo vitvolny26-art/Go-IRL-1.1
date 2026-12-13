@@ -1,4 +1,4 @@
-import {createHmac,generateKeyPairSync,sign,randomUUID} from "node:crypto";
+import {createHmac,createHash,randomBytes,generateKeyPairSync,sign,randomUUID} from "node:crypto";
 import {execFile} from "node:child_process";
 import {promisify} from "node:util";
 import {describe,it,expect} from "vitest";
@@ -79,5 +79,34 @@ describe.skipIf(process.env.INT004A_POSTGRES_FIXTURE!=="1")("OpenAI runtime inte
  await sql("set role int004a_maintenance; select public.int004a_cleanup()",true);
  expect(Number(await sql("select count(*) from oauth_dev_openai_transactions where client_id='oaiapp_cleanup' and expires_at<=now()",true))).toBeGreaterThanOrEqual(5);
  expect(await sql("select count(*) from oauth_dev_openai_transactions where state_digest='cleanup-live'",true)).toBe("1");
+ },30000);
+ it("exhausts callback quota atomically before provider exchange and consumes rejected state",async()=>{
+ const id=await account(),cookie=session(id);
+ // Seed independent valid transactions through the restricted API, not the start
+ // endpoint: its separate five-per-minute quota intentionally cannot seed eleven.
+ const token=cookie.slice("__Host-goirl-dev=".length);
+ const digest=(v:string)=>createHash("sha256").update(v).digest("hex");
+ const opaque=()=>randomBytes(32).toString("base64url");
+ const flows=await Promise.all(Array.from({length:11},async()=>{
+ const state=opaque(),browser=opaque(),nonce=opaque(),verifier=opaque();
+ const rows=await query("select public.int004a_put($1,$2,$3,$4::uuid,$5,$6,$7,$8::bigint) as allowed",[digest(state),digest(browser),clientId,id,digest(token),nonce,verifier,String(Date.now()+590000)]);
+ expect(rows).toEqual([{allowed:true}]);
+ return {state,browser};
+ }));
+ // Avoid crossing the fixed minute bucket during concurrent assertions.
+ const remaining=60000-Date.now()%60000;
+ if(remaining<5000)await new Promise(resolve=>setTimeout(resolve,remaining+100));
+ let exchanges=0;
+ const handle=createOpenAIRuntime({enabled:true,origin,clientId,clientAuth:{method:"none"},sessionSecret:secret,query,fetcher:async(input)=>{
+ expect(String(input)).toBe(openAIEndpoints.token);exchanges++;
+ return new Response(null,{status:400});
+ }});
+ const callback=(f:typeof flows[number])=>handle(new Request(origin+"/auth/openai/callback?state="+f.state+"&code=fixture",{headers:{cookie:cookie+"; __Host-goirl-openai-dev="+f.browser}}));
+ const results=await Promise.all(flows.map(callback));
+ expect(results.filter(x=>x.status===503)).toHaveLength(10);
+ expect(results.filter(x=>x.status===429)).toHaveLength(1);
+ expect(exchanges).toBe(10);
+ expect((await callback(flows[results.findIndex(x=>x.status===429)])).status).toBe(400);
+ expect(exchanges).toBe(10);
  },30000);
 });
