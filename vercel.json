@@ -50,6 +50,10 @@
       "destination": "/api/cinema?route=offers"
     },
     {
+      "source": "/api/public/v1/:route",
+      "destination": "/api/cinema?route=:route"
+    },
+    {
       "source": "/api/v1/events",
       "destination": "/api/cinema?route=v1-events"
     },
