@@ -1,3 +1,5 @@
+import {mcpHandler} from "./_shared/go-irl-mcp.js";
+import {publicApi, publicRpc} from "./_shared/unified-public-api.js";
 import { handleCinemaApproval } from "./_shared/cinema-route-handlers/approval.js";
 import { handleCinemaDailyPublish } from "./_shared/cinema-route-handlers/daily-publish.js";
 import { handleCinemaSrCatalogPlan } from "./_shared/cinema-route-handlers/sr-catalog-plan.js";
@@ -49,6 +51,10 @@ const handlePublicEvents = async (request: Request) => {
   return publicReadJson(publicReadSuccess(requestId, rows.slice(start, start + pagination.pageSize), pagination.page, pagination.pageSize, rows.length));
 };
 
+const catalog = publicApi(publicRpc);
+const mcp = mcpHandler(catalog);
+const publicRoutes = new Set(["cities","movies","screenings","events","search","services","activities","offers"]);
+
 const handlers = {
   approval: handleCinemaApproval,
   "daily-publish": handleCinemaDailyPublish,
@@ -67,6 +73,13 @@ export default {
   async fetch(request: Request) {
     const incoming = new URL(request.url);
     const route = incoming.searchParams.get("route") as keyof typeof handlers | null;
+    if (route === "mcp") return mcp(request);
+    if (route && publicRoutes.has(route)) {
+      const target = new URL(incoming);
+      target.pathname = `/api/public/v1/${route}`;
+      target.searchParams.delete("route");
+      return catalog(new Request(target, request));
+    }
     const handler = route ? handlers[route] : undefined;
     if (!handler) return notFound();
 
