@@ -42,4 +42,3 @@ jobs:
         env:
           INT004_BROWSER_MODULE: ${{ runner.temp }}/int004-browser/node_modules/playwright-core
           INT004_POSTGRES_FIXTURE: '1'
-

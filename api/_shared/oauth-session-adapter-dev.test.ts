@@ -36,4 +36,3 @@ describe("DEV OAuth browser session adapter",()=>{
     expect(result.headers.get("set-cookie")).toContain("Max-Age=0");
   });
 });
-

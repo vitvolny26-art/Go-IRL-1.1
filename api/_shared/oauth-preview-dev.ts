@@ -50,4 +50,3 @@ export async function previewOAuth(request:Request,route:string):Promise<Respons
     return await dispatch(new Request(url,request));
   } catch {return new Response(null,{status:503,headers:{"Cache-Control":"no-store"}});}
 }
-
