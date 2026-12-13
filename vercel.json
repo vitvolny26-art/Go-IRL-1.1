@@ -15,39 +15,39 @@
   "rewrites": [
     {
       "source": "/mcp",
-      "destination": "/api/catalog?route=mcp"
+      "destination": "/api/cinema?route=mcp"
     },
     {
       "source": "/api/public/v1/cities",
-      "destination": "/api/catalog?route=cities"
+      "destination": "/api/cinema?route=cities"
     },
     {
       "source": "/api/public/v1/movies",
-      "destination": "/api/catalog?route=movies"
+      "destination": "/api/cinema?route=movies"
     },
     {
       "source": "/api/public/v1/screenings",
-      "destination": "/api/catalog?route=screenings"
+      "destination": "/api/cinema?route=screenings"
     },
     {
       "source": "/api/public/v1/events",
-      "destination": "/api/catalog?route=events"
+      "destination": "/api/cinema?route=events"
     },
     {
       "source": "/api/public/v1/search",
-      "destination": "/api/catalog?route=search"
+      "destination": "/api/cinema?route=search"
     },
     {
       "source": "/api/public/v1/services",
-      "destination": "/api/catalog?route=services"
+      "destination": "/api/cinema?route=services"
     },
     {
       "source": "/api/public/v1/activities",
-      "destination": "/api/catalog?route=activities"
+      "destination": "/api/cinema?route=activities"
     },
     {
       "source": "/api/public/v1/offers",
-      "destination": "/api/catalog?route=offers"
+      "destination": "/api/cinema?route=offers"
     },
     {
       "source": "/api/v1/events",
