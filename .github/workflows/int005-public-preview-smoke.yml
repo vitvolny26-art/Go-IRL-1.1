@@ -20,8 +20,8 @@ jobs:
     steps:
       - name: Pinned SHA DEV Preview MCP / legacy / security
         env:
-          PREVIEW: https://go-irl-1-1-ld9cuiz3y-vitvolny26-5251s-projects.vercel.app
-          TARGET_SHA: 4d61e235b0572e6d6e4c43daae698ebade45aa1a
+          PREVIEW: https://go-irl-1-1-5jj13vq4u-vitvolny26-5251s-projects.vercel.app
+          TARGET_SHA: a8c91e0e0aff6e75c61f4bf56ccb6ccc11bbc64c
         run: |
           python - <<'PY'
           import json, os, time, urllib.request, urllib.error, urllib.parse
@@ -93,4 +93,13 @@ jobs:
                   assert isinstance(data.get("data"),list),name
               print(name,"PASS")
           print("MCP 8/8 PASS")
+          # Distributed limiter: same identity must be shared across successive requests.
+          statuses=[]
+          for i in range(66):
+              code,body=call("/mcp","POST",{"jsonrpc":"2.0","id":100+i,"method":"ping"})
+              statuses.append(code)
+              if code==503: raise AssertionError("Redis backend unavailable (503)")
+          assert 429 in statuses,("Redis distributed limiter not active",statuses)
+          assert statuses[-1]==429,("Rate-limit threshold not enforced",statuses)
+          print("Redis distributed rate limit E2E PASS: 429 enforced")
           PY
