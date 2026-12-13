@@ -31,7 +31,7 @@ export function messagingWorkerStageFailureCode<TReminders, TNotifications>(
   result: MessagingWorkerStagesResult<TReminders, TNotifications>,
 ) {
   const failures: string[] = [];
-  if (!result.reminders.ok) failures.push(`reminders=${result.reminders.error.message}`);
-  if (!result.notifications.ok) failures.push(`notifications=${result.notifications.error.message}`);
+  if (result.reminders.ok === false) failures.push(`reminders=${result.reminders.error.message}`);
+  if (result.notifications.ok === false) failures.push(`notifications=${result.notifications.error.message}`);
   return failures.length ? `messaging_worker_stage_failed:${failures.join("|")}` : null;
 }
