@@ -1,3 +1,4 @@
+import {ciCatalogMcp} from "./mcp-ci-oidc-dev.js";
 import {createRequire} from "node:module";
 import {createDevDispatcher} from "./oauth-dispatcher-dev.js";
 import type {DevPgPool} from "./oauth-pg-driver-dev.js";
@@ -70,12 +71,16 @@ export async function previewOAuth(request:Request,route:string):Promise<Respons
   const path=routes.get(route);
   if(!path) return null;
   const config=previewConfig(process.env);
-  if(!config) return route==="mcp"?null:disabled();
+  const ci = path==="/mcp" && request.headers.get("x-go-irl-ci")==="1";
+  if(!config) return route==="mcp" && !ci ? null : disabled();
   const url=new URL(request.url);
   if(url.origin!==config.issuer || url.searchParams.getAll("route").length!==1) return disabled();
   url.searchParams.delete("route");
   url.pathname=path;
   try {
+    if(ci) {
+      return await ciCatalogMcp(new Request(url,request),config.issuer,process.env);
+    }
     if(!dispatch){
       const {password,...options}=config;
       // Keep the loader binding explicit so Vercel Node File Trace packages pg.
