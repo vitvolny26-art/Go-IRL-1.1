@@ -16,3 +16,36 @@ describe("MCP hardening",()=>{
  it("returns 429",async()=>{const r=await mcpHandler(undefined,()=>false)(req("tools/list"));expect(r.status).toBe(429);expect(r.headers.get("Retry-After")).toBe("60");});
  it("rejects invalid limit before catalog",async()=>{const catalog=vi.fn(async()=>Response.json({data:[]}));const r=await mcpHandler(catalog)(req("tools/call",{name:"list_movies",arguments:{limit:101}}));expect((await r.json()).error.code).toBe(-32602);expect(catalog).not.toHaveBeenCalled();});
 });
+
+describe("DEV OAuth MCP modern wire",()=>{
+ const modern="2026-07-28";
+ const versionKey="io.modelcontextprotocol/protocolVersion";
+ const serverInfoKey="io.modelcontextprotocol/serverInfo";
+ const modernReq=(method:string,params={})=>req(method,{_meta:{[versionKey]:modern},...params});
+ const api=()=>mcpHandler(async()=>Response.json({data:[]}),()=>true,{modernDevWire:true});
+ it("returns the modern discovery contract with supportedVersions and server metadata",async()=>{
+   const r=await api()(modernReq("server/discover"));
+   expect((await r.json()).result).toEqual({resultType:"complete",
+     supportedVersions:[modern,"2025-11-25","2025-06-18","2025-03-26"],capabilities:{tools:{}},
+     _meta:{[serverInfoKey]:{name:"go-irl",version:"0.1.0"}}});
+ });
+ it("lists and calls all eight read-only tools in the modern result envelope",async()=>{
+   const run=api();
+   const list=(await (await run(modernReq("tools/list"))).json()).result;
+   expect(list.resultType).toBe("complete");
+   expect(list.tools).toHaveLength(8);
+   for(const t of list.tools){
+     expect(t.annotations.readOnlyHint).toBe(true);
+     const result=(await (await run(modernReq("tools/call",{name:t.name,arguments:{language:"cs"}}))).json()).result;
+     expect(result).toMatchObject({resultType:"complete",structuredContent:{data:[]}});
+   }
+ });
+ it("does not change legacy response envelopes or the handler outside DEV OAuth",async()=>{
+   const leg=(await (await api()(req("initialize",{protocolVersion:"2025-11-25"}))).json()).result;
+   expect(leg.resultType).toBeUndefined();
+   expect(leg.protocolVersion).toBe("2025-11-25");
+   const shared=(await (await mcpHandler()(modernReq("server/discover"))).json()).result;
+   expect(shared.resultType).toBeUndefined();
+   expect(shared.protocolVersion).toBe(modern);
+ });
+});
