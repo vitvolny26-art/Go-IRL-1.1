@@ -20,7 +20,7 @@ export function createDistributedLimiter(env: Record<string,string|undefined> = 
     try {
       // Atomic increment and expiration in one Lua operation, across all serverless instances.
       const script = "local n=redis.call('INCR',KEYS[1]); if n==1 then redis.call('EXPIRE',KEYS[1],120) end; return n";
-      const r = await transport(endpoint.replace(/\/$/,"")+"/eval/"+encodeURIComponent(script)+"/1/"+encodeURIComponent(key),{method:"POST",headers:{Authorization:"Bearer "+token},signal:AbortSignal.timeout(2000)});
+      const r = await transport(endpoint.replace(/\/$/,""),{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify(["EVAL",script,"1",key]),signal:AbortSignal.timeout(2000)});
       if (!r.ok) throw new Error("backend_unavailable");
       const data:unknown = await r.json();
       const count = (data as {result?:unknown})?.result;
