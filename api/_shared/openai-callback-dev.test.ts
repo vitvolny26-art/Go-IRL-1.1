@@ -5,7 +5,8 @@ const origin="https://fixture.invalid",clientId="oaiapp_fixture";
 const pair=generateKeyPairSync("rsa",{modulusLength:2048});
 const enc=(v:unknown)=>Buffer.from(JSON.stringify(v)).toString("base64url");
 function fixture(method:"none"|"client_secret_basic"="none",enabled=true){
- let now=Date.now(),nonce="",exchange=0,links=0,body="",auth="",subject="subject",override:Record<string,unknown>={},owner="user",conflict=false;
+ let now=Date.now(),nonce="",exchange=0,links=0,body="",auth="",override:Record<string,unknown>={},owner="user",conflict=false;
+ const subject="subject";
  const rows=new Map<string,Parameters<Parameters<typeof createOpenAICallback>[0]["store"]["put"]>[2]>();
  const fetcher:typeof fetch=async(input,init)=>{
   const url=String(input);
