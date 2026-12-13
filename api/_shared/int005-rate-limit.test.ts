@@ -1,5 +1,5 @@
 import { describe,it,expect,vi } from "vitest";
-import { clientIdentity,createDistributedLimiter } from "./int005-rate-limit.js";
+import { clientIdentity,createDistributedLimiter,createLocalLimiter } from "./int005-rate-limit.js";
 const env={INT005_DISTRIBUTED_RATE_LIMIT:"1",UPSTASH_REDIS_REST_URL:"https://redis.example.test",UPSTASH_REDIS_REST_TOKEN:"test-only"};
 const req=(headers:Record<string,string>={"x-vercel-forwarded-for":"2001:db8::1"})=>new Request("https://preview.example.test/mcp",{headers});
 describe("INT005 shared security limiter",()=>{
@@ -36,5 +36,27 @@ describe("INT005 shared security limiter",()=>{
   const mock=vi.fn();
   expect(await createDistributedLimiter({},mock)(req(),"mcp")).toBeNull();
   expect(mock).not.toHaveBeenCalled();
+ });
+});
+
+describe("INT005 free local fallback (per-instance only)",()=>{
+ it("enforces MCP and catalog independently, with bounded Retry-After",()=>{
+  let t=0;const gate=createLocalLimiter(()=>t);
+  for(let i=0;i<60;i++)expect(gate(req(),"mcp")).toBeNull();
+  const denied=gate(req(),"mcp");expect(denied?.status).toBe(429);expect(denied?.headers.get("Retry-After")).toBe("60");
+  for(let i=0;i<120;i++)expect(gate(req(),"catalog")).toBeNull();
+  expect(gate(req(),"catalog")?.status).toBe(429);
+  t=59000;expect(gate(req(),"mcp")?.headers.get("Retry-After")).toBe("1");
+  t=60000;expect(gate(req(),"mcp")).toBeNull();
+ });
+ it("fails closed on missing trusted identity and bucket exhaustion",()=>{
+  const gate=createLocalLimiter(()=>0,1);
+  expect(gate(req({}),"mcp")?.status).toBe(503);
+  expect(gate(req(),"mcp")).toBeNull();
+  expect(gate(req({"x-vercel-forwarded-for":"2001:db8::2"}),"mcp")?.status).toBe(503);
+ });
+ it("does not treat untrusted forwarding headers as identity",()=>{
+  const gate=createLocalLimiter();
+  expect(gate(req({"x-forwarded-for":"1.2.3.4"}),"catalog")?.status).toBe(503);
  });
 });
