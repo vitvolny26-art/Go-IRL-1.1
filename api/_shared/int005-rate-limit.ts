@@ -12,6 +12,9 @@ export function createDistributedLimiter(env: Record<string,string|undefined> = 
     const endpoint = env.UPSTASH_REDIS_REST_URL, token = env.UPSTASH_REDIS_REST_TOKEN;
     if (!endpoint || !token || !/^https:\/\//.test(endpoint)) return new Response(JSON.stringify({error:"rate_limit_unavailable"}),{status:503,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
     const ip = clientIdentity(request);
+    // In distributed mode, never merge unrelated clients into a shared anonymous bucket.
+    // Vercel must supply a trusted forwarding identity; otherwise fail closed.
+    if (ip === "unidentified") return new Response(JSON.stringify({error:"client_identity_unavailable"}),{status:503,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
     const window = Math.floor(Date.now()/60000);
     // IP is hashed before leaving the server; prevent plaintext identifiers in Redis.
     const digest = await crypto.subtle.digest("SHA-256",new TextEncoder().encode(ip));
