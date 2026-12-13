@@ -20,6 +20,15 @@ beforeEach(()=>{
 afterEach(()=>vi.unstubAllEnvs());
 
 describe("INT004 Vercel Preview boundary",()=>{
+  it("uses only the verified TEST pooler tenant and enforces TLS verification",async()=>{
+    const {testPoolOptions}=await import("./oauth-preview-dev.js");
+    expect(testPoolOptions("fixture")).toEqual({
+      host:"aws-1-eu-west-3.pooler.supabase.com",port:6543,database:"postgres",
+      user:"int004_oauth_login."+project,password:"fixture",ssl:{rejectUnauthorized:true},
+      max:2,connectionTimeoutMillis:3000,idleTimeoutMillis:10000,query_timeout:4000,
+    });
+  });
+
   it("loads the real pg driver for discovery without connecting to a database",async()=>{
     const {previewOAuth}=await import("./oauth-preview-dev.js");
     const [server,resource]=await Promise.all([

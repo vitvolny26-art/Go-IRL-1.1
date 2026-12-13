@@ -19,6 +19,13 @@ const disabled=()=>new Response(null,{status:404,headers:{"Cache-Control":"no-st
 let dispatch:ReturnType<typeof createDevDispatcher>|undefined;
 let session:ReturnType<typeof createDevSessionAdapter>|undefined;
 
+// TEST connection method and host verified in the Supabase Connect dialog.
+export function testPoolOptions(password:string){
+  return {host:"aws-1-eu-west-3.pooler.supabase.com",port:6543,database:"postgres",
+    user:"int004_oauth_login."+project,password,ssl:{rejectUnauthorized:true},max:2,
+    connectionTimeoutMillis:3000,idleTimeoutMillis:10000,query_timeout:4000};
+}
+
 export function previewConfig(env:NodeJS.ProcessEnv){
   if(env.VERCEL_ENV!=="preview" || env.VERCEL_GIT_COMMIT_REF!=="dev/int002-mcp-reconcile" ||
     env.INT004_TEST_PROJECT_REF!==project || !env.VERCEL_URL?.match(/^[a-z0-9-]+\.vercel\.app$/)) return null;
@@ -47,11 +54,12 @@ export async function previewOAuth(request:Request,route:string):Promise<Respons
       // Keep the loader binding explicit so Vercel Node File Trace packages pg.
       const loadPackage=createRequire(import.meta.url);
       const Pool=loadPackage("pg").Pool;
-      const pool:DevPgPool=new Pool({host:"db."+project+".supabase.co",port:5432,database:"postgres",
-        user:"int004_oauth_login",password,ssl:{rejectUnauthorized:true},max:2,connectionTimeoutMillis:3000,
-        idleTimeoutMillis:10000,statement_timeout:4000});
-      dispatch=createDevDispatcher({...options,environment:"development",pool});
-      session=createDevSessionAdapter(config.issuer,config.sessionSecret,createDevAccountLookup(createDevPgQuery(pool)));
+      const pool=new Pool(testPoolOptions(password));
+      // Idle clients can fail independently of an in-flight query.
+      pool.on("error",()=>console.warn("[INT004] TEST database idle connection lost"));
+      const devPool:DevPgPool=pool;
+      dispatch=createDevDispatcher({...options,environment:"development",pool:devPool});
+      session=createDevSessionAdapter(config.issuer,config.sessionSecret,createDevAccountLookup(createDevPgQuery(devPool)));
     }
     if(path==="/oauth/session") return await session!(new Request(url,request));
     return await dispatch(new Request(url,request));

@@ -21,6 +21,17 @@ type Config = {
   now?:()=>number;
 };
 type Pending = {verifier:string; resume:string; expires:number};
+type CallbackStage = "flow" | "token" | "identity" | "lookup" | "session";
+const knownFailureCodes = new Set([
+  "ENOTFOUND","EAI_AGAIN","ECONNREFUSED","ECONNRESET","ENETUNREACH","ETIMEDOUT",
+  "ERR_TLS_CERT_ALTNAME_INVALID","UNABLE_TO_VERIFY_LEAF_SIGNATURE","SELF_SIGNED_CERT_IN_CHAIN",
+  "CERT_HAS_EXPIRED","28P01","42501","42883","57014","XX000","TimeoutError",
+]);
+function failureCode(error:unknown):string {
+  const err=error as {code?:unknown;name?:unknown;cause?:{code?:unknown}}|null|undefined;
+  return [err?.code,err?.cause?.code,err?.name].find((candidate):candidate is string=>
+    typeof candidate==="string"&&knownFailureCodes.has(candidate))??"unknown";
+}
 const encode = (value:unknown)=>Buffer.from(JSON.stringify(value)).toString("base64url");
 const cookie = (key:string,value:string,maxAge:number)=>
   `${key}=${value}; Path=/; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Lax`;
@@ -54,7 +65,7 @@ export function createDevGoogleLogin(config:Config) {
     return opaque.test(p.verifier)&&Number.isSafeInteger(p.expires)&&p.expires>now()&&
       typeof p.resume==="string"&&p.resume.length<=1900?p:null;
   }
-  async function getGoogleSubject(code:string,verifier:string) {
+  async function getGoogleSubject(code:string,verifier:string,identityStarted:()=>void) {
     const token=await fetcher(testSupabaseOrigin+"/auth/v1/token?grant_type=pkce",{
       method:"POST",headers:{apikey:publicKey,"Content-Type":"application/json"},
       body:JSON.stringify({auth_code:code,code_verifier:verifier}),
@@ -63,6 +74,7 @@ export function createDevGoogleLogin(config:Config) {
     if(!token.ok)return null;
     const t=await token.json() as {access_token?:unknown};
     if(typeof t.access_token!=="string"||!/^[A-Za-z0-9._-]{1,8192}$/.test(t.access_token))return null;
+    identityStarted();
     const auth=await fetcher(testSupabaseOrigin+"/auth/v1/user",{
       headers:{apikey:publicKey,Authorization:"Bearer "+t.access_token},
       redirect:"error",cache:"no-store",signal:AbortSignal.timeout(6000),
@@ -95,6 +107,7 @@ export function createDevGoogleLogin(config:Config) {
         "Set-Cookie":cookie(flowCookie,flow,ttl)}});
     }
     if(url.pathname!==googleCallbackPath)return reply(404,"Не найдено.");
+    let stage:CallbackStage="flow";
     try {
       const flow=readFlow(request), code=url.searchParams.get("code");
       if(!flow||url.searchParams.getAll("code").length!==1||!code||
@@ -103,16 +116,23 @@ export function createDevGoogleLogin(config:Config) {
       }
       const resume=new URL("/oauth/authorize"+flow.resume,issuer);
       if(!await validate(resume))return reply(400,"Некорректный запрос OAuth.",true);
-      const subject=await getGoogleSubject(code,flow.verifier);
+      stage="token";
+      const subject=await getGoogleSubject(code,flow.verifier,()=>{stage="identity";});
       if(!subject)return reply(401,"Google не подтвердил вход. Начните заново.",true);
+      stage="lookup";
       const account=await lookup(subject);
       if(!account)return reply(403,"У Google-аккаунта нет активной привязки к существующему профилю GO IRL TEST. Новый профиль не создан.",true);
+      stage="session";
       const unsigned=encode({alg:"HS256",typ:"JWT"})+"."+encode({iss:"go-irl-supabase-edge",
         aud:"authenticated",role:"authenticated",sub:account.id,go_irl_user_key:account.user_key,exp:now()+ttl});
       const h=new Headers({...headers,Location:resume.href});
       h.append("Set-Cookie",cookie(flowCookie,"",0));
       h.append("Set-Cookie",cookie(sessionCookie,unsigned+"."+mac(unsigned),ttl));
       return new Response(null,{status:303,headers:h});
-    } catch {return reply(503,"Тестовый вход временно недоступен.",true);}
+    } catch(error) {
+      // Only fixed stage and allowlisted codes; never log exception text or OAuth request data.
+      console.warn("[INT004] Google TEST callback failure",stage,failureCode(error));
+      return reply(503,"Тестовый вход временно недоступен.",true);
+    }
   };
 }

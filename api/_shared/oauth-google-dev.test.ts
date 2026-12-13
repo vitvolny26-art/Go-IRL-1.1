@@ -83,6 +83,20 @@ describe("INT004 Google login for a linked TEST profile",()=>{
     expect(await result.text()).toContain("Новый профиль не создан");
     expect(sql.mock.calls).toEqual([[dbAccountLookup,[subject]]]);
   });
+  it.each([["ENETUNREACH","ENETUNREACH"],["fixture-private-code","unknown"]])(
+    "reports only an allowlisted database failure code: %s",async(code,reported)=>{
+      const {get,startLogin,sql}=fixture();
+      const log=vi.spyOn(console,"warn").mockImplementation(()=>{});
+      try{
+        sql.mockRejectedValueOnce(Object.assign(new Error("fixture-private-value"),{code}));
+        const result=await get(cb+"?code=google-code",await startLogin());
+        expect(result.status).toBe(503);
+        expect(result.headers.get("set-cookie")).not.toContain("__Host-goirl-dev=");
+        expect(log.mock.calls).toEqual([["[INT004] Google TEST callback failure","lookup",reported]]);
+        expect(await result.text()).not.toContain("fixture-private-value");
+      } finally {log.mockRestore();}
+    }
+  );
   it("ignores unverified email claims and rejects a conflicting Google subject",async()=>{
     const {get,startLogin,sql}=fixture({identities:[{provider:"google",provider_id:subject,identity_data:{sub:"987654321"}}]});
     expect((await get(cb+"?code=google-code",await startLogin())).status).toBe(401);
