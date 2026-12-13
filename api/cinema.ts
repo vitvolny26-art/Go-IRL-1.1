@@ -1,3 +1,4 @@
+import {createDistributedLimiter} from "./_shared/int005-rate-limit.js";
 import {mcpHandler} from "./_shared/go-irl-mcp.js";
 import {publicApi, publicRpc} from "./_shared/unified-public-api.js";
 import { handleCinemaApproval } from "./_shared/cinema-route-handlers/approval.js";
@@ -53,6 +54,7 @@ const handlePublicEvents = async (request: Request) => {
 
 const catalog = publicApi(publicRpc);
 const mcp = mcpHandler(catalog);
+const sharedLimit = createDistributedLimiter();
 const publicRoutes = new Set(["cities","movies","screenings","events","search","services","activities","offers"]);
 
 const handlers = {
@@ -73,8 +75,14 @@ export default {
   async fetch(request: Request) {
     const incoming = new URL(request.url);
     const rawRoute = incoming.searchParams.get("route");
-    if (rawRoute === "mcp") return mcp(request);
+    if (rawRoute === "mcp") {
+      const denied = await sharedLimit(request,"mcp");
+      if (denied) return denied;
+      return mcp(request);
+    }
     if (rawRoute && publicRoutes.has(rawRoute)) {
+      const denied = await sharedLimit(request,"catalog");
+      if (denied) return denied;
       const target = new URL(incoming);
       target.pathname = `/api/public/v1/${rawRoute}`;
       target.searchParams.delete("route");
