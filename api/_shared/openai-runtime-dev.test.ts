@@ -58,7 +58,7 @@ describe.skipIf(process.env.INT004A_POSTGRES_FIXTURE!=="1")("OpenAI runtime inte
  await expect(sql("update oauth_dev_openai_accounts set active=false where id='"+id+"'")).rejects.toThrow();
  await expect(sql("delete from oauth_dev_openai_links")).rejects.toThrow();
  await expect(sql("select * from oauth_dev_link_challenges")).rejects.toThrow();
- await expect(sql("update oauth_dev_openai_accounts set id=id where id=\'"+id+"\'")).rejects.toThrow();
+ await expect(sql("update oauth_dev_openai_accounts set id=id where id='"+id+"'")).rejects.toThrow();
  expect(await sql("select rolbypassrls from pg_roles where rolname=current_user")).toBe("f");
  },30000);
 });
