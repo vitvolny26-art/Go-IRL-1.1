@@ -28,7 +28,8 @@ jobs:
       - run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - run: pnpm install --frozen-lockfile
       - run: PGPASSWORD=fixture-only psql -X -h 127.0.0.1 -U postgres -d int004a_fixture -v ON_ERROR_STOP=1 -f scripts/int004a-link-fixture.sql
-      - run: pnpm exec vitest run api/_shared/chatgpt-link-dev.test.ts api/_shared/provider-token-dev.test.ts api/_shared/provider-jwks-dev.test.ts api/_shared/chatgpt-link-session-dev.test.ts api/_shared/openai-callback-dev.test.ts
+      - run: PGPASSWORD=fixture-only psql -X -h 127.0.0.1 -U postgres -d int004a_fixture -v ON_ERROR_STOP=1 -f scripts/int004a-openai-storage-fixture.sql
+      - run: pnpm exec vitest run api/_shared/chatgpt-link-dev.test.ts api/_shared/provider-token-dev.test.ts api/_shared/provider-jwks-dev.test.ts api/_shared/chatgpt-link-session-dev.test.ts api/_shared/openai-callback-dev.test.ts api/_shared/openai-atomic-storage-dev.test.ts
         env:
           INT004A_POSTGRES_FIXTURE: '1'
       - run: pnpm run typecheck
