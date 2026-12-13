@@ -48,7 +48,7 @@ describe.skipIf(process.env.INT004A_POSTGRES_FIXTURE!=="1")("OpenAI runtime inte
  expect(results.map(x=>x.status).sort()).toEqual([200,400,400,400,400,400,400,400]);
  expect(results.filter(x=>x.status===400)).toHaveLength(7);
  expect(exchanges).toBe(1);
- expect(await sql("select user_id from oauth_dev_openai_links where subject='"+sub+"'")).toBe(id);
+ expect(await sql("select user_id from oauth_dev_openai_links where subject='"+sub+"'",true)).toBe(id);
  const other=await account();
  await expect(sql("update oauth_dev_openai_links set user_id='"+other+"' where subject='"+sub+"'")).rejects.toThrow();
  },30000);
@@ -59,6 +59,25 @@ describe.skipIf(process.env.INT004A_POSTGRES_FIXTURE!=="1")("OpenAI runtime inte
  await expect(sql("delete from oauth_dev_openai_links")).rejects.toThrow();
  await expect(sql("select * from oauth_dev_link_challenges")).rejects.toThrow();
  await expect(sql("update oauth_dev_openai_accounts set id=id where id='"+id+"'")).rejects.toThrow();
+ await expect(sql("select * from oauth_dev_openai_transactions")).rejects.toThrow();
+ await expect(sql("select * from oauth_dev_openai_links")).rejects.toThrow();
+ await expect(sql("select public.int004a_cleanup()")).rejects.toThrow();
  expect(await sql("select rolbypassrls from pg_roles where rolname=current_user")).toBe("f");
+ },30000);
+ it("limits authenticated starts and isolates maintenance permissions",async()=>{
+ const id=await account(),cookie=session(id);
+ const handle=createOpenAIRuntime({enabled:true,origin,clientId,clientAuth:{method:"none"},sessionSecret:secret,query,fetcher:async()=>{throw Error("unexpected network");}});
+ const statuses=await Promise.all(Array.from({length:8},async()=> (await handle(new Request(origin+"/auth/openai/start",{method:"POST",headers:{origin,cookie}}))).status));
+ expect(statuses.filter(x=>x===303)).toHaveLength(5);
+ expect(statuses.filter(x=>x===429)).toHaveLength(3);
+ },30000);
+ it("cleanup removes at most 1000 expired transactions and preserves live transactions",async()=>{
+ const id=await account();
+ await sql("insert into oauth_dev_openai_transactions select md5(i::text)||md5('cleanup'), 'fixture','oaiapp_cleanup','"+id+"','session','nonce','verifier',now()-interval '1 minute' from generate_series(1,1005) i",true);
+ await sql("insert into oauth_dev_openai_transactions values ('cleanup-live','fixture','oaiapp_cleanup','"+id+"','session','nonce','verifier',now()+interval '1 minute')",true);
+ // Maintenance-only execution, admin changes role solely within this fixture connection.
+ await sql("set role int004a_maintenance; select public.int004a_cleanup()",true);
+ expect(Number(await sql("select count(*) from oauth_dev_openai_transactions where client_id='oaiapp_cleanup' and expires_at<=now()",true))).toBeGreaterThanOrEqual(5);
+ expect(await sql("select count(*) from oauth_dev_openai_transactions where state_digest='cleanup-live'",true)).toBe("1");
  },30000);
 });

@@ -9,7 +9,7 @@ type Transaction={user:string;session:string;nonce:string;verifier:string;expire
 type Store={put:(state:string,browser:string,tx:Transaction)=>Promise<void>;consume:(state:string,browser:string)=>Promise<Transaction|null>};
 type Auth=(r:Request)=>Promise<{user:string;session:string}|null>;
 type Link=(user:string,issuer:string,client:string,subject:string)=>Promise<"linked"|"conflict"|"denied">;
-type Config={enabled:boolean;origin:string;clientId:string;clientAuth:{method:"none"}|{method:"client_secret_basic";secret:string};store:Store;authenticate:Auth;linkExisting:Link;fetcher?:typeof fetch;now?:()=>number};
+type Config={rateLimit?:(user:string,phase:"start"|"callback")=>Promise<boolean>;enabled:boolean;origin:string;clientId:string;clientAuth:{method:"none"}|{method:"client_secret_basic";secret:string};store:Store;authenticate:Auth;linkExisting:Link;fetcher?:typeof fetch;now?:()=>number};
 const cookie=(value:string,age:number)=>cookieName+"="+value+"; Path=/; Max-Age="+age+"; Secure; HttpOnly; SameSite=Lax";
 const security={"Cache-Control":"no-store","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'none'; frame-ancestors 'none'"};
 const response=(status:number,body:string,clear=false)=>new Response(body,{status,headers:{...security,"Content-Type":"text/plain; charset=utf-8",...(clear?{"Set-Cookie":cookie("",0)}:{})}});
@@ -29,6 +29,7 @@ export function createOpenAICallback(config:Config){
    if(url.pathname==="/auth/openai/start"){
     if(r.method!=="POST"||r.headers.get("origin")!==origin)return response(403,"Denied");
     const account=await authenticate(r);if(!account?.user||!account.session)return response(401,"Denied");
+    if(config.rateLimit&&!await config.rateLimit(account.user,"start"))return response(429,"Rate limited");
     const state=random(),browser=random(),nonce=random(),verifier=random();
     await store.put(digest(state),digest(browser),{user:account.user,session:account.session,nonce,verifier,expires:now()+600000});
     const target=new URL(openAIEndpoints.authorize);target.search=new URLSearchParams({client_id:clientId,redirect_uri:callback,response_type:"code",scope:"openid profile email",state,code_challenge:createHash("sha256").update(verifier).digest("base64url"),code_challenge_method:"S256",nonce}).toString();
@@ -41,6 +42,7 @@ export function createOpenAICallback(config:Config){
    if(!tx||tx.expires<=now()||url.searchParams.has("error"))return response(400,"Denied",true);
    const account=await authenticate(r);
    if(!account||account.user!==tx.user||account.session!==tx.session)return response(403,"Denied",true);
+   if(config.rateLimit&&!await config.rateLimit(account.user,"callback"))return response(429,"Rate limited",true);
    const code=url.searchParams.get("code");
    if(!code||code.length>4096||url.searchParams.getAll("code").length!==1)return response(400,"Denied",true);
    const headers:Record<string,string>={accept:"application/json","content-type":"application/x-www-form-urlencoded"};

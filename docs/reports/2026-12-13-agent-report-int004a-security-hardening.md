@@ -1,0 +1,2 @@
+# INT004A Security hardening
+Previous exact SHA a612bb1 CI 49175199498 SUCCESS. Added function-only DB access with separate NOLOGIN function owner, maintenance-only bounded cleanup, per-account/client/phase fixed-minute quotas, and CI integration checks. Limits: 5 starts and 10 callbacks per minute, cleanup up to 1000 rows per table per call. No scheduler activated. No PROD operations. New CI pending. Fixture database only; global ingress limits, live provider, production driver, real account schema and credentials remain unverified.

@@ -30,6 +30,7 @@ jobs:
       - run: PGPASSWORD=fixture-only psql -X -h 127.0.0.1 -U postgres -d int004a_fixture -v ON_ERROR_STOP=1 -f scripts/int004a-link-fixture.sql
       - run: PGPASSWORD=fixture-only psql -X -h 127.0.0.1 -U postgres -d int004a_fixture -v ON_ERROR_STOP=1 -f scripts/int004a-openai-storage-fixture.sql
       - run: PGPASSWORD=fixture-only psql -X -h 127.0.0.1 -U postgres -d int004a_fixture -v ON_ERROR_STOP=1 -f scripts/int004a-runtime-permissions-fixture.sql
+      - run: PGPASSWORD=fixture-only psql -X -h 127.0.0.1 -U postgres -d int004a_fixture -v ON_ERROR_STOP=1 -f scripts/int004a-security-functions-fixture.sql
       - run: pnpm exec vitest run api/_shared/chatgpt-link-dev.test.ts api/_shared/provider-token-dev.test.ts api/_shared/provider-jwks-dev.test.ts api/_shared/chatgpt-link-session-dev.test.ts api/_shared/openai-callback-dev.test.ts api/_shared/openai-atomic-storage-dev.test.ts api/_shared/openai-runtime-dev.test.ts
         env:
           INT004A_POSTGRES_FIXTURE: '1'
