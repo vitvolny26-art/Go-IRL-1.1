@@ -14,6 +14,7 @@ on:
 permissions:
   contents: read
   deployments: read
+  pull-requests: read
 jobs:
   smoke:
     if: github.repository == 'vitvolny26-art/Go-IRL-1.1' && github.event.pull_request.number == 1646
@@ -157,13 +158,19 @@ jobs:
                   url=status.get("environment_url") or status.get("target_url") or ""
                   if status.get("state")=="success" and url.startswith(prefix) and url.endswith(suffix):return url
               return None
-          api="https://api.github.com/repos/"+os.environ["GH_REPO"]+"/deployments?per_page=100"
+          root="https://api.github.com/repos/"+os.environ["GH_REPO"]
+          api=root+"/deployments?per_page=100"
+          # GitHub deployment.ref may be a commit SHA rather than the source branch.
+          # Verify both deployment SHAs belong to the PR commit history instead.
+          pr_commits=get(root+"/pulls/1646/commits?per_page=100")
+          allowed={commit["sha"] for commit in pr_commits}
+          assert os.environ["HEAD_SHA"] in allowed,"HEAD not present in PR commits"
           a=b=None
           for attempt in range(24):
               deployments=get(api)
               for deployment in deployments:
-                  if deployment.get("ref")!=os.environ["HEAD_BRANCH"]:continue
                   sha=deployment.get("sha")
+                  if sha not in allowed:continue
                   if sha==os.environ["HEAD_SHA"] and not a:a=preview(deployment)
                   elif sha!=os.environ["HEAD_SHA"] and not b:b=preview(deployment)
                   if a and b:break
