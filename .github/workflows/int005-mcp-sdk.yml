@@ -53,10 +53,27 @@ jobs:
           assert valid(url), "No matching READY Preview for commit"
           with open(os.environ["GITHUB_ENV"],"a") as out: out.write("PREVIEW_URL="+url+"\n")
           PY
+      - name: Unauthenticated MCP must reject requests
+        run: |
+          python - <<'PY'
+          import os, urllib.request, urllib.error
+          url=os.environ["PREVIEW_URL"]+"/mcp"
+          req=urllib.request.Request(url,method="POST",data=b'{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}',headers={"Content-Type":"application/json","Accept":"application/json, text/event-stream"})
+          try:
+              urllib.request.urlopen(req,timeout=15)
+              raise AssertionError("MCP accepted unauthenticated request")
+          except urllib.error.HTTPError as error:
+              assert error.code==401, f"Expected 401, got {error.code}"
+              print("Unauthenticated MCP 401 PASS")
+          PY
       - name: Official MCP client
+        env:
+          DEV_MCP_ACCESS_TOKEN: ${{ secrets.INT004_MCP_TEST_ACCESS_TOKEN }}
         run: |
           python - <<'PY'
           import asyncio, os
+          token=os.environ.get("DEV_MCP_ACCESS_TOKEN","")
+          assert token and len(token)<=4096 and all(c.isalnum() or c in "._-" for c in token), "Missing valid DEV test access token; authenticated 8/8 NOT VERIFIED"
           from urllib.parse import urlsplit
           from mcp import ClientSession
           from mcp.client.streamable_http import streamablehttp_client
@@ -64,7 +81,7 @@ jobs:
               url = urlsplit(os.environ["PREVIEW_URL"])
               assert url.scheme == "https" and url.hostname and url.hostname.startswith("go-irl-1-1-") and url.hostname.endswith(".vercel.app")
               assert not url.username and not url.password and not url.port and not url.query and not url.fragment and url.path in ("", "/")
-              async with streamablehttp_client(f"https://{url.hostname}/mcp") as (read, write, _):
+              async with streamablehttp_client(f"https://{url.hostname}/mcp", headers={"Authorization": "Bearer "+token}) as (read, write, _):
                   async with ClientSession(read, write) as session:
                       await session.initialize()
                       expected = {"list_cities", "list_movies", "list_screenings", "list_events", "search_catalog", "list_services", "list_activities", "list_offers"}
