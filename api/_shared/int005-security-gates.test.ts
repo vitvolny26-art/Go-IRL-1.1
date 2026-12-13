@@ -3,6 +3,7 @@ import {createDistributedLimiter} from "./int005-rate-limit.js";
 import {publicApi} from "./unified-public-api.js";
 
 // All rows here are synthetic TEST fixtures. No production data or DB writes.
+// These test API defense-in-depth; actual SQL publication policies require separate TEST DB RPC E2E.
 const event=(id:string,status:string)=>({event_id:id,occurrence_id:id,vertical:"sport",title:id,status,starts_at:"2030-01-01T10:00:00Z"});
 const activity=(id:string,visibility:string)=>({id,city_id:"olomouc",title_cs:id,title_ru:id,visibility,event_date:"2030-01-01"});
 const env={INT005_DISTRIBUTED_RATE_LIMIT:"1",UPSTASH_REDIS_REST_URL:"https://redis.test.invalid",UPSTASH_REDIS_REST_TOKEN:"test-only"};
@@ -26,9 +27,9 @@ describe("INT005 isolated security gates",()=>{
   const keys=mockTransport.mock.calls.map(call=>JSON.parse(String(call[1]?.body))[3]);
   expect(new Set(keys).size).toBe(1);
  });
- it("never returns unpublished events from an isolated published-only RPC fixture",async()=>{
+ it("rejects unpublished events even when an isolated RPC returns mixed visibility",async()=>{
   const fixtures=[event("public-event","published"),event("private-event","draft")];
-  const rpc=vi.fn(async(name:string)=>name==="city_posters_event_catalog"?fixtures.filter(r=>r.status==="published"):[ ]);
+  const rpc=vi.fn(async(name:string)=>name==="city_posters_event_catalog"?fixtures:[ ]);
   const api=publicApi(rpc);
   const response=await api(new Request("https://preview.test.invalid/api/public/v1/events?city=olomouc&vertical=sport&time=upcoming"));
   expect(response.status).toBe(200);
@@ -37,9 +38,9 @@ describe("INT005 isolated security gates",()=>{
   expect(body).not.toContain("private-event");
   expect(rpc).toHaveBeenCalled();
  });
- it("never returns private activities from an isolated visibility-filtered RPC fixture",async()=>{
+ it("rejects private activities even when an isolated RPC returns mixed visibility",async()=>{
   const fixtures=[activity("public-activity","public"),activity("private-activity","private")];
-  const rpc=vi.fn(async(name:string)=>name==="go_irl_list_public_activity_previews_v2"?fixtures.filter(r=>r.visibility==="public"):[ ]);
+  const rpc=vi.fn(async(name:string)=>name==="go_irl_list_public_activity_previews_v2"?fixtures:[ ]);
   const api=publicApi(rpc);
   const response=await api(new Request("https://preview.test.invalid/api/public/v1/activities?city=olomouc&time=upcoming"));
   expect(response.status).toBe(200);
