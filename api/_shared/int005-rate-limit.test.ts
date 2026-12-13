@@ -17,7 +17,7 @@ describe("INT005 shared security limiter",()=>{
  it("enforces distributed MCP threshold atomically",async()=>{
   const mock=vi.fn().mockResolvedValue(new Response(JSON.stringify({result:61}),{status:200}));
   expect((await createDistributedLimiter(env,mock)(req(),"mcp"))?.status).toBe(429);
-  expect(mock.mock.calls[0][0]).toContain("/eval/");
+  expect(JSON.parse(mock.mock.calls[0][1].body)[0]).toBe("EVAL");
  });
  it("permits requests within limit",async()=>{
   const mock=vi.fn().mockResolvedValue(new Response(JSON.stringify({result:1}),{status:200}));
