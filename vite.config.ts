@@ -53,6 +53,11 @@ const readGitCommit = () => {
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, ".", "");
 
+  if (env.VERCEL_ENV === "preview") {
+    const expected = "https://fgajrdwtpvmhgnxhwjqs.supabase.co";
+    if (env.VITE_SUPABASE_URL !== expected || !env.VITE_SUPABASE_PUBLISHABLE_KEY) throw new Error("preview_supabase_test_binding_required");
+  }
+
   return {
     publicDir: "images",
     plugins: [

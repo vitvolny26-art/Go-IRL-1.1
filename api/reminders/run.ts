@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import type { PostgrestError } from "@supabase/supabase-js";
 import { readEnv, requireEnv } from "../_shared/env.js";
+import { assertPreviewExternalActionAllowed } from "../_shared/preview-external-action-guard.js";
 import { createVercelHandler } from "../_shared/vercel-handler.js";
 import { isReminderWorkerAuthorized } from "../_shared/worker-authorization.js";
 import { handleCityPostersMaintenance } from "../_shared/city-posters-maintenance.js";
@@ -152,6 +153,10 @@ async function maybeAlertOperator(
 }
 
 export async function handleReminderRun(request: Request) {
+  if (process.env.VERCEL_ENV === "preview") {
+    try { assertPreviewExternalActionAllowed("reminder_worker"); }
+    catch { return json(503, { error: "preview_reminder_disabled" }); }
+  }
   const mode = new URL(request.url).searchParams.get("mode");
   if (mode === "city-posters-maintenance") return handleCityPostersMaintenance(request);
   if (request.method !== "POST" && request.method !== "GET") {

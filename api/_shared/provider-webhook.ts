@@ -3,6 +3,7 @@ import type { MetaMessagingProvider } from "../../src/meta-messaging/types.js";
 import { parseWhatsAppTestPayload } from "../../src/whatsapp/mock-webhook.js";
 import { enqueueChannelInboundEvent } from "./channel-inbound-queue.js";
 import { readEnv, requireEnv } from "./env.js";
+import { previewExternalActionsDisabled } from "./preview-external-action-guard.js";
 import { normalizeProviderInboundEvents } from "./provider-inbound-normalizer.js";
 import { verifyMetaSignature } from "./meta-signature.js";
 import {
@@ -227,6 +228,7 @@ export async function processProviderAction(provider: MessagingProvider, action:
 }
 
 export async function handleProviderWebhook(provider: MessagingProvider, request: Request) {
+  if (previewExternalActionsDisabled()) return jsonResponse({ error: "preview_webhook_disabled" }, 503);
   if (request.method === "GET") {
     const query = new URL(request.url, "https://goirl.invalid").searchParams;
     const valid = query.get("hub.mode") === "subscribe"

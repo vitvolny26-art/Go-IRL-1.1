@@ -12,6 +12,7 @@ import {
   buildWhatsAppJoinResultPayload,
 } from "../../src/whatsapp/payload-builders.js";
 import { readEnv, requireEnv } from "./env.js";
+import { assertPreviewExternalActionAllowed } from "./preview-external-action-guard.js";
 import type { TelegramEventCardInput } from "./telegram-event-card.js";
 import { createMetaInvitationCardToken } from "./telegram-share-card-token.js";
 
@@ -76,6 +77,21 @@ const postViaNodeHttps = (
 });
 
 async function sendGraphPayload(url: string, token: string, payload: unknown) {
+  if (readEnv("VERCEL_ENV") !== "production") {
+    const candidates = ([
+      ["instagram_send", "INSTAGRAM_ACCESS_TOKEN"], ["messenger_send", "MESSENGER_PAGE_ACCESS_TOKEN"], ["whatsapp_send", "WHATSAPP_ACCESS_TOKEN"],
+    ] as const).filter(([, key]) => readEnv(key) && readEnv(key) === token);
+    if (candidates.length !== 1) throw new Error("preview_provider_ambiguous");
+    assertPreviewExternalActionAllowed(candidates[0][0]);
+    const record = payload as { to?: unknown; recipient?: { id?: unknown } };
+    const recipient = typeof record?.to === "string" ? record.to : record?.recipient?.id;
+    const recipients = readEnv("GO_IRL_PREVIEW_TEST_RECIPIENT_IDS").split(",").map(x => x.trim()).filter(Boolean);
+    if (typeof recipient !== "string" || !recipients.includes(recipient) || recipients.length === 0) throw new Error("preview_test_recipient_required");
+    const provider = candidates[0][0];
+    const assetId = readEnv(provider === "whatsapp_send" ? "WHATSAPP_PHONE_NUMBER_ID" : provider === "messenger_send" ? "MESSENGER_PAGE_ID" : "INSTAGRAM_ACCOUNT_ID");
+    const endpoint = new URL(url);
+    if (endpoint.protocol !== "https:" || endpoint.port || !["graph.facebook.com", "graph.instagram.com"].includes(endpoint.hostname) || !(endpoint.pathname.endsWith(`/${assetId}/messages`) || (provider === "instagram_send" && endpoint.hostname === "graph.instagram.com" && endpoint.pathname.endsWith("/me/messages")))) throw new Error("preview_meta_endpoint_mismatch");
+  }
   const body = JSON.stringify(payload);
   const accessToken = token.replace(/[^\x21-\x7E]/g, "");
   if (!accessToken) throw new Error("meta_access_token_invalid");
