@@ -50,6 +50,7 @@ jobs:
           assert code==405,("mcp GET",code,_[:250])
           code,_=call("/api/public/v1/cities","POST",{})
           assert code==405,("public POST",code,_[:250])
+          code,_=call("/api/public/v1/missing")
           assert code==404,code
           code,_=call("/api/public/v1/cities?language=invalid")
           assert code==400,code
