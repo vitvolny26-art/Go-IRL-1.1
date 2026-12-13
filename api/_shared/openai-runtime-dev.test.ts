@@ -45,7 +45,7 @@ describe.skipIf(process.env.INT004A_POSTGRES_FIXTURE!=="1")("OpenAI runtime inte
  const flow=r.headers.get("set-cookie")!.split(";")[0];
  const url=origin+"/auth/openai/callback?state="+u.searchParams.get("state")+"&code=fixture";
  const results=await Promise.all(Array.from({length:8},()=>handle(new Request(url,{headers:{cookie:cookie+"; "+flow}}))));
- expect(results.filter(x=>x.status===200)).toHaveLength(1);
+ expect(results.map(x=>x.status).sort()).toEqual([200,400,400,400,400,400,400,400]);
  expect(results.filter(x=>x.status===400)).toHaveLength(7);
  expect(exchanges).toBe(1);
  expect(await sql("select user_id from oauth_dev_openai_links where subject='"+sub+"'")).toBe(id);
@@ -58,6 +58,7 @@ describe.skipIf(process.env.INT004A_POSTGRES_FIXTURE!=="1")("OpenAI runtime inte
  await expect(sql("update oauth_dev_openai_accounts set active=false where id='"+id+"'")).rejects.toThrow();
  await expect(sql("delete from oauth_dev_openai_links")).rejects.toThrow();
  await expect(sql("select * from oauth_dev_link_challenges")).rejects.toThrow();
+ await expect(sql("update oauth_dev_openai_accounts set id=id where id=\'"+id+"\'")).rejects.toThrow();
  expect(await sql("select rolbypassrls from pg_roles where rolname=current_user")).toBe("f");
  },30000);
 });

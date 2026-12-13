@@ -21,3 +21,6 @@ create function int004a_immutable_owner() returns trigger language plpgsql as $$
 end; $$;
 create trigger int004a_immutable_owner before update on oauth_dev_openai_links for each row execute function int004a_immutable_owner();
 create policy int004a_link_update on oauth_dev_openai_links for update to int004a_runtime using (true) with check (true);
+
+-- Row locking also requires an UPDATE visibility policy. WITH CHECK false prevents actual writes.
+create policy int004a_account_lock on oauth_dev_openai_accounts for update to int004a_runtime using (active) with check (false);
