@@ -47,10 +47,9 @@ jobs:
           assert any(x.get("id")=="olomouc" for x in json.loads(body)["data"])
           print("Public API cities PASS")
           code,_=call("/mcp")
-          assert code==405,code
+          assert code==405,("mcp GET",code,_[:250])
           code,_=call("/api/public/v1/cities","POST",{})
-          assert code==405,code
-          code,_=call("/api/public/v1/missing")
+          assert code==405,("public POST",code,_[:250])
           assert code==404,code
           code,_=call("/api/public/v1/cities?language=invalid")
           assert code==400,code
