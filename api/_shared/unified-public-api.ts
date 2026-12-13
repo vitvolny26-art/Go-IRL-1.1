@@ -32,7 +32,7 @@ export function publicApi(rpc: Rpc) {
    };
    const events=async()=>{
     const sets=await Promise.all((vertical==="all"?verticals:[vertical]).map(v=>rpc("city_posters_event_catalog",{p_city_id:city.id,p_vertical:v,p_language:lang,p_time_filter:time,p_query:q,p_limit:500})));
-    return {rows:unique(sets.flat(),"occurrence_id").sort((a,b)=>String(a.starts_at).localeCompare(String(b.starts_at))),sourceCapReached:sets.some(s=>s.length>=500)};
+    return {rows:unique(sets.flat().filter(r=>r.status===undefined||r.status==="published"),"occurrence_id").sort((a,b)=>String(a.starts_at).localeCompare(String(b.starts_at))),sourceCapReached:sets.some(s=>s.length>=500)};
    };
    const envelope=(rows:unknown[],cap:boolean)=>({data:rows.slice(0,limit),meta:{city:city.id,language:lang,timezone:city.timezone,limit,returned:Math.min(rows.length,limit),truncated:cap||rows.length>limit,sourceCapReached:cap}});
    const movies=(rows:CityPosterCinemaRow[])=>groupCinemaPosterMovies(rows).map(g=>{const r=g.rows[0];return {movie_id:r.movie_id,movie_title:r.movie_title,original_title:r.original_title,release_year:r.release_year,duration_minutes:r.duration_minutes,genres:r.genres,age_rating:r.age_rating,imdb_rating:r.imdb_rating,poster_url:r.poster_url,description:r.description,director:r.director,lead_actors:r.lead_actors,screening_period:r.screening_period,first_start:g.firstStart,screening_count:g.rows.length};});
@@ -46,7 +46,7 @@ export function publicApi(rpc: Rpc) {
    if(route==="activities"){
     if(time!=="upcoming"||vertical!=="all") return json({error:"invalid_parameters"},400);
     const raw=await rpc("go_irl_list_public_activity_previews_v2",{p_requested_city_id:city.id,p_limit:100});
-    const rows=raw.filter(r=>r.city_id===city.id).map(r=>({id:r.id,category_id:r.category_id,title:lang==="cs"?r.title_cs:r.title_ru,event_date:r.event_date,event_time:r.event_time,price:r.price,capacity:r.capacity,participant_count:r.participant_count,content_language:lang==="cs"?"cs":"ru"})).filter(r=>!q||normalize(String(r.title)).includes(normalize(q)));
+    const rows=raw.filter(r=>r.city_id===city.id&&(r.visibility===undefined||r.visibility==="public")).map(r=>({id:r.id,category_id:r.category_id,title:lang==="cs"?r.title_cs:r.title_ru,event_date:r.event_date,event_time:r.event_time,price:r.price,capacity:r.capacity,participant_count:r.participant_count,content_language:lang==="cs"?"cs":"ru"})).filter(r=>!q||normalize(String(r.title)).includes(normalize(q)));
     return json(envelope(rows,raw.length>=100));
    }
    if(route==="services"){
