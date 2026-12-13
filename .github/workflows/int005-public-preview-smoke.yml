@@ -104,3 +104,33 @@ jobs:
           assert statuses[-1]==429,("Rate-limit threshold not enforced",statuses)
           print("Redis distributed rate limit E2E PASS: 429 enforced")
           PY
+
+  cross_deployment_redis:
+    if: github.repository == 'vitvolny26-art/Go-IRL-1.1' && github.event.pull_request.number == 1646
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Independent Vercel deployments shared Redis counter E2E
+        env:
+          DEPLOYMENT_A: https://go-irl-1-1-5jj13vq4u-vitvolny26-5251s-projects.vercel.app
+          DEPLOYMENT_B: https://go-irl-1-1-10nh1hnml-vitvolny26-5251s-projects.vercel.app
+        run: |
+          python - <<'PY'
+          import os,time,urllib.request,urllib.error,json
+          a,b=os.environ["DEPLOYMENT_A"],os.environ["DEPLOYMENT_B"]
+          assert a!=b and all(x.startswith("https://go-irl-1-1-") for x in (a,b))
+          def call(base):
+              req=urllib.request.Request(base+"/api/public/v1/cities?language=cs",headers={"Accept":"application/json"})
+              try:
+                  with urllib.request.urlopen(req,timeout=20) as res:return res.status
+              except urllib.error.HTTPError as e:return e.code
+          # 120 catalog requests are split across independent deployment URLs.
+          # If the counter is per-deployment, the 121st request will incorrectly pass.
+          # Avoid a minute boundary, since the Redis fixed-window counter resets each minute.
+          while time.time()%60>8:time.sleep(1)
+          codes=[call(a if i%2==0 else b) for i in range(121)]
+          assert 503 not in codes,("Redis backend failure",codes)
+          assert codes[:120].count(200)>=110,("Unexpected early rate limiting",codes)
+          assert codes[-1]==429,("Redis counter not shared across deployments",codes)
+          print("MULTI-DEPLOYMENT REDIS PASS: 120 combined requests, 121st HTTP 429")
+          PY
