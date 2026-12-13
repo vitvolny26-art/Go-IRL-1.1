@@ -23,6 +23,10 @@ describe("INT005 shared security limiter",()=>{
   const mock=vi.fn().mockResolvedValue(new Response(JSON.stringify({result:1}),{status:200}));
   expect(await createDistributedLimiter(env,mock)(req(),"catalog")).toBeNull();
  });
+ it("rejects invalid Redis result rather than allowing unmetered traffic",async()=>{
+  const mock=vi.fn().mockResolvedValue(new Response(JSON.stringify({result:"not-a-number"}),{status:200}));
+  expect((await createDistributedLimiter(env,mock)(req(),"mcp"))?.status).toBe(503);
+ });
  it("does not enable distributed mode without explicit flag",async()=>{
   const mock=vi.fn();
   expect(await createDistributedLimiter({},mock)(req(),"mcp")).toBeNull();
