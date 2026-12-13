@@ -71,9 +71,11 @@ export function createServerlessSafeLimiter(
  env: Record<string,string|undefined> = process.env,
  distributed = createDistributedLimiter(env),
  local = createLocalLimiter(),
+ postgres?: (request:Request,scope:"mcp"|"catalog")=>Promise<Response|null>,
 ) {
  return async (request:Request,scope:"mcp"|"catalog"):Promise<Response|null> => {
   if (env.INT005_DISTRIBUTED_RATE_LIMIT === "1") return distributed(request,scope);
+  if (env.INT005_RATE_LIMIT_BACKEND === "postgres" && postgres) return postgres(request,scope);
   if (env.VERCEL === "1" || env.VERCEL === "true") {
    return new Response(JSON.stringify({error:"rate_limit_backend_required"}),{
     status:503,
