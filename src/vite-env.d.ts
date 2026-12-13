@@ -8,6 +8,7 @@ interface ImportMetaEnv {
   readonly VITE_GO_IRL_APP_NAME?: string;
   readonly VITE_GO_IRL_ADMIN_KEYS?: string;
   readonly VITE_GIT_COMMIT?: string;
+  readonly VITE_GO_IRL_CHATGPT_LINK_ENABLED?: string;
 }
 
 interface ImportMeta {

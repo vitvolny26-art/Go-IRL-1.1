@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { ChatGPTLinkSection } from "./ChatGPTLinkSection";
 import { Link2, ShieldCheck, Trash2 } from "lucide-react";
 import { submitAccountRequest, type AccountRequestResult } from "../accountRequest";
 import { createAccountRequestTransport } from "../accountRequestTransport";
@@ -276,6 +277,12 @@ export function AccountSecuritySection({ language }: { language: Language }) {
             </div>
           );
         })}
+        <ChatGPTLinkSection
+          language={language}
+          flag={import.meta.env.VITE_GO_IRL_CHATGPT_LINK_ENABLED}
+          origin={typeof window === "undefined" ? "" : window.location.origin}
+          trustedSession={Boolean(session?.accessToken && session.expiresAt > Math.floor(Date.now() / 1000) + 60)}
+        />
       </div>
       <section className="profile-security-danger" aria-labelledby="profile-security-delete-title">
         <div><h4 id="profile-security-delete-title">{t.deleteTitle}</h4><p>{t.deleteHint}</p></div>
