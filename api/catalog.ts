@@ -11,6 +11,9 @@ export default {
     const route = url.searchParams.get("route");
     if (route === "mcp") return mcp(request);
     if (!route || !allowed.has(route)) return new Response(null,{status:404,headers:{"Cache-Control":"no-store"}});
-    return catalog(request);
+    const target = new URL(url);
+    target.pathname = `/api/v1/${route}`;
+    target.searchParams.delete("route");
+    return catalog(new Request(target, request));
   },
 };
