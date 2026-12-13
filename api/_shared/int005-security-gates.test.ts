@@ -49,6 +49,14 @@ describe("INT005 isolated security gates",()=>{
   expect(body).toContain("public-activity");
   expect(body).not.toContain("private-activity");
  });
+ it("fails closed on RPC rows missing publication evidence",async()=>{
+  const rpc=vi.fn(async(name:string)=>name==="city_posters_event_catalog"?[event("missing-status","published"),{event_id:"no-proof",occurrence_id:"no-proof",title:"no-proof",starts_at:"2030-01-01T10:00:00Z"}]:name==="go_irl_list_public_activity_previews_v2"?[activity("visible","public"),{id:"no-visibility",city_id:"olomouc",title_cs:"no-visibility",title_ru:"no-visibility"}]:[]);
+  const api=publicApi(rpc);
+  const e=JSON.stringify(await (await api(new Request("https://preview.test.invalid/api/public/v1/events?vertical=sport"))).json());
+  const a=JSON.stringify(await (await api(new Request("https://preview.test.invalid/api/public/v1/activities"))).json());
+  expect(e).toContain("missing-status");expect(e).not.toContain("no-proof");
+  expect(a).toContain("visible");expect(a).not.toContain("no-visibility");
+ });
  it("rejects unsupported MCP protocol version before tool dispatch",async()=>{
   const handler=mcpHandler(async()=>new Response("{}"),()=>true);
   const r=await handler(new Request("https://preview.test.invalid/mcp",{method:"POST",headers:{"Content-Type":"application/json","mcp-protocol-version":"1900-01-01"},body:JSON.stringify({jsonrpc:"2.0",id:1,method:"ping"})}));
