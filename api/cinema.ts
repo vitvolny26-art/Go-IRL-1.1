@@ -53,7 +53,9 @@ const handlePublicEvents = async (request: Request) => {
 };
 
 const catalog = publicApi(publicRpc);
-const mcp = mcpHandler(catalog);
+// Distributed mode owns the MCP quota; retain the legacy in-memory limiter only
+// when distributed mode is disabled for backwards compatibility.
+const mcp = mcpHandler(catalog, process.env.INT005_DISTRIBUTED_RATE_LIMIT === "1" ? () => true : undefined);
 const sharedLimit = createDistributedLimiter();
 const publicRoutes = new Set(["cities","movies","screenings","events","search","services","activities","offers"]);
 
