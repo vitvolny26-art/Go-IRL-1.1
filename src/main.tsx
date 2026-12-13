@@ -18,7 +18,7 @@ import { EventLocationProviderPortal } from "./components/EventLocationProviderP
 import { MapProviderPickerPortal } from "./components/MapProviderPickerPortal";
 import { ParticipantIdentityPortal } from "./components/ParticipantIdentityPortal";
 import { FirstOnboardingGate } from "./onboarding/FirstOnboardingGate";
-import { getCurrentStartParam, trustedAuthSessionChangedEvent } from "./authSession";
+import { installBrowserLogoutSync, isLoggedOutBrowserGuest, getCurrentStartParam, trustedAuthSessionChangedEvent } from "./authSession";
 import { DevPanel, shouldShowAdminDevPanel } from "./components/DevPanel";
 import { resolveAdminRoute } from "./admin/adminSession";
 import { isProfilePath } from "./profile/profileRoute";
@@ -375,7 +375,9 @@ const beautyRoute = beautyPath === "/beauty" || beautyPath === "/beauty/workspac
 const beautyClaimRoute = beautyPath === "/beauty/claim";
 const masterPublicRoute = beautyPath === "/masters" || /^\/master\/[^/]+(?:\/(?:ru|uk|cs|en|pl|sk))?$/i.test(beautyPath);
 
-if (!adminRoute && !beautyRoute && isProfilePath(window.location.pathname)) {
+installBrowserLogoutSync();
+
+if (!adminRoute && !beautyRoute && !isLoggedOutBrowserGuest() && isProfilePath(window.location.pathname)) {
   useAppStore.setState({ view: "profile" });
 }
 

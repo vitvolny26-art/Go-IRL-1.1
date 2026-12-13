@@ -38,7 +38,7 @@ import { clientNavigationLabels, domainActionLabels, homeCategoriesForPath } fro
 import { AppHeader } from "./components/AppHeader";
 import { buildGoogleCalendarUrl } from "./calendar/googleCalendar";
 import { openBugReport } from "./bugReport";
-import { getCurrentAuthIdentity, getCurrentRoleInvitationResult, getCurrentStartParam, initializeTrustedAuth } from "./authSession";
+import { getCurrentAuthIdentity, canSignOutFromGoIrlWeb, signOutGoIrlOnThisSite, getCurrentRoleInvitationResult, getCurrentStartParam, initializeTrustedAuth } from "./authSession";
 import { cities, getCity } from "./config/cities";
 import { getStoredUiLanguage, getTranslation, localeByLanguage, uiLanguageChangedEvent, type UiLanguage } from "./i18n";
 import { requestLaunchSurface } from "./launchNavigation";
@@ -2463,6 +2463,7 @@ function ProfileView({ language, onOpen, onJoin, onRepeat, onCloseMiniApp }: { l
         language={language}
         editing={editing}
         renderSection={renderProfileSection}
+        onSignOut={canSignOutFromGoIrlWeb() ? signOutGoIrlOnThisSite : undefined}
       />
     </section>
   );

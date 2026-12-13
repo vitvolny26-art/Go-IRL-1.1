@@ -1,3 +1,5 @@
+import { browserLogoutKey, isBrowserSessionCurrent, readBrowserLogoutStamp, recordBrowserLogout, stampBrowserSession } from "./auth/browserLogoutState";
+import { clearAccountScopedState } from "./accountLifecycle";
 import { resolveDemoIdentity, type DemoIdentityResolution } from "./securityIdentity";
 import { createSingleFlight } from "./singleFlight";
 import { getTelegramInitData, getTelegramWebApp } from "./telegram";
@@ -107,6 +109,10 @@ function readTrustedSession() {
     if (!parsed?.accessToken || !parsed.expiresAt || !parsed.user?.userKey) return null;
     if (parsed.source !== "trusted-telegram" && parsed.source !== "trusted-provider") return null;
     if (parsed.expiresAt <= Math.floor(Date.now() / 1000) + 60) return null;
+    if (parsed.source === "trusted-provider" && !isBrowserSessionCurrent()) {
+      sessionStorage.removeItem(sessionStorageKey);
+      return null;
+    }
     return parsed;
   } catch {
     return null;
@@ -114,6 +120,7 @@ function readTrustedSession() {
 }
 
 function writeTrustedSession(session: TrustedAuthSession) {
+  if (session.source === "trusted-provider") stampBrowserSession();
   trustedSession = session;
   sessionStorage.setItem(sessionStorageKey, JSON.stringify(session));
   if (typeof window !== "undefined") {
@@ -142,8 +149,34 @@ export function clearTrustedSession() {
   sessionStorage.removeItem(sessionStorageKey);
 }
 
+export function isLoggedOutBrowserGuest() {
+  return Boolean(readBrowserLogoutStamp()) && !getTelegramInitData() && !isTrustedAuthReady();
+}
+
+export function installBrowserLogoutSync() {
+  const sync = () => {
+    if (trustedSession?.source !== "trusted-provider" || isBrowserSessionCurrent()) return;
+    clearTrustedSession();
+    window.location.replace("/");
+  };
+  window.addEventListener("storage", (event) => { if (event.key === browserLogoutKey) sync(); });
+  window.addEventListener("pageshow", (event) => { if (event.persisted) sync(); });
+}
+
+export const canSignOutFromGoIrlWeb = () =>
+  !getTelegramInitData() && trustedSession?.source === "trusted-provider";
+
+export async function signOutGoIrlOnThisSite() {
+  if (!canSignOutFromGoIrlWeb()) return;
+  clearTrustedSession();
+  recordBrowserLogout();
+  await clearAccountScopedState("logout");
+  // Reload to discard the in-memory user profile, query cache and store.
+  window.location.replace("/");
+}
+
 function resolveLegacyDemoIdentity() {
-  if (!isDemoAuthEnabled()) return null;
+  if (isLoggedOutBrowserGuest() || !isDemoAuthEnabled()) return null;
   if (!legacyIdentity) {
     legacyIdentity = resolveDemoIdentity({
       telegramId: getTelegramWebApp()?.initDataUnsafe?.user?.id || (isBrowserMockAuthEnabled() ? browserMockTelegramId : undefined),
