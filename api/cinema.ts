@@ -1,4 +1,4 @@
-import {createDistributedLimiter} from "./_shared/int005-rate-limit.js";
+import {createDistributedLimiter,createLocalLimiter} from "./_shared/int005-rate-limit.js";
 import {mcpHandler} from "./_shared/go-irl-mcp.js";
 import {publicApi, publicRpc} from "./_shared/unified-public-api.js";
 import { handleCinemaApproval } from "./_shared/cinema-route-handlers/approval.js";
@@ -55,8 +55,10 @@ const handlePublicEvents = async (request: Request) => {
 const catalog = publicApi(publicRpc);
 // Distributed mode owns the MCP quota; retain the legacy in-memory limiter only
 // when distributed mode is disabled for backwards compatibility.
-const mcp = mcpHandler(catalog, process.env.INT005_DISTRIBUTED_RATE_LIMIT === "1" ? () => true : undefined);
+const mcp = mcpHandler(catalog, () => true);
 const sharedLimit = createDistributedLimiter();
+const localLimit = createLocalLimiter();
+const gate = async (request:Request,scope:"mcp"|"catalog") => process.env.INT005_DISTRIBUTED_RATE_LIMIT === "1" ? sharedLimit(request,scope) : localLimit(request,scope);
 const publicRoutes = new Set(["cities","movies","screenings","events","search","services","activities","offers"]);
 
 const handlers = {
@@ -78,12 +80,12 @@ export default {
     const incoming = new URL(request.url);
     const rawRoute = incoming.searchParams.get("route");
     if (rawRoute === "mcp") {
-      const denied = await sharedLimit(request,"mcp");
+      const denied = await gate(request,"mcp");
       if (denied) return denied;
       return mcp(request);
     }
     if (rawRoute && publicRoutes.has(rawRoute)) {
-      const denied = await sharedLimit(request,"catalog");
+      const denied = await gate(request,"catalog");
       if (denied) return denied;
       const target = new URL(incoming);
       target.pathname = `/api/public/v1/${rawRoute}`;
