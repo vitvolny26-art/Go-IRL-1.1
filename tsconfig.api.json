@@ -18,6 +18,7 @@
     "api/_shared/offers.ts",
     "api/_shared/city-posters-maintenance.ts",
     "api/_shared/oauth-dispatcher-dev.ts",
+    "api/_shared/oauth-google-dev.test.ts",
     "api/_shared/oauth-dispatcher-dev.test.ts",
     "api/_shared/oauth-session-adapter-dev.ts",
     "api/_shared/oauth-session-adapter-dev.test.ts",

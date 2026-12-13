@@ -2,6 +2,7 @@ import {createDevOAuthStack} from "./oauth-stack-dev.js";
 import {createOAuthHttp} from "./oauth-http-dev.js";
 import {createDevAccountLookup} from "./oauth-account-lookup-dev.js";
 import {createDevPgQuery,type DevPgPool} from "./oauth-pg-driver-dev.js";
+import {createDevGoogleLogin,googleStartPath,googleCallbackPath} from "./oauth-google-dev.js";
 import {devOAuthMetadata} from "./oauth-discovery-dev.js";
 
 type Config = {
@@ -11,6 +12,8 @@ type Config = {
   tokenKey: Buffer;
   pool: DevPgPool;
   redirects: Readonly<Record<string, readonly string[]>>;
+  googlePublicKey?:string;
+  googleFetcher?:typeof fetch;
 };
 const headers = {"Cache-Control":"no-store","Referrer-Policy":"same-origin","X-Content-Type-Options":"nosniff"};
 const fail = (status:number) => new Response(null,{status,headers});
@@ -24,11 +27,26 @@ export function createDevDispatcher(config:Config) {
   const query=createDevPgQuery(config.pool);
   const stack=createDevOAuthStack({issuer,origin:issuer,sessionSecret,tokenKey,redirects,query,lookup:createDevAccountLookup(query)});
   const http=createOAuthHttp(issuer,redirects,stack);
+  const validateAuthorize = (url:URL)=>{
+    const p=url.searchParams,c=p.get("client_id")??"";
+    return url.origin===issuer&&url.pathname==="/oauth/authorize"&&url.search.length<=4096&&
+      /^[A-Za-z0-9_.:-]{1,128}$/.test(c)&&/^[A-Za-z0-9_-]{43}$/.test(p.get("code_challenge")??"")&&
+      (!p.has("scope")||p.get("scope")==="catalog:read")&&
+      (!p.has("resource")||p.get("resource")===issuer+"/mcp");
+  };
+  const fullValidate=async (url:URL)=>validateAuthorize(url)&&(await http(new Request(url))).ok;
+  const google=config.googlePublicKey?createDevGoogleLogin({issuer,publicKey:config.googlePublicKey,secret:sessionSecret,
+    validate:fullValidate,fetcher:config.googleFetcher,lookup:async subject=>{
+      const rows=await query("select id,user_key from int004_google_dev.lookup_account($1)",[subject]);
+      return rows.length===1&&typeof rows[0].id==="string"&&typeof rows[0].user_key==="string"
+        ?{id:rows[0].id,user_key:rows[0].user_key}:null;
+    }}):null;
   return async (request:Request):Promise<Response>=>{
     try {
       const url=new URL(request.url);
       if(url.origin!==issuer) return fail(403);
       const path=url.pathname;
+      if(path===googleStartPath || path===googleCallbackPath) return google?await google(request):fail(404);
       if(path==="/oauth/consent/begin") return fail(404);
       if(path!=="/oauth/authorize" && path!=="/oauth/consent"){
         const clean=new Headers(request.headers);
@@ -41,7 +59,11 @@ export function createDevDispatcher(config:Config) {
         request.headers.get("content-type")?.split(";")[0]!=="application/x-www-form-urlencoded")) return fail(403);
       const cookies=(request.headers.get("cookie")||"").split(";").map(s=>s.trim()).filter(s=>s.startsWith("__Host-goirl-dev="));
       const jwt=cookies[0]?.split("=")[1];
-      if(cookies.length!==1 || !jwt || !/^[a-zA-Z0-9._-]{1,8192}$/.test(jwt)) return fail(401);
+      if(cookies.length!==1 || !jwt || !/^[a-zA-Z0-9._-]{1,8192}$/.test(jwt)) {
+        if(!google||!begin)return fail(401);
+        if(!await fullValidate(url))return fail(400);
+        return new Response(null,{status:303,headers:{...headers,Location:issuer+googleStartPath+url.search}});
+      }
       const authorization="Bearer "+jwt;
       if(!begin){
         const h=new Headers(request.headers);
@@ -55,16 +77,16 @@ export function createDevDispatcher(config:Config) {
       }
       const p=url.searchParams;
       const client=p.get("client_id")||"";
-      if(url.search.length>4096 || !/^[A-Za-z0-9_.:-]{1,128}$/.test(client) ||
-        !/^[A-Za-z0-9_-]{43}$/.test(p.get("code_challenge")||"") ||
-        (p.has("scope")&&p.get("scope")!=="catalog:read") ||
-        (p.has("resource")&&p.get("resource")!==issuer+"/mcp")) return fail(400);
+      if(!validateAuthorize(url))return fail(400);
       const check=await http(request);
       if(!check.ok) return check;
       // Only validated parameters can enter the session-bound pending store.
       const pending=await stack.begin(new Request(issuer+"/oauth/consent/begin",{
         method:"POST",headers:{authorization,origin:issuer},body:p
       }));
+      if(pending.status===401 && google){
+        return new Response(null,{status:303,headers:{...headers,Location:issuer+googleStartPath+url.search}});
+      }
       if(!pending.ok) return pending;
       const {csrf}=await pending.json();
       if(!/^[A-Za-z0-9_-]{43}$/.test(csrf)) return fail(503);

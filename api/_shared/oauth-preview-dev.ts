@@ -6,8 +6,11 @@ import {createDevSessionAdapter} from "./oauth-session-adapter-dev.js";
 import {createDevAccountLookup} from "./oauth-account-lookup-dev.js";
 import {createDevPgQuery} from "./oauth-pg-driver-dev.js";
 
+import {googleStartPath,googleCallbackPath,testSupabaseOrigin} from "./oauth-google-dev.js";
+
 const project="fgajrdwtpvmhgnxhwjqs";
 const routes=new Map([
+  ["int004-google-start",googleStartPath],["int004-google-callback",googleCallbackPath],
   ["int004-session","/oauth/session"],["int004-authorize","/oauth/authorize"],["int004-consent","/oauth/consent"],
   ["int004-token","/oauth/token"],["int004-server","/.well-known/oauth-authorization-server"],
   ["int004-resource","/.well-known/oauth-protected-resource/mcp"],["mcp","/mcp"]
@@ -23,7 +26,9 @@ export function previewConfig(env:NodeJS.ProcessEnv){
     INT004_TOKEN_KEY:key,INT004_DB_PASSWORD:password}=env;
   if(!client || !/^[A-Za-z0-9_.:-]{1,128}$/.test(client) || !uri || !exactRedirect(uri,[uri]) ||
      !sessionSecret || sessionSecret.length<32 || !key || key.length<32 || key===sessionSecret || !password) return null;
-  return {issuer:"https://"+env.VERCEL_URL,redirects:{[client]:[uri]},sessionSecret,tokenKey:Buffer.from(key),password};
+  const googlePublicKey=env.INT004_GOOGLE_LOGIN==="true"&&env.VITE_SUPABASE_URL===testSupabaseOrigin&&
+    /^sb_publishable_[A-Za-z0-9_-]+$/.test(env.VITE_SUPABASE_PUBLISHABLE_KEY??"")?env.VITE_SUPABASE_PUBLISHABLE_KEY:undefined;
+  return {googlePublicKey,issuer:"https://"+env.VERCEL_URL,redirects:{[client]:[uri]},sessionSecret,tokenKey:Buffer.from(key),password};
 }
 
 // Keep the existing public catalog transport when the pilot is not configured.

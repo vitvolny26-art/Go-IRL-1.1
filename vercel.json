@@ -13,6 +13,8 @@
     }
   },
   "rewrites": [
+    {"source":"/oauth/google/start","destination":"/api/cinema?route=int004-google-start"},
+    {"source":"/oauth/google/callback","destination":"/api/cinema?route=int004-google-callback"},
     {"source":"/oauth/session","destination":"/api/cinema?route=int004-session"},
     {"source":"/oauth/authorize","destination":"/api/cinema?route=int004-authorize"},
     {"source":"/oauth/consent","destination":"/api/cinema?route=int004-consent"},
