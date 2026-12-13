@@ -105,7 +105,10 @@ jobs:
           assert code==413,(code,body[:200])
           code,body=call("/mcp","POST",{"jsonrpc":"2.0","id":93,"method":"ping"},headers={"X-Forwarded-For":"1.2.3.4"})
           assert code==200,(code,body[:200])
-          print("Negative security 12/12 PASS")
+          code,body=call("/mcp","POST",{"jsonrpc":"2.0","id":94,"method":"ping"},headers={"X-Vercel-Forwarded-For":"attacker-controlled"})
+          assert code==200,("Untrusted Vercel forwarding header was not replaced by trusted edge",code,body[:200])
+          print("Vercel forwarding spoofing negative PASS")
+          print("Negative security 13/13 PASS")
           initialized=rpc("initialize",2,{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"go-irl-smoke","version":"1"}})
           assert initialized["result"]["capabilities"].get("tools") is not None
           listed=rpc("tools/list",3)
