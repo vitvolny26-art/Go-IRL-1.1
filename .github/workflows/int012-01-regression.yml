@@ -34,4 +34,15 @@ jobs:
       - name: DEV artifact generation
         env:
           GOIRL_RELEASE_DEV: "true"
-        run: node scripts/release-dev/build-release.cjs "$GITHUB_SHA" "dev-$GITHUB_RUN_ID" v1 v1 0 0
+        run: |
+          set -o pipefail
+          node scripts/release-dev/build-release.cjs "$GITHUB_SHA" "dev-$GITHUB_RUN_ID" v1 v1 0 0 | tee "$RUNNER_TEMP/goirl-release-build.log"
+      - name: Independent HTTP artifact readback
+        env:
+          GOIRL_RELEASE_DEV: "true"
+        run: |
+          set -euo pipefail
+          artifact=$(sed -n 's/^DEV_ARTIFACT_PATH=//p' "$RUNNER_TEMP/goirl-release-build.log")
+          manifest=$(sed -n 's/^DEV_ARTIFACT_MANIFEST=//p' "$RUNNER_TEMP/goirl-release-build.log")
+          test -n "$artifact" && test -n "$manifest"
+          node scripts/release-dev/verify-http-artifact.cjs "$artifact" "$GITHUB_SHA" "$manifest"
