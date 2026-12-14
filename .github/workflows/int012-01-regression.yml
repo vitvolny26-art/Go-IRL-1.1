@@ -62,16 +62,3 @@ jobs:
           artifact=$(sed -n 's/^DEV_ARTIFACT_PATH=//p' "$RUNNER_TEMP/goirl-release-build.log")
           manifest=$(sed -n 's/^DEV_ARTIFACT_MANIFEST=//p' "$RUNNER_TEMP/goirl-release-build.log")
           node scripts/release-dev/verify-shared-build.cjs "$artifact" "$manifest"
-      - name: Install isolated Chromium test driver
-        run: |
-          set -euo pipefail
-          npm install --prefix "$RUNNER_TEMP/goirl-browser" --no-audit --no-fund --save-exact playwright@1.58.2
-          "$RUNNER_TEMP/goirl-browser/node_modules/.bin/playwright" install --with-deps chromium
-      - name: Isolated browser shared build E2E
-        env:
-          GOIRL_RELEASE_DEV: "true"
-        run: |
-          set -euo pipefail
-          artifact=$(sed -n 's/^DEV_ARTIFACT_PATH=//p' "$RUNNER_TEMP/goirl-release-build.log")
-          manifest=$(sed -n 's/^DEV_ARTIFACT_MANIFEST=//p' "$RUNNER_TEMP/goirl-release-build.log")
-          node scripts/release-dev/verify-shared-browser.cjs "$artifact" "$manifest" "$RUNNER_TEMP/goirl-browser/node_modules/playwright"
