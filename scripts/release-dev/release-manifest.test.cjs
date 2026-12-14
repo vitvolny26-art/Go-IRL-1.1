@@ -1,0 +1,22 @@
+"use strict";
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { createServer } = require("node:http");
+const { mkdtemp, writeFile, rm, symlink } = require("node:fs/promises");
+const { tmpdir } = require("node:os");
+const { join } = require("node:path");
+const { validateManifest, hashArtifact, classify, probeLoopback } = require("./release-manifest.cjs");
+const now = Date.parse("2026-12-14T06:00:00.000Z");
+const base = { release_id:"dev-fixture-1", component:"website", environment:"development", git_sha:"a".repeat(40), artifact_sha256:"b".repeat(64), build_id:"fixture", api_contract:"v1", mcp_contract:"v1", schema_min:1, schema_max:2, built_at:"2026-12-14T05:00:00.000Z" };
+const observed = (patch={}, observedAt=now) => ({manifest:{...base,...patch},observedAt});
+test("strict manifest, DEV only, full SHA", () => { assert.equal(validateManifest(base),true); for(const patch of [{environment:"production"},{git_sha:"a"},{extra:"secret"},{schema_max:0},{built_at:"2026-02-31T00:00:00.000Z"},{artifact_sha256:"x".repeat(64)}]) assert.equal(validateManifest({...base,...patch}),false); });
+test("Sites native release does not pretend to have git SHA", () => { assert.equal(validateManifest({...base,component:"chatgpt-site",git_sha:null}),true); assert.equal(validateManifest({...base,component:"chatgpt-site"}),false); });
+test("matching fresh observation",()=>assert.equal(classify(base,observed(),now),"MATCH"));
+for(const [field,value] of Object.entries({release_id:"other",component:"vps",git_sha:"c".repeat(40),artifact_sha256:"c".repeat(64),build_id:"other",api_contract:"v2",mcp_contract:"v2",schema_min:0,schema_max:3,built_at:"2026-12-14T04:00:00.000Z"})) test("drift "+field,()=>assert.equal(classify(base,observed({[field]:value}),now),"DRIFT"));
+test("unknown and stale observations never match",()=>{assert.equal(classify(base,null,now),"UNKNOWN");assert.equal(classify(base,observed({},now-900001),now),"STALE");assert.equal(classify(base,observed({},now+1),now),"UNKNOWN");assert.equal(classify(base,observed({built_at:"2026-12-15T00:00:00.000Z"}),now),"UNKNOWN");assert.equal(classify(base,observed({environment:"production"}),now),"UNKNOWN");});
+test("artifact digest changes with content, not version.json",async()=>{const d=await mkdtemp(join(tmpdir(),"release-test-"));try{await writeFile(join(d,"index.html"),"one");const a=await hashArtifact(d);await writeFile(join(d,"version.json"),"ignored");assert.equal(await hashArtifact(d),a);await writeFile(join(d,"index.html"),"two");assert.notEqual(await hashArtifact(d),a);await symlink(join(d,"index.html"),join(d,"link"));await assert.rejects(hashArtifact(d));}finally{await rm(d,{recursive:true,force:true});}});
+async function withServer(handler,fn){const server=createServer(handler);await new Promise(r=>server.listen(0,"127.0.0.1",r));try{return await fn("http://127.0.0.1:"+server.address().port);}finally{server.closeAllConnections();await new Promise(r=>server.close(r));}}
+const response=(body,headers={},status=200)=>(req,res)=>{assert.equal(req.method,"GET");assert.equal(req.url,"/version.json");assert.equal(req.headers.authorization,undefined);res.writeHead(status,{"content-type":"application/json","cache-control":"no-store",...headers});res.end(body);};
+test("actual loopback HTTP match and drift",async()=>{await withServer(response(JSON.stringify(base)),async u=>assert.equal((await probeLoopback(u,base,{now:()=>now})).status,"MATCH"));await withServer(response(JSON.stringify({...base,git_sha:"c".repeat(40)})),async u=>assert.equal((await probeLoopback(u,base,{now:()=>now})).status,"DRIFT"));});
+for(const [name,handler] of [["invalid JSON",response("{")],["HTML fallback",response("<html>",{"content-type":"text/html"})],["cacheable response",response(JSON.stringify(base),{"cache-control":"max-age=600"})],["oversize",response("x".repeat(4097))],["404",response("{}",{},404)],["redirect",response("",{location:"http://127.0.0.1:1/"},302)],["timeout",(_req,_res)=>{}]]) test("HTTP "+name+" is unknown",async()=>withServer(handler,async u=>assert.equal((await probeLoopback(u,base,{now:()=>now,timeoutMs:100})).status,"UNKNOWN")));
+test("reject non-loopback, path, credentials",async()=>{for(const u of ["https://go-irl.fun","http://127.0.0.1:123/a","http://x@127.0.0.1:123/"]) await assert.rejects(probeLoopback(u,base));});
