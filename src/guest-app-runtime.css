@@ -82,6 +82,21 @@ html.go-irl-guest-app body.beauty-profile-open .guest-app-auth-strip {
   display: none;
 }
 
+/* On the web launcher, keep one guest auth panel in the page flow. */
+@media (width < 960px) {
+  html[data-go-irl-client="web"] .launch-home .header-auth-slot {
+    display: none;
+  }
+
+  html[data-go-irl-client="web"] .launch-home .launch-mobile-auth-strip {
+    position: static;
+    transform: none;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: min(100%, 536px);
+    margin: 0 auto 12px;
+  }
+}
+
 @media (min-width: 960px) {
   html[data-go-irl-client="web"] .header-inner {
     display: grid;
