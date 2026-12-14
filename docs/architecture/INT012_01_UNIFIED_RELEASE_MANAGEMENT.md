@@ -40,10 +40,36 @@ Watchdog proposed every 15 minutes (not activated): read expected manifest, boun
 | INT012.01.03 | P0 | PLANNED | Exact-SHA CI gate for push/manual; approval, concurrency and no bypass |
 | INT012.01.04 | P0 | PLANNED | Web/Mini App shared build, WebView and PWA cache safety tests |
 | INT012.01.05 | P0 | PLANNED | Independent VPS artifact SHA and service health |
-| INT012.01.06 | P0 | PLANNED | Sites adapter or explicit manual attestation, version and smoke proof |
+| INT012.01.06 | P0 | DEV PATCH | Sites receipt + independent loopback manifest check; live publication/readback not verified |
 | INT012.01.07 | P1 | PLANNED | Isolated registry fixture, RLS, idempotency, audit trail |
 | INT012.01.08 | P1 | PLANNED | Watchdog draft, drift/unknown/recovery tests, no write authority |
 | INT012.01.09 | P1 | PLANNED | Coordinated rollback drill and compatibility checks |
 | INT012.01.10 | P2 | PLANNED | Actual 4-platform dashboard and reviewed documentation sync |
 
 Next: INT012.01.02 in isolated DEV only. No production deployment, CI dispatch, VPS changes, migrations, secrets, bot settings or Sites publication authorized by this document.
+
+### INT012.01.06: ChatGPT Sites verification (DEV)
+
+The adapter in `scripts/release-dev/sites-adapter.cjs` is read-only and
+loopback-only. It does not publish to Sites or use hosting credentials. The
+operator first records the expected Sites project, saved version ID and
+number, deployment ID and URL for the planned release. Do not copy these values
+from the observation under review. Then check two independent sources:
+
+1. Sites version and deployment records must agree on project, version,
+   deployment, and URL. Only a fresh observation of a successful
+   `publish` qualifies, never `preview`. A successful historical deployment
+   record alone does not establish which version is being served now.
+2. Read `/version.json` independently from the expected DEV origin. The
+   artifact must already contain the release manifest; do not generate the
+   response from the registry or the expected target at request time.
+   Keep the unified `release_id` and artifact `build_id` distinct from the
+   platform identifiers. For `chatgpt-site`, the manifest's `git_sha` is
+   `null`; a recorded Sites source commit is only provenance and is never
+   substituted for the Website or Vercel SHA.
+
+`MATCH` requires both checks. A valid but different live manifest is
+`DRIFT`; missing, ambiguous or malformed evidence is `UNKNOWN`; an expired
+observation is `STALE`. This checks the manifest identity, not every served
+asset byte, and is not production certification. A separately authorized
+Sites release with live readback and functional smoke is still required.
