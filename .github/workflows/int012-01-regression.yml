@@ -27,6 +27,8 @@ jobs:
         run: node --test scripts/release-dev/release-manifest.test.cjs
       - name: Release approval gate regression
         run: node --test scripts/release-dev/release-gate.test.cjs
+      - name: Authenticated evidence regression
+        run: node --test scripts/release-dev/github-evidence.test.cjs
       - name: Typecheck
         run: pnpm run typecheck
       - name: Lint
