@@ -25,6 +25,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Release regression
         run: node --test scripts/release-dev/release-manifest.test.cjs
+      - name: Release approval gate regression
+        run: node --test scripts/release-dev/release-gate.test.cjs
       - name: Typecheck
         run: pnpm run typecheck
       - name: Lint
