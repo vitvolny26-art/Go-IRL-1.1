@@ -31,6 +31,12 @@ describe("guest auth strip overlay contract", () => {
     expect(guestRuntimeCss).toContain('html[data-go-irl-client="web"].go-irl-guest-app .app');
   });
 
+  it("keeps the web launcher's mobile auth in flow without the duplicated header actions", () => {
+    const mobileRule = guestRuntimeCss.split("@media (width < 960px) {")[1]?.split("@media")[0];
+    expect(mobileRule).toMatch(/html\[data-go-irl-client="web"\] \.launch-home \.header-auth-slot\s*\{\s*display: none;/);
+    expect(mobileRule).toMatch(/html\[data-go-irl-client="web"\] \.launch-home \.launch-mobile-auth-strip\s*\{[^}]*position: static;[^}]*transform: none;[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
+  });
+
   it("rebinds guest auth after the React header renders or remounts", () => {
     expect(guestRuntimeSource).toContain('const headerAuthSlotReadyEvent = "go-irl-header-auth-slot-ready";');
     expect(guestRuntimeSource).toContain("window.addEventListener(headerAuthSlotReadyEvent, syncGuestUi);");
