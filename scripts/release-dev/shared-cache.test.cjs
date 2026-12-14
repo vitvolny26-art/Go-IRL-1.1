@@ -8,7 +8,7 @@ function fixture(){
  const handlers={},store=new Map(),deleted=[],requests=[];
  let fail=false;
  const cache={put:async(k,v)=>store.set(k,v),match:async k=>store.get(k)};
- const caches={open:async()=>cache,keys:async()=>["go-irl-offline-v6","go-irl-offline-dev-test","unrelated"],delete:async k=>deleted.push(k)};
+ const caches={open:async()=>cache,keys:async()=>["go-irl-offline-v6","go-irl-offline-dev-dev-test","unrelated"],delete:async k=>deleted.push(k)};
  const self={location:{origin:"https://dev.example"},clients:{claim:async()=>{}},addEventListener:(k,v)=>handlers[k]=v};
  runInNewContext(source,{self,caches,URL,Response,fetch:async(r,o)=>{requests.push(o);if(fail)throw Error("offline");return new Response("network");}});
  return {store,deleted,requests,offline:()=>fail=true,lifecycle:async k=>{let p;handlers[k]({waitUntil:v=>p=v});await p;},request:async(path,mode="cors",method="GET",headers=new Headers())=>{let p;handlers.fetch({request:{url:new URL(path,self.location.origin).href,mode,method,headers},respondWith:v=>p=v});return p?await p:null;}};
