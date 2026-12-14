@@ -29,6 +29,10 @@ jobs:
         run: node --test scripts/release-dev/release-gate.test.cjs
       - name: Authenticated evidence regression
         run: node --test scripts/release-dev/github-evidence.test.cjs
+      - name: Shared build cache regression
+        run: node --test scripts/release-dev/shared-cache.test.cjs
+      - name: Web Telegram launch context regression
+        run: pnpm exec vitest run src/clientSurface.test.ts
       - name: Typecheck
         run: pnpm run typecheck
       - name: Lint
@@ -50,3 +54,11 @@ jobs:
           manifest=$(sed -n 's/^DEV_ARTIFACT_MANIFEST=//p' "$RUNNER_TEMP/goirl-release-build.log")
           test -n "$artifact" && test -n "$manifest"
           node scripts/release-dev/verify-http-artifact.cjs "$artifact" "$GITHUB_SHA" "$manifest"
+      - name: Shared build HTTP verification
+        env:
+          GOIRL_RELEASE_DEV: "true"
+        run: |
+          set -euo pipefail
+          artifact=$(sed -n 's/^DEV_ARTIFACT_PATH=//p' "$RUNNER_TEMP/goirl-release-build.log")
+          manifest=$(sed -n 's/^DEV_ARTIFACT_MANIFEST=//p' "$RUNNER_TEMP/goirl-release-build.log")
+          node scripts/release-dev/verify-shared-build.cjs "$artifact" "$manifest"
