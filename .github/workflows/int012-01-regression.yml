@@ -33,6 +33,21 @@ jobs:
         run: node --test scripts/release-dev/shared-cache.test.cjs
       - name: Web Telegram launch context regression
         run: pnpm exec vitest run src/clientSurface.test.ts
+      - name: Isolated PostgreSQL registry regression (existing runner binaries)
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v psql
+          pg_bin=$(pg_config --bindir)
+          test -x "$pg_bin/initdb" && test -x "$pg_bin/pg_ctl"
+          unset PGHOST PGPORT PGDATABASE PGUSER PGPASSWORD PGSERVICE PGSERVICEFILE PGOPTIONS
+          root=$(mktemp -d "$RUNNER_TEMP/goirl-registry.XXXXXX")
+          trap '"$pg_bin/pg_ctl" -D "$root/data" -m fast stop >/dev/null 2>&1 || true; rm -rf "$root"' EXIT
+          "$pg_bin/initdb" -D "$root/data" -A trust --no-locale
+          "$pg_bin/pg_ctl" -D "$root/data" -o "-c listen_addresses= -k $root -p 55439" -l "$root/server.log" start
+          export PGHOST="$root" PGPORT=55439 PGDATABASE=postgres
+          psql -X -v ON_ERROR_STOP=1 -f scripts/release-dev/registry-fixture.sql
+          psql -X -v ON_ERROR_STOP=1 -f scripts/release-dev/registry-regression.sql
       - name: Typecheck
         run: pnpm run typecheck
       - name: Lint
