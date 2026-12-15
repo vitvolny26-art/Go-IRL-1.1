@@ -73,6 +73,26 @@ export default {
     const target = new URL(incoming);
     target.pathname = `/api/cinema/${route}`;
     target.searchParams.delete("route");
+    // Preserve the legacy daily-publish OPTIONS/CORS contract while removing its duplicate entrypoint.
+    if (route === "daily-publish") {
+      const origin = request.headers.get("origin");
+      if (request.method === "OPTIONS") {
+        return new Response(null, {
+          status: 204,
+          headers: {
+            "Access-Control-Allow-Origin": origin ?? "*",
+            "Access-Control-Allow-Methods": "POST, OPTIONS",
+            "Access-Control-Allow-Headers": "Authorization, Content-Type",
+            "Access-Control-Max-Age": "600",
+          },
+        });
+      }
+      const result = await handler(new Request(target, request));
+      const headers = new Headers(result.headers);
+      if (origin) headers.set("Access-Control-Allow-Origin", origin);
+      headers.set("Vary", "Origin");
+      return new Response(result.body, { status: result.status, headers });
+    }
     return handler(new Request(target, request));
   },
 };
