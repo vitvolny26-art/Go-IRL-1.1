@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { maxPriceDraftBytes, parseBeautyMasterPriceDraft, parseBeautyMasterPriceFields, type DraftPriceInputFormat, type DraftPriceRow } from "./beautyMasterPriceDraft";
 
+import type { Master001ReviewDraft } from "./master001TestDraftContract";
 import { buildReviewedDraft, requireReviewedRows, type ProfileFields, type ReviewedDraft, type ReviewChoice } from "./beautyMasterReviewedDraft";
 
 const emptyProfile = (): ProfileFields => ({publicName:"",profession:"",description:"",publicLocation:"",exactAddress:"",hours:"",contact:""});
@@ -13,16 +14,20 @@ const issueLabels: Record<string, string> = {
 const priceText = (row: DraftPriceRow) => row.price ? `${row.price.kind === "from" ? "от " : ""}${row.price.amount}${row.price.kind === "range" ? `–${row.price.maximum}` : ""} ${row.price.currency}` : "";
 
 /** Review only: no RPC, claim, uploads to storage or public publication. */
-export function BeautyMasterPriceDraftPanel() {
-  const [source, setSource] = useState("");
-  const [sourceName, setSourceName] = useState("Вставленный текст");
+export function BeautyMasterPriceDraftPanel({initialTestDraft,initialTelegramDraft}: {
+  initialTestDraft?:Master001ReviewDraft;
+  initialTelegramDraft?:Master001ReviewDraft;
+}) {
+  const initialDraft = initialTelegramDraft ?? initialTestDraft;
+  const [source, setSource] = useState(() => initialDraft?.priceText ?? "");
+  const [sourceName, setSourceName] = useState(() => initialTelegramDraft ? "Закрытый черновик из Telegram" : initialTestDraft ? "Закрытый черновик MASTER001 (TEST)" : "Вставленный текст");
   const [format, setFormat] = useState<DraftPriceInputFormat>("text");
   const [fileError, setFileError] = useState("");
   const [loading, setLoading] = useState(false);
   const [corrections, setCorrections] = useState<Record<number, string[]>>({});
   const [excluded, setExcluded] = useState<number[]>([]);
   const [included, setIncluded] = useState<number[]>([]);
-  const [profile, setProfile] = useState<ProfileFields>(emptyProfile);
+  const [profile, setProfile] = useState<ProfileFields>(() => ({...emptyProfile(), exactAddress: initialDraft?.exactAddress ?? ""}));
   const [draftId, setDraftId] = useState(() => crypto.randomUUID());
   const [sourceId, setSourceId] = useState(() => crypto.randomUUID());
   const [snapshot, setSnapshot] = useState<ReviewedDraft | null>(null);
@@ -36,6 +41,7 @@ export function BeautyMasterPriceDraftPanel() {
   }, [source, format]);
   return <section className="admin-login-card admin-role-invitations admin-master-onboarding">
     <h2>Черновой импорт материалов мастера</h2>
+    {initialDraft && <p>Проверьте адрес и каждую строку. Ничего не публикуется.</p>}
     <button type="button" disabled={loading} onClick={resetProfile}>Новый мастер — очистить текущий черновик</button>
     {profileFields.map(([key,label,maxLength]) => <label key={key}>{label}<input value={profile[key]} maxLength={maxLength} disabled={loading} onChange={event => { setProfile(prev=>({...prev,[key]:event.target.value})); invalidate(); }} /></label>)}
     <p>Локальная проверка, независимая от заявки мастера. Не создаёт кабинет, услугу или публичную страницу. При смене источника исправления сбрасываются. CSV: три столбца без заголовка; многострочные поля пока не поддерживаются.</p>

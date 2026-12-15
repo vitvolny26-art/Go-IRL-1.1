@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   authorizeAdminRequest: vi.fn(),
   executeAdminRoleAction: vi.fn(),
   fetchBeautyMasterRequests: vi.fn(),
+  handleMaster001CabinetAction: vi.fn(),
   productionAdminAuthorizationDependencies: vi.fn(() => ({ marker: "auth" })),
   productionAdminRoleActionDependencies: vi.fn(() => ({ marker: "actions" })),
 }));
@@ -20,6 +21,12 @@ vi.mock("../_shared/beauty-master-requests.js", () => ({ fetchBeautyMasterReques
 vi.mock("../_shared/instagram-publisher-readiness.js", () => ({ checkInstagramPublisherReadiness: vi.fn() }));
 vi.mock("../_shared/social-publishing.js", () => ({ publishSocialEvent: vi.fn() }));
 vi.mock("../_shared/vercel-handler.js", () => ({ createVercelHandler: (handler: unknown) => handler }));
+
+vi.mock("../_shared/master001-cabinet.js", () => ({
+  master001CabinetRead: "master001_review_draft",
+  master001CabinetStatus: "master001_review_status",
+  handleMaster001CabinetAction: mocks.handleMaster001CabinetAction,
+}));
 
 import { handleAdminSession } from "./session.js";
 
@@ -91,6 +98,18 @@ describe("admin session role-action routing", () => {
     expect(response.status).toBe(403);
     await expect(response.json()).resolves.toEqual({ error: "access_denied" });
     expect(mocks.fetchBeautyMasterRequests).not.toHaveBeenCalled();
+  });
+
+  it("uses the same server-verified admin for cabinet draft retrieval", async () => {
+    const action = {action:"master001_review_draft",sourceKey:"master:77"};
+    mocks.handleMaster001CabinetAction.mockResolvedValue(new Response(null,{status:200}));
+    const response = await handleAdminSession(request(action));
+    expect(response.status).toBe(200);
+    expect(mocks.handleMaster001CabinetAction).toHaveBeenCalledWith(action,authorized);
+    mocks.handleMaster001CabinetAction.mockClear();
+    mocks.authorizeAdminRequest.mockResolvedValue({ok:false,status:401,error:"access_denied"});
+    expect((await handleAdminSession(request(action))).status).toBe(401);
+    expect(mocks.handleMaster001CabinetAction).not.toHaveBeenCalled();
   });
 
   it("rejects unknown actions without executing mutations", async () => {

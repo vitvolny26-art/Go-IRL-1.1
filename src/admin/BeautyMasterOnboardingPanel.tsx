@@ -11,7 +11,7 @@ import {
   type BeautyMasterRequestSummary,
 } from "./beautyMasterRequests";
 import { BeautyOwnerTransferPanel } from "./BeautyOwnerTransferPanel";
-import { BeautyMasterPriceDraftPanel } from "./BeautyMasterPriceDraftPanel";
+import { Master001CabinetPriceDraftPanel } from "./Master001CabinetPriceDraftPanel";
 
 const errorCopy = (error: unknown) => {
   const code = error instanceof Error ? error.message : "";
@@ -137,7 +137,7 @@ export function BeautyMasterOnboardingPanel() {
       </div> : null}
       {error ? <div className="admin-role-invitation-error">{error}</div> : null}
     </section>
-    <BeautyMasterPriceDraftPanel />
+    <Master001CabinetPriceDraftPanel />
     <BeautyOwnerTransferPanel />
   </section>;
 }
