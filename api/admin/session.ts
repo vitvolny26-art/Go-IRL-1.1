@@ -96,6 +96,10 @@ export async function handleAdminSession(request: Request) {
     const body = await request.json().catch(() => null) as Record<string, unknown> | null;
     const action = typeof body?.action === "string" ? body.action : "session";
     if (action === "session") return json(200, { authorized: true, user: { role: result.role } });
+    if (action === "master001_review_status" || action === "master001_review_draft") {
+      const { handleMaster001CabinetAction } = await import("../_shared/master001-cabinet.js");
+      return handleMaster001CabinetAction(body,result);
+    }
     if (action === REGISTERED_USER_COUNT_ACTION) {
       try {
         return json(200, { registeredUserCount: await fetchRegisteredUserCount() });
