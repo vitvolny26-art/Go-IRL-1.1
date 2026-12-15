@@ -45,3 +45,16 @@ describe("account security linking contract", () => {
     expect(canLinkProvider([{ provider: "telegram", status: "active" }], "facebook")).toBe(true);
   });
 });
+
+describe("INT004 identity linking feedback boundary", () => {
+  it.each(["null", "[]", "{", '{"status":"linked","provider":"telegram"}', '{"status":"unknown","provider":"google"}'])("consumes invalid feedback once: %s", (raw) => {
+    const storage = memoryStorage();
+    storage.setItem(accountSecurityFeedbackStorageKey, raw);
+    expect(consumeAccountSecurityFeedback(storage)).toBeNull();
+    expect(storage.getItem(accountSecurityFeedbackStorageKey)).toBeNull();
+  });
+  it("does not use matching email to decide provider availability", () => {
+    expect(canLinkProvider([{ provider: "facebook", status: "active", provider_email: "fixture@example.test" }], "google")).toBe(true);
+    expect(canLinkProvider([{ provider: "google", status: "revoked" }, { provider: "google", status: "active" }], "google")).toBe(false);
+  });
+});

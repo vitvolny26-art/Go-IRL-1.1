@@ -1,0 +1,115 @@
+name: MCP SDK Preview smoke
+on:
+  push:
+    branches: [dev/int002-mcp-reconcile]
+permissions:
+  contents: read
+  deployments: read
+jobs:
+  smoke:
+    if: github.repository == 'vitvolny26-art/Go-IRL-1.1'
+    permissions:
+      contents: read
+      deployments: read
+      id-token: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'mcp==1.23.0'
+      - name: Resolve exact commit Preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          python - <<'PY'
+          import json, os, time, urllib.request
+          from urllib.parse import urlsplit
+          def get(path):
+              req=urllib.request.Request("https://api.github.com/repos/"+os.environ["REPO"]+path,headers={"Authorization":"Bearer "+os.environ["GH_TOKEN"],"Accept":"application/vnd.github+json"})
+              with urllib.request.urlopen(req,timeout=10) as r: return json.load(r)
+          def valid(url):
+              u=urlsplit(url)
+              return u.scheme=="https" and u.hostname and u.hostname.startswith("go-irl-1-1-") and u.hostname.endswith("-vitvolny26-5251s-projects.vercel.app") and not u.username and not u.password and not u.port and not u.query and not u.fragment and u.path in ("","/")
+          url=""
+          for attempt in range(18):
+              for d in get("/deployments?sha="+os.environ["HEAD_SHA"]+"&per_page=30"):
+                  if d.get("sha")!=os.environ["HEAD_SHA"] or d.get("production_environment") or "preview" not in d.get("environment","").lower(): continue
+                  for status in get("/deployments/"+str(d["id"])+"/statuses"):
+                      candidate=status.get("environment_url") or ""
+                      if status.get("state")=="success" and valid(candidate):
+                          url=candidate.rstrip("/")
+                          break
+                  if url: break
+              if url: break
+              time.sleep(10)
+          assert valid(url), "No matching READY Preview for commit"
+          with open(os.environ["GITHUB_ENV"],"a") as out: out.write("PREVIEW_URL="+url+"\n")
+          PY
+      - name: Unauthenticated MCP must reject requests
+        run: |
+          python - <<'PY'
+          import os, urllib.request, urllib.error
+          url=os.environ["PREVIEW_URL"]+"/mcp"
+          req=urllib.request.Request(url,method="POST",data=b'{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}',headers={"Content-Type":"application/json","Accept":"application/json, text/event-stream"})
+          try:
+              urllib.request.urlopen(req,timeout=15)
+              raise AssertionError("MCP accepted unauthenticated request")
+          except urllib.error.HTTPError as error:
+              assert error.code==401, f"Expected 401, got {error.code}"
+              print("Unauthenticated MCP 401 PASS")
+          PY
+      - name: Official MCP client with GitHub workload identity
+        run: |
+          python - <<'PY'
+          import asyncio, json, os, re, urllib.request
+          from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *args, **kwargs):
+                  return None
+          def workload_token(audience):
+              u=urlsplit(os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"])
+              assert u.scheme=="https" and u.hostname and u.hostname.endswith(".actions.githubusercontent.com")
+              assert not u.username and not u.password and not u.port and not u.fragment
+              query=[(k,v) for k,v in parse_qsl(u.query) if k!="audience"]
+              url=urlunsplit(u._replace(query=urlencode(query+[("audience",audience)])))
+              req=urllib.request.Request(url,headers={"Authorization":"Bearer "+os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]})
+              with urllib.request.build_opener(NoRedirect()).open(req,timeout=10) as r:
+                  token=json.load(r)["value"]
+              assert len(token)<=12000 and re.fullmatch(r"[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+",token)
+              print("::add-mask::"+token,flush=True)
+              return token
+          import httpx
+          from mcp import ClientSession
+          from mcp.client.streamable_http import streamablehttp_client
+          def no_redirects(headers=None, timeout=None, auth=None):
+              return httpx.AsyncClient(headers=headers, timeout=timeout, auth=auth, follow_redirects=False, trust_env=False)
+          async def main():
+              url = urlsplit(os.environ["PREVIEW_URL"])
+              assert url.scheme == "https" and url.hostname and url.hostname.startswith("go-irl-1-1-") and url.hostname.endswith("-vitvolny26-5251s-projects.vercel.app")
+              assert not url.username and not url.password and not url.port and not url.query and not url.fragment and url.path in ("", "/")
+              endpoint=f"https://{url.hostname}/mcp"
+              token=workload_token(endpoint)
+              async with streamablehttp_client(endpoint, headers={"Authorization": "Bearer "+token, "X-Go-IRL-CI":"1"}, httpx_client_factory=no_redirects, timeout=20) as (read, write, _):
+                  async with ClientSession(read, write) as session:
+                      await session.initialize()
+                      expected = {"list_cities", "list_movies", "list_screenings", "list_events", "search_catalog", "list_services", "list_activities", "list_offers"}
+                      listed = await session.list_tools()
+                      assert {t.name for t in listed.tools} == expected
+                      for name in sorted(expected):
+                          args = {"language": "cs"} if name == "list_cities" else {"city": "olomouc", "language": "cs", "limit": 2}
+                          result = await session.call_tool(name, args)
+                          assert not result.isError and isinstance(result.structuredContent,dict), name
+                          data=result.structuredContent
+                          if name == "search_catalog":
+                              assert all(isinstance(data.get(k,{}).get("data"),list) for k in ("movies","events")), name
+                          else:
+                              assert isinstance(data.get("data"),list), name
+                              if name == "list_cities":
+                                  assert any(row.get("id")=="olomouc" for row in data["data"]), name
+                          print(name, "PASS")
+          asyncio.run(main())
+          PY

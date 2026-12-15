@@ -252,4 +252,36 @@ describe("production provider webhook boundary", () => {
     expect(completeProviderInboundEvent).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it("rejects a tampered signed body before claiming an event", async () => {
+    const original = '{"object":"page"}';
+    const signature = "sha256=" + createHmac("sha256", "test-app-secret").update(original).digest("hex");
+    const response = await handleProviderWebhook("messenger", new Request("https://example.test/webhook", {
+      method: "POST", body: original + " ", headers: { "x-hub-signature-256": signature },
+    }));
+    expect(response.status).toBe(401);
+    expect(claimProviderInboundEvent).not.toHaveBeenCalled();
+  });
+  it("rejects signed malformed JSON before claiming an event", async () => {
+    const body = "{";
+    const signature = "sha256=" + createHmac("sha256", "test-app-secret").update(body).digest("hex");
+    const response = await handleProviderWebhook("messenger", new Request("https://example.test/webhook", {
+      method: "POST", body, headers: { "x-hub-signature-256": signature },
+    }));
+    expect(response.status).toBe(400);
+    expect(claimProviderInboundEvent).not.toHaveBeenCalled();
+  });
+  it("rejects oversized declared and actual bodies before claiming an event", async () => {
+    for (const request of [
+      new Request("https://example.test/webhook", { method: "POST", body: "{}", headers: { "content-length": "1048577" } }),
+      new Request("https://example.test/webhook", { method: "POST", body: "x".repeat(1048577) }),
+    ]) {
+      expect((await handleProviderWebhook("messenger", request)).status).toBe(413);
+    }
+    expect(claimProviderInboundEvent).not.toHaveBeenCalled();
+  });
+  it("rejects unsupported methods before claiming an event", async () => {
+    expect((await handleProviderWebhook("messenger", new Request("https://example.test/webhook", { method: "PUT" }))).status).toBe(405);
+    expect(claimProviderInboundEvent).not.toHaveBeenCalled();
+  });
 });

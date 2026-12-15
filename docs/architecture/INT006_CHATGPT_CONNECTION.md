@@ -1,0 +1,3 @@
+# INT006 — ChatGPT connection preparation
+
+Use a READY preview HTTPS /mcp endpoint in ChatGPT developer mode (where available). Create a private development plugin with no authentication for the public read-only catalog only. Verify discovery of five tools, Czech/English/Russian/Ukrainian/Polish/Slovak queries, empty results, truncation, error handling and links. Do not submit or publish before approval. INT004 owns private identity and OAuth. Official guide: https://developers.openai.com/plugins/deploy/connect-chatgpt . Before release verify official MCP SDK client interoperability, exact-head CI, distributed rate limiting or approved edge protection, privacy policy and submission requirements. Per-instance limiter is not a global quota. No production changes.

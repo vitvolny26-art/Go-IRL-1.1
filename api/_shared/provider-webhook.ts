@@ -242,13 +242,36 @@ export async function handleProviderWebhook(provider: MessagingProvider, request
   }
 
   if (request.method !== "POST") return jsonResponse({ error: "method_not_allowed" }, 405);
-  const rawBody = await request.text();
+  const maxBytes = 1024 * 1024;
+  const declared = request.headers.get("content-length");
+  if (declared !== null && (!/^\d+$/.test(declared) || Number(declared) > maxBytes)) return jsonResponse({ error: "payload_too_large" }, 413);
+  const reader = request.body?.getReader();
+  const decoder = new TextDecoder();
+  let rawBody = "";
+  let size = 0;
+  if (reader) {
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        size += value.byteLength;
+        if (size > maxBytes) {
+          void reader.cancel().catch(() => {});
+          return jsonResponse({ error: "payload_too_large" }, 413);
+        }
+        rawBody += decoder.decode(value, { stream: true });
+      }
+      rawBody += decoder.decode();
+    } finally { reader.releaseLock(); }
+  }
   const signature = request.headers.get("x-hub-signature-256") || "";
-  if (!await verifyMetaSignature(rawBody, signature, providerSecret(
-    provider,
-    "INSTAGRAM_APP_SECRET",
-    "META_APP_SECRET",
-  ))) {
+  let secret: string;
+  try {
+    secret = providerSecret(provider, "INSTAGRAM_APP_SECRET", "META_APP_SECRET");
+  } catch {
+    return jsonResponse({ error: "webhook_unavailable" }, 503);
+  }
+  if (!await verifyMetaSignature(rawBody, signature, secret)) {
     return jsonResponse({ error: "invalid_signature" }, 401);
   }
 
