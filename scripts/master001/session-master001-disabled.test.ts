@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { afterEach, expect, test, vi } from "vitest";
-import { handleAdminSession } from "./session";
+import { handleAdminSession } from "../../api/admin/session.js";
 
 const pools = vi.hoisted(() => ({opened:vi.fn(() => { throw Error("database may not be opened"); })}));
 vi.mock("pg",() => ({Pool:pools.opened}));
