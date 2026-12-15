@@ -2,7 +2,8 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "git": {
     "deploymentEnabled": {
-      "dev/master001-cabinet-dormant": false
+      "dev/master001-cabinet-dormant": false,
+      "dev/master001-vercel-hobby-fix": false
     }
   },
   "buildCommand": "pnpm run build",
