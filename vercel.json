@@ -42,11 +42,15 @@
     },
     {
       "source": "/api/cinema/approval/run",
-      "destination": "/api/cinema/approval?mode=run"
+      "destination": "/api/cinema?route=approval&mode=run"
+    },
+    {
+      "source": "/api/cinema/approval/preview",
+      "destination": "/api/cinema?route=approval&mode=preview"
     },
     {
       "source": "/api/cinema/approval/decision",
-      "destination": "/api/cinema/approval?mode=decision"
+      "destination": "/api/cinema?route=approval&mode=decision"
     },
     {
       "source": "/:alias([A-Za-z]{3}[0-9]{6}_[a-z]{1,2})/:language(ru|uk|cs|en)",
