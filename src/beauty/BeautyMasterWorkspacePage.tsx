@@ -1,5 +1,6 @@
 import { ArrowLeft, Save, Settings2, Sparkles, Zap } from "lucide-react";
 import { AppHeader } from "../components/AppHeader";
+import { getCurrentAuthIdentity, isBrowserMockMode } from "../authSession";
 import { getTranslation } from "../i18n";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useAppStore } from "../store";
@@ -15,6 +16,7 @@ import { getBeautyShareCardGeneratedBatch } from "./beautyShareCardBatchCache";
 import { buildBeautyShareCardFingerprint } from "./beautyShareCardModel";
 import { clearBeautyWorkspaceDraft, hasBeautyWorkspaceDraft, loadBeautyWorkspace, saveBeautyWorkspace, saveBeautyWorkspaceDraft } from "./beautyWorkspaceStorage";
 import { canShowBeautyWorkspaceEntry } from "./servicesRoleNavigation";
+import { resolveBeautyWorkspacePersistenceView } from "./beautyWorkspacePersistenceView";
 import "./beauty-setup.css";
 import "./beauty-multilingual-editor.css";
 import "./beauty-master-mobile-nav.css";
@@ -78,6 +80,7 @@ export function BeautyMasterWorkspacePage() {
   const [saveBusy, setSaveBusy] = useState(false);
   const [saveDirty, setSaveDirty] = useState(false);
   const [saveError, setSaveError] = useState("");
+  const [loadError, setLoadError] = useState("");
   const [publicationBusy, setPublicationBusy] = useState(false);
   const [publicationError, setPublicationError] = useState("");
   const workspaceRevisionRef = useRef(0);
@@ -93,6 +96,7 @@ export function BeautyMasterWorkspacePage() {
           setSaveDirty(dirty);
         }
       })
+      .catch((error: unknown) => { if (active) setLoadError(error instanceof Error ? error.message : "Workspace load failed"); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [language]);
@@ -102,6 +106,17 @@ export function BeautyMasterWorkspacePage() {
     void saveBeautyWorkspaceDraft(workspace).catch(() => undefined);
   }, [loading, saveDirty, workspace]);
 
+  const identity = getCurrentAuthIdentity();
+  const serverMode = !isBrowserMockMode() && userRole === "professional" && (identity?.source === "trusted-telegram" || identity?.source === "trusted-provider");
+  const persistence = resolveBeautyWorkspacePersistenceView(serverMode ? "server" : "local", saveDirty, saveBusy || publicationBusy, Boolean(saveError || publicationError || loadError));
+  const statusLabels: Record<Language, Record<typeof persistence.status, string>> = {
+    ru: { "local-only": "Только на этом устройстве", pending: "Есть несохранённый черновик", syncing: "Синхронизация…", error: "Ошибка сохранения или загрузки", synced: "Сохранено на сервере" },
+    uk: { "local-only": "Лише на цьому пристрої", pending: "Є незбережена чернетка", syncing: "Синхронізація…", error: "Помилка збереження або завантаження", synced: "Збережено на сервері" },
+    cs: { "local-only": "Pouze na tomto zařízení", pending: "Neuložený koncept", syncing: "Synchronizace…", error: "Chyba ukládání nebo načítání", synced: "Uloženo na serveru" },
+    en: { "local-only": "On this device only", pending: "Unsaved draft", syncing: "Syncing…", error: "Save or load failed", synced: "Saved on server" },
+    pl: { "local-only": "Tylko na tym urządzeniu", pending: "Niezapisany szkic", syncing: "Synchronizacja…", error: "Błąd zapisu lub odczytu", synced: "Zapisano na serwerze" },
+    sk: { "local-only": "Iba na tomto zariadení", pending: "Neuložený koncept", syncing: "Synchronizácia…", error: "Chyba uloženia alebo načítania", synced: "Uložené na serveri" },
+  };
   if (!canShowBeautyWorkspaceEntry(userRole)) return null;
   if (loading) return <main className="beauty-shell beauty-workspace-shell"><div className="beauty-loading">{loadingCopy[language]}</div></main>;
 
@@ -222,6 +237,8 @@ export function BeautyMasterWorkspacePage() {
       </div>}
     />
     <main className="beauty-shell beauty-workspace-shell" data-service-specialization={presentation.specialization} data-beauty-master-route="/services/beauty/master">
+      <div role="status" aria-live="polite" data-beauty-storage-mode={persistence.mode} data-beauty-sync-status={persistence.status} style={{ padding: "8px 16px" }}>{statusLabels[language][persistence.status]}{userRole === "admin" ? " · Admin preview (local only)" : ""}</div>
+      {loadError && <div className="beauty-error" role="alert">{loadError}</div>}
       {saveError && <div className="beauty-error" role="alert">{saveError}</div>}
       <section className="beauty-workspace-page">
         <nav className="beauty-domain-rail" aria-label="GO IRL domains">
