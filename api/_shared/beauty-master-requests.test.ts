@@ -18,7 +18,7 @@ const valid = {
 describe("beauty master requests n8n bridge", () => {
   it("forwards only the existing bearer and normalizes the allow-listed response", async () => {
     const fetcher = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
-      expect(String(url)).toBe("https://n8n.realitka.pp.ua/webhook/7bca641f-556d-4d2a-a399-7a01d6f83397/grooming018-beauty-master-requests");
+      expect(String(url)).toBe("https://n8n.go-irl.fun/webhook/grooming018-beauty-master-requests");
       expect(init?.headers).toMatchObject({ authorization: "Bearer trusted-jwt" });
       return new Response(JSON.stringify({ requests: [valid, { ...valid, status: "rejected" }, { requestId: "bad" }] }), {
         status: 200,
@@ -39,6 +39,17 @@ describe("beauty master requests n8n bridge", () => {
     const workflow = JSON.parse(
       readFileSync(new URL("../../n8n/workflows/grooming018-beauty-master-requests.json", import.meta.url), "utf8"),
     );
+    const trigger = workflow.nodes.find((node: { name: string }) => node.name === "Master Requests Webhook");
+    expect(trigger?.parameters).toMatchObject({
+      httpMethod: "POST",
+      path: "grooming018-beauty-master-requests",
+    });
+    expect(workflow.settings).toMatchObject({
+      saveDataErrorExecution: "none",
+      saveDataSuccessExecution: "none",
+      saveManualExecutions: false,
+      saveExecutionProgress: false,
+    });
     const verify = workflow.nodes.find((node: { name: string }) => node.name === "Verify GO IRL Admin Session");
     const sheets = workflow.nodes.find((node: { name: string }) => node.name === "Read Beauty Master Requests");
     const failure = workflow.nodes.find((node: { name: string }) => node.name === "Respond Upstream Failure");

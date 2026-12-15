@@ -3,7 +3,8 @@
   "git": {
     "deploymentEnabled": {
       "dev/master001-cabinet-dormant": false,
-      "dev/master001-vercel-hobby-fix": false
+      "dev/master001-vercel-hobby-fix": false,
+      "dev/grooming018-intake-webhook-route": false
     }
   },
   "buildCommand": "pnpm run build",
