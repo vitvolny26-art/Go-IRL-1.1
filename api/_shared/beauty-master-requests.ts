@@ -8,7 +8,7 @@ export { GoogleSheetsMasterRequestStore } from "./google-sheets-master-request-s
 
 type N8nResponse = { requests?: unknown[] };
 
-const endpoint = "https://n8n.realitka.pp.ua/webhook/7bca641f-556d-4d2a-a399-7a01d6f83397/grooming018-beauty-master-requests";
+const endpoint = "https://n8n.go-irl.fun/webhook/grooming018-beauty-master-requests";
 
 export async function fetchBeautyMasterRequests(
   authorization: string,
