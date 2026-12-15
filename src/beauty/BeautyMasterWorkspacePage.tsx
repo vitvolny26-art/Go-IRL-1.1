@@ -117,6 +117,16 @@ export function BeautyMasterWorkspacePage() {
     pl: { "local-only": "Tylko na tym urządzeniu", pending: "Niezapisany szkic", syncing: "Synchronizacja…", error: "Błąd zapisu lub odczytu", synced: "Zapisano na serwerze" },
     sk: { "local-only": "Iba na tomto zariadení", pending: "Neuložený koncept", syncing: "Synchronizácia…", error: "Chyba uloženia alebo načítania", synced: "Uložené na serveri" },
   };
+  useEffect(() => {
+    if (!saveDirty) return;
+    const warnBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warnBeforeUnload);
+    return () => window.removeEventListener("beforeunload", warnBeforeUnload);
+  }, [saveDirty]);
+
   if (!canShowBeautyWorkspaceEntry(userRole)) return null;
   if (loading) return <main className="beauty-shell beauty-workspace-shell"><div className="beauty-loading">{loadingCopy[language]}</div></main>;
 
