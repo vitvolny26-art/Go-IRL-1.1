@@ -97,6 +97,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TARGET_SHA: ${{ steps.target.outputs.sha }}
           TARGET_WORKFLOW: ${{ steps.target.outputs.workflow }}
+          APPROVAL_COMMENT_ID: ${{ github.event.comment.id }}
         run: |
           set -euo pipefail
           case "$TARGET_WORKFLOW" in
@@ -106,7 +107,11 @@ jobs:
               exit 1
               ;;
           esac
+          args=()
+          if [[ "$TARGET_WORKFLOW" == vps-deploy.yml ]]; then
+            [[ "$APPROVAL_COMMENT_ID" =~ ^[1-9][0-9]*$ ]]
+            args+=(-f "approval_comment_id=$APPROVAL_COMMENT_ID")
+          fi
           gh workflow run "$TARGET_WORKFLOW" \
             --repo "$GITHUB_REPOSITORY" \
-            --ref main \
-            -f commit_sha="$TARGET_SHA"
+            --ref main -f commit_sha="$TARGET_SHA" "${args[@]}"
