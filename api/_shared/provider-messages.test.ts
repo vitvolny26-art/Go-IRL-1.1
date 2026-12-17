@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sendProviderInvitation } from "./provider-messages.js";
 
 const httpsRequestMock = vi.hoisted(() => vi.fn());
@@ -24,6 +24,9 @@ const event = {
 };
 
 describe("provider message endpoints", () => {
+  beforeEach(() => {
+    runtimeEnv.VERCEL_ENV = "production";
+  });
   afterEach(() => {
     delete runtimeEnv.INSTAGRAM_API_MODE;
     delete runtimeEnv.INSTAGRAM_ACCOUNT_ID;
@@ -69,7 +72,7 @@ describe("provider message endpoints", () => {
     });
   };
 
-  it("keeps preview invitation actions on the current preview deployment", async () => {
+  it("blocks preview invitation actions without explicit TEST isolation", async () => {
     runtimeEnv.INSTAGRAM_API_MODE = "instagram_login";
     runtimeEnv.INSTAGRAM_ACCESS_TOKEN = "secret-token";
     runtimeEnv.META_APP_SECRET = "meta-app-secret";
@@ -80,13 +83,9 @@ describe("provider message endpoints", () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response("{}", { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
 
-    await sendProviderInvitation("instagram", "1234567890123456", event);
-
-    const request = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)) as {
-      message?: { attachment?: { payload?: { elements?: Array<{ default_action?: { url?: string } }> } } };
-    };
-    expect(request.message?.attachment?.payload?.elements?.[0]?.default_action?.url)
-      .toContain("https://go-irl-preview.vercel.app/api/meta/event-preview");
+    await expect(sendProviderInvitation("instagram", "1234567890123456", event))
+      .rejects.toThrow("preview_external_action_blocked:instagram_send");
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("attaches public event and portable calendar actions to the signed GO IRL card", async () => {
