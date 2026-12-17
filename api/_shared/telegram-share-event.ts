@@ -63,6 +63,7 @@ type LoadTrustedTelegramEventCardOptions = {
 };
 
 export const resolveShareEventDatabaseConfig = (env = readEnv) => {
+  if (readEnv("VERCEL_ENV") === "preview") throw new Error("preview_share_event_database_disabled");
   const url = env("SUPABASE_URL") || env("VITE_SUPABASE_URL");
   const key = env("SUPABASE_SERVICE_ROLE_KEY") || env("VITE_SUPABASE_PUBLISHABLE_KEY");
   if (!url) throw new Error("missing_environment:SUPABASE_URL");

@@ -1,3 +1,4 @@
+import { assertPreviewMetaTransport } from "../../api/_shared/preview-meta-transport-guard.js";
 import { loadTrustedTelegramEventCard } from "../../api/_shared/telegram-share-event.js";
 import { createTelegramShareCardToken } from "../../api/_shared/telegram-share-card-token.js";
 import { buildTelegramActivityInviteUrl } from "../invitationLink.js";
@@ -136,6 +137,9 @@ export class EventNotificationDispatcher {
         if (delivery.provider === "instagram") { const config = this.options.instagram; if (!config) return { status: "cancelled", reason: "instagram_not_configured" }; url = config.apiMode === "instagram_login" ? `https://graph.instagram.com/${this.options.graphVersion}/me/messages` : `https://graph.facebook.com/${this.options.graphVersion}/${config.accountId}/messages`; token = config.accessToken; body = { recipient: { id: delivery.recipientId }, message: { text: deliveryText } }; }
         else { const config = this.options.messenger; if (!config) return { status: "cancelled", reason: "messenger_not_configured" }; url = `https://graph.facebook.com/${this.options.graphVersion}/${config.pageId}/messages`; token = config.accessToken; body = { messaging_type: "RESPONSE", recipient: { id: delivery.recipientId }, message: { text: deliveryText } }; }
       }
+    }
+    if (delivery.provider === "instagram" || delivery.provider === "messenger" || delivery.provider === "whatsapp") {
+      assertPreviewMetaTransport(delivery.provider, url, token, delivery.recipientId);
     }
     let response = await this.fetchImpl(url, { method: "POST", headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
     let payload = await response.json() as ApiPayload;
