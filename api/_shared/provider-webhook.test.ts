@@ -97,6 +97,7 @@ describe("production provider webhook boundary", () => {
   });
 
   beforeEach(() => {
+    runtimeEnv.VERCEL_ENV = "production";
     runtimeEnv.META_VERIFY_TOKEN = "test-verify-token";
     runtimeEnv.META_APP_SECRET = "test-app-secret";
     vi.mocked(claimProviderInboundEvent).mockReset().mockResolvedValue({
@@ -108,6 +109,7 @@ describe("production provider webhook boundary", () => {
   });
 
   afterEach(() => {
+    delete runtimeEnv.VERCEL_ENV;
     delete runtimeEnv.META_VERIFY_TOKEN;
     delete runtimeEnv.META_APP_SECRET;
     delete runtimeEnv.INSTAGRAM_VERIFY_TOKEN;
