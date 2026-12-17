@@ -1,4 +1,5 @@
 import { requireEnv } from "./env.js";
+import { assertPreviewExternalActionAllowed } from "./preview-external-action-guard.js";
 
 export type InstagramFeedImageInput = {
   imageUrl: string;
@@ -120,6 +121,7 @@ export async function publishInstagramFeedImage({
   imageUrl,
   caption,
 }: InstagramFeedImageInput): Promise<InstagramFeedImageResult> {
+  assertPreviewExternalActionAllowed("instagram_publish");
   const publicImageUrl = requireHttpsImageUrl(imageUrl);
   const version = requireEnv("META_GRAPH_VERSION");
   const accountId = requireEnv("INSTAGRAM_PUBLISH_ACCOUNT_ID");
