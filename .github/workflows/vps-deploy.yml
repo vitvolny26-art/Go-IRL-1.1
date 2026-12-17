@@ -10,7 +10,7 @@ on:
     inputs:
       commit_sha:
         description: Exact merged main SHA to deploy
-        required: false
+        required: true
         type: string
 
 permissions:
@@ -25,14 +25,31 @@ jobs:
   wait-for-ci:
     name: Wait for CI to pass
     runs-on: ubuntu-latest
-    if: github.event_name == 'push'
     timeout-minutes: 30
+    outputs:
+      commit_sha: ${{ steps.ci.outputs.commit_sha }}
     steps:
       - name: Wait for CI workflow to complete
+        id: ci
         uses: actions/github-script@v7
         with:
           script: |
-            const targetSha = context.sha;
+            if (context.ref !== 'refs/heads/main' || !['push', 'workflow_dispatch'].includes(context.eventName)) {
+              throw new Error('BLOCKED: deployment requires a main push or main workflow dispatch');
+            }
+            const targetSha = context.eventName === 'workflow_dispatch'
+              ? context.payload.inputs?.commit_sha
+              : context.sha;
+            if (typeof targetSha !== 'string' || !/^[0-9a-f]{40}$/.test(targetSha)) {
+              throw new Error('BLOCKED: exact 40-character lowercase commit SHA required');
+            }
+            const verifyCurrentMain = async () => {
+              const branch = await github.rest.repos.getBranch({ ...context.repo, branch: 'main' });
+              if (branch.data.commit.sha !== targetSha) {
+                throw new Error('BLOCKED: requested SHA is not current main');
+              }
+            };
+            await verifyCurrentMain();
             const maxWaitMs = 25 * 60 * 1000;
             const checkInterval = 10000;
             const startTime = Date.now();
@@ -43,17 +60,24 @@ jobs:
                 repo: context.repo.repo,
                 workflow_id: 'ci.yml',
                 head_sha: targetSha,
-                status: 'completed',
+                branch: 'main',
+                event: 'push',
                 per_page: 1
               });
 
               if (runs.data.workflow_runs.length > 0) {
                 const run = runs.data.workflow_runs[0];
-                if (run.conclusion === 'success') {
-                  console.log(`✓ CI workflow passed: ${run.html_url}`);
+                if (run.head_sha !== targetSha || run.head_branch !== 'main' || run.event !== 'push') {
+                  throw new Error('BLOCKED: CI run does not match exact main push SHA');
+                }
+                if (run.status === 'completed') {
+                  if (run.conclusion !== 'success') {
+                    throw new Error(`BLOCKED: exact-main CI ${run.conclusion}: ${run.html_url}`);
+                  }
+                  await verifyCurrentMain();
+                  core.setOutput('commit_sha', targetSha);
+                  console.log(`✓ Exact-main push CI passed: ${run.html_url}`);
                   return;
-                } else if (run.conclusion === 'failure') {
-                  throw new Error(`✗ CI workflow failed: ${run.html_url}`);
                 }
               }
 
@@ -66,7 +90,7 @@ jobs:
   deploy:
     name: Deploy to production VPS (self-hosted)
     needs: wait-for-ci
-    if: always() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && needs.wait-for-ci.result == 'success'))
+    if: needs.wait-for-ci.result == 'success'
     runs-on: [self-hosted, Linux, X64, goirl]
     environment: production
     timeout-minutes: 30
@@ -74,12 +98,11 @@ jobs:
       - name: Resolve commit SHA
         id: sha
         shell: bash
+        env:
+          SHA: ${{ needs.wait-for-ci.outputs.commit_sha }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            SHA="${{ github.event.inputs.commit_sha }}"
-          else
-            SHA="${{ github.sha }}"
-          fi
+          set -euo pipefail
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]]
           echo "commit_sha=$SHA" >> "$GITHUB_OUTPUT"
           echo "Deploying SHA: $SHA"
 

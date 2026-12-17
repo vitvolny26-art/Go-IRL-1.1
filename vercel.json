@@ -4,7 +4,8 @@
     "deploymentEnabled": {
       "dev/master001-cabinet-dormant": false,
       "dev/master001-vercel-hobby-fix": false,
-      "dev/grooming018-intake-webhook-route": false
+      "dev/grooming018-intake-webhook-route": false,
+      "int012/vps-ci-gate-20261217": false
     }
   },
   "buildCommand": "pnpm run build",
