@@ -1,4 +1,6 @@
 import type { Language } from "../types";
+import { beautyWorkspaceScopedKeys, type BeautyWorkspaceScope } from "./beautyWorkspaceAccountScope";
+import { assertBeautyWorkspaceScope, captureBeautyWorkspaceScope } from "./beautyWorkspaceAccountSession";
 import {
   BEAUTY_SCHEMA_VERSION,
   createDefaultBeautyWorkspace,
@@ -8,7 +10,7 @@ import {
 
 const databaseName = "go-irl-beauty";
 const storeName = "workspace";
-const workspaceKey = "primary";
+const workspaceKey = "primary"; // Historical unowned key: intentionally never read or migrated.
 const recoveryStorageKey = "go-irl-beauty-workspace-v2";
 const draftStateKey = "draft-state";
 const draftStateRecoveryStorageKey = "go-irl-beauty-workspace-draft-v1";
@@ -31,24 +33,28 @@ const openDatabase = (): Promise<IDBDatabase> => new Promise((resolve, reject) =
   request.onerror = () => reject(request.error || new Error("Beauty IndexedDB is unavailable."));
 });
 
-const runTransaction = async <T>(mode: IDBTransactionMode, operation: (store: IDBObjectStore) => IDBRequest<T>) => {
+const runTransaction = async <T>(mode: IDBTransactionMode, operation: (store: IDBObjectStore) => IDBRequest<T>, scope: BeautyWorkspaceScope) => {
+  assertBeautyWorkspaceScope(scope);
   const database = await openDatabase();
   try {
-    return await new Promise<T>((resolve, reject) => {
+    const result = await new Promise<T>((resolve, reject) => {
+      assertBeautyWorkspaceScope(scope);
       const transaction = database.transaction(storeName, mode);
       const request = operation(transaction.objectStore(storeName));
-      request.onsuccess = () => resolve(request.result);
+      transaction.oncomplete = () => resolve(request.result);
       request.onerror = () => reject(request.error || new Error("Beauty workspace operation failed."));
       transaction.onabort = () => reject(transaction.error || new Error("Beauty workspace transaction was aborted."));
     });
+    assertBeautyWorkspaceScope(scope);
+    return result;
   } finally {
     database.close();
   }
 };
 
-const readRecoverySnapshot = (language: Language): BeautyWorkspace | undefined => {
+const readRecoverySnapshot = (language: Language, key: string): BeautyWorkspace | undefined => {
   try {
-    const parsed = JSON.parse(localStorage.getItem(recoveryStorageKey) || "null") as unknown;
+    const parsed = JSON.parse(localStorage.getItem(key) || "null") as unknown;
     return upgradeBeautyWorkspace(parsed, language);
   } catch {
     return undefined;
@@ -61,29 +67,43 @@ const newestWorkspace = (first?: BeautyWorkspace, second?: BeautyWorkspace) => {
   return first.updatedAt >= second.updatedAt ? first : second;
 };
 
-export const loadLocalBeautyWorkspace = async (language: Language = "en"): Promise<BeautyWorkspace> => {
-  const recovery = readRecoverySnapshot(language);
+export const loadLocalBeautyWorkspace = async (language: Language = "en", scope = captureBeautyWorkspaceScope()): Promise<BeautyWorkspace> => {
+  assertBeautyWorkspaceScope(scope);
+  const keys = beautyWorkspaceScopedKeys(scope);
+  const recovery = readRecoverySnapshot(language, keys.recovery);
   if (typeof indexedDB === "undefined") return recovery || createDefaultBeautyWorkspace(language);
-  const stored = await runTransaction<unknown>("readonly", (store) => store.get(workspaceKey));
+  const stored = await runTransaction<unknown>("readonly", (store) => store.get(keys.workspace), scope);
   const upgradedStored = upgradeBeautyWorkspace(stored, language);
   const workspace = newestWorkspace(upgradedStored, recovery) || createDefaultBeautyWorkspace(language);
   if (upgradedStored && (stored as { schemaVersion?: number } | undefined)?.schemaVersion !== BEAUTY_SCHEMA_VERSION) {
-    await saveLocalBeautyWorkspace(workspace);
+    await saveLocalBeautyWorkspace(workspace, scope);
   }
+  assertBeautyWorkspaceScope(scope);
   return workspace;
 };
 
-export const saveLocalBeautyWorkspace = async (workspace: BeautyWorkspace) => {
+export const saveLocalBeautyWorkspace = async (workspace: BeautyWorkspace, scope = captureBeautyWorkspaceScope()) => {
+  assertBeautyWorkspaceScope(scope);
+  const keys = beautyWorkspaceScopedKeys(scope);
   const snapshot = { ...workspace, schemaVersion: BEAUTY_SCHEMA_VERSION, updatedAt: new Date().toISOString() };
-  try {
-    localStorage.setItem(recoveryStorageKey, JSON.stringify(snapshot));
-  } catch {
-    // IndexedDB remains the primary store when synchronous recovery is unavailable.
-  }
-  if (typeof indexedDB === "undefined") return;
-  saveQueue = saveQueue
-    .catch(() => undefined)
-    .then(() => runTransaction<IDBValidKey>("readwrite", (store) => store.put(snapshot, workspaceKey)));
+  const saveRecovery = () => {
+    assertBeautyWorkspaceScope(scope);
+    try { localStorage.setItem(keys.recovery, JSON.stringify(snapshot)); }
+    catch { /* IndexedDB is the primary store. */ }
+  };
+  if (typeof indexedDB === "undefined") { saveRecovery(); return; }
+  saveQueue = saveQueue.catch(() => undefined).then(async () => {
+    assertBeautyWorkspaceScope(scope);
+    try {
+      await runTransaction<IDBValidKey>("readwrite", (store) => store.put(snapshot, keys.workspace), scope);
+    } catch (error) {
+      // Preserve recovery when IDB fails, never when the session has changed.
+      assertBeautyWorkspaceScope(scope);
+      saveRecovery();
+      throw error;
+    }
+    saveRecovery();
+  });
   await saveQueue;
 };
 
@@ -98,9 +118,9 @@ const normalizeDraftState = (value: unknown): BeautyWorkspaceDraftState | undefi
   };
 };
 
-const readRecoveryDraftState = () => {
+const readRecoveryDraftState = (key: string) => {
   try {
-    return normalizeDraftState(JSON.parse(localStorage.getItem(draftStateRecoveryStorageKey) || "null"));
+    return normalizeDraftState(JSON.parse(localStorage.getItem(key) || "null"));
   } catch {
     return undefined;
   }
@@ -112,23 +132,34 @@ const newestDraftState = (first?: BeautyWorkspaceDraftState, second?: BeautyWork
   return first.updatedAt >= second.updatedAt ? first : second;
 };
 
-export const loadLocalBeautyWorkspaceDraftState = async (): Promise<BeautyWorkspaceDraftState | undefined> => {
-  const recovery = readRecoveryDraftState();
+export const loadLocalBeautyWorkspaceDraftState = async (scope = captureBeautyWorkspaceScope()): Promise<BeautyWorkspaceDraftState | undefined> => {
+  assertBeautyWorkspaceScope(scope);
+  const keys = beautyWorkspaceScopedKeys(scope);
+  const recovery = readRecoveryDraftState(keys.draftRecovery);
   if (typeof indexedDB === "undefined") return recovery;
-  const stored = normalizeDraftState(await runTransaction<unknown>("readonly", (store) => store.get(draftStateKey)));
+  const stored = normalizeDraftState(await runTransaction<unknown>("readonly", (store) => store.get(keys.draft), scope));
   return newestDraftState(stored, recovery);
 };
 
-const writeLocalBeautyWorkspaceDraftState = async (dirty: boolean, baseUpdatedAt: string | null) => {
+const writeLocalBeautyWorkspaceDraftState = async (dirty: boolean, baseUpdatedAt: string | null, scope: BeautyWorkspaceScope) => {
+  assertBeautyWorkspaceScope(scope);
+  const keys = beautyWorkspaceScopedKeys(scope);
   const state: BeautyWorkspaceDraftState = { dirty, baseUpdatedAt, updatedAt: new Date().toISOString() };
-  try {
-    localStorage.setItem(draftStateRecoveryStorageKey, JSON.stringify(state));
-  } catch {
-    // IndexedDB remains the primary store when synchronous recovery is unavailable.
-  }
+  const saveRecovery = () => {
+    assertBeautyWorkspaceScope(scope);
+    try { localStorage.setItem(keys.draftRecovery, JSON.stringify(state)); }
+    catch { /* IndexedDB is the primary store. */ }
+  };
   if (typeof indexedDB !== "undefined") {
-    await runTransaction<IDBValidKey>("readwrite", (store) => store.put(state, draftStateKey));
+    try {
+      await runTransaction<IDBValidKey>("readwrite", (store) => store.put(state, keys.draft), scope);
+    } catch (error) {
+      assertBeautyWorkspaceScope(scope);
+      saveRecovery();
+      throw error;
+    }
   }
+  saveRecovery();
   return state;
 };
 
@@ -138,36 +169,40 @@ const enqueueDraftStateMutation = <T>(mutation: () => Promise<T>): Promise<T> =>
   return queued;
 };
 
-export const markLocalBeautyWorkspaceDraft = (baseUpdatedAt: string | null) =>
+export const markLocalBeautyWorkspaceDraft = (baseUpdatedAt: string | null, scope = captureBeautyWorkspaceScope()) =>
   enqueueDraftStateMutation(async () => {
-    const current = await loadLocalBeautyWorkspaceDraftState();
-    return current?.dirty ? current : writeLocalBeautyWorkspaceDraftState(true, baseUpdatedAt);
+    const current = await loadLocalBeautyWorkspaceDraftState(scope);
+    return current?.dirty ? current : writeLocalBeautyWorkspaceDraftState(true, baseUpdatedAt, scope);
   });
 
-export const rebaseLocalBeautyWorkspaceDraft = (baseUpdatedAt: string | null) =>
+export const rebaseLocalBeautyWorkspaceDraft = (baseUpdatedAt: string | null, scope = captureBeautyWorkspaceScope()) =>
   enqueueDraftStateMutation(async () => {
-    const current = await loadLocalBeautyWorkspaceDraftState();
-    return current?.dirty ? writeLocalBeautyWorkspaceDraftState(true, baseUpdatedAt) : current;
+    const current = await loadLocalBeautyWorkspaceDraftState(scope);
+    return current?.dirty ? writeLocalBeautyWorkspaceDraftState(true, baseUpdatedAt, scope) : current;
   });
 
-export const clearLocalBeautyWorkspaceDraft = () =>
-  enqueueDraftStateMutation(() => writeLocalBeautyWorkspaceDraftState(false, null));
+export const clearLocalBeautyWorkspaceDraft = (scope = captureBeautyWorkspaceScope()) =>
+  enqueueDraftStateMutation(() => writeLocalBeautyWorkspaceDraftState(false, null, scope));
 
-export const hasLocalBeautyWorkspaceDraft = async () =>
-  Boolean((await loadLocalBeautyWorkspaceDraftState())?.dirty);
+export const hasLocalBeautyWorkspaceDraft = async (scope = captureBeautyWorkspaceScope()) =>
+  Boolean((await loadLocalBeautyWorkspaceDraftState(scope))?.dirty);
 
-export const resetLocalBeautyWorkspace = async () => {
+export const resetLocalBeautyWorkspace = async (scope = captureBeautyWorkspaceScope()) => {
+  assertBeautyWorkspaceScope(scope);
+  const keys = beautyWorkspaceScopedKeys(scope);
+  // Wait for earlier writes before removing recovery data, otherwise they can resurrect it.
+  await saveQueue.catch(() => undefined);
+  await draftStateQueue.catch(() => undefined);
+  assertBeautyWorkspaceScope(scope);
   try {
-    localStorage.removeItem(recoveryStorageKey);
-    localStorage.removeItem(draftStateRecoveryStorageKey);
+    localStorage.removeItem(keys.recovery);
+    localStorage.removeItem(keys.draftRecovery);
   } catch {
     // Continue with IndexedDB reset when localStorage is unavailable.
   }
   if (typeof indexedDB === "undefined") return;
-  await saveQueue;
-  await draftStateQueue;
-  await runTransaction<undefined>("readwrite", (store) => store.delete(workspaceKey));
-  await runTransaction<undefined>("readwrite", (store) => store.delete(draftStateKey));
+  await runTransaction<undefined>("readwrite", (store) => store.delete(keys.workspace), scope);
+  await runTransaction<undefined>("readwrite", (store) => store.delete(keys.draft), scope);
 };
 
 export const beautyStorageMetadata = {

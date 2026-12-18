@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Ban, BellDot, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, CreditCard, House, MessageCircle, Plus, Scissors, UserRound, X, type LucideIcon } from "lucide-react";
+import type { BeautyWorkspaceScope } from "./beautyWorkspaceAccountScope";
+import { assertBeautyWorkspaceScope } from "./beautyWorkspaceAccountSession";
 import { useAppStore } from "../store";
 import { BeautyBookingConfirmationModeControl } from "./BeautyBookingConfirmationModeControl";
 import type { Language } from "../types";
@@ -42,8 +44,11 @@ type TimeBlock = { id: string; date: string; time: string; label: string };
 type PilotData = { appointments: Appointment[]; blocks: TimeBlock[] };
 type View = "overview" | "requests" | "appointments" | "page" | "business-card";
 
-const pilotKey = "go-irl-beauty-pilot-v1";
-export const resetBeautyPilotWorkspace = () => localStorage.removeItem(pilotKey);
+const pilotKey = (scope: BeautyWorkspaceScope) => `go-irl-beauty-pilot-v1:${scope.key}`;
+export const resetBeautyPilotWorkspace = (scope: BeautyWorkspaceScope) => {
+  assertBeautyWorkspaceScope(scope);
+  localStorage.removeItem(pilotKey(scope));
+};
 const today = () => new Date().toISOString().slice(0, 10);
 const uid = () => crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`;
 const appointmentKey = (item: Appointment) => `${item.date}T${item.time}`;
@@ -84,9 +89,9 @@ const initialData = (language: Language): PilotData => ({
   ],
   blocks: [{ id: uid(), date: today(), time: "12:00", label: beautyWorkspaceCopy[language].seedLunch }],
 });
-const load = (language: Language): PilotData => {
+const load = (language: Language, scope: BeautyWorkspaceScope): PilotData => {
   try {
-    const value = JSON.parse(localStorage.getItem(pilotKey) || "null") as PilotData | null;
+    const value = JSON.parse(localStorage.getItem(pilotKey(scope)) || "null") as PilotData | null;
     return value?.appointments && value?.blocks ? value : initialData(language);
   } catch { return initialData(language); }
 };
@@ -114,6 +119,7 @@ const bookingAppointment = (
 });
 
 type BeautyPilotWorkspaceProps = {
+  scope: BeautyWorkspaceScope;
   setup: BeautyWorkspace;
   onEdit: () => void;
   onPublicationToggle?: () => void;
@@ -124,11 +130,11 @@ type BeautyPilotWorkspaceProps = {
   businessCardEditor?: ReactNode;
 };
 
-export function BeautyPilotWorkspace({ setup, onEdit, onPublicationToggle, publicationBusy = false, publicationError = "", publicationActionLabel = "", pageEditor, businessCardEditor }: BeautyPilotWorkspaceProps) {
+export function BeautyPilotWorkspace({ scope, setup, onEdit, onPublicationToggle, publicationBusy = false, publicationError = "", publicationActionLabel = "", pageEditor, businessCardEditor }: BeautyPilotWorkspaceProps) {
   const language = useAppStore((state) => state.language);
   const text = beautyWorkspaceCopy[language];
   const weekdayLabels = text.weekdays;
-  const [data, setData] = useState<PilotData>(() => load(language));
+  const [data, setData] = useState<PilotData>(() => load(language, scope));
   const [professionalBookings, setProfessionalBookings] = useState<ProfessionalServiceBooking[]>([]);
   const [bookingSource, setBookingSource] = useState<ProfessionalServiceBookingSource>("browser-local");
   const [bookingLoading, setBookingLoading] = useState(true);
@@ -140,7 +146,11 @@ export function BeautyPilotWorkspace({ setup, onEdit, onPublicationToggle, publi
   const [form, setForm] = useState({ name: "", phone: "", date: today(), time: "09:00", label: "" });
   const [calendarMonth, setCalendarMonth] = useState(today().slice(0, 7));
   const [calendarDate, setCalendarDate] = useState(today());
-  const persist = (next: PilotData) => { setData(next); localStorage.setItem(pilotKey, JSON.stringify(next)); };
+  const persist = (next: PilotData) => {
+    assertBeautyWorkspaceScope(scope);
+    localStorage.setItem(pilotKey(scope), JSON.stringify(next));
+    setData(next);
+  };
 
   const refreshProfessionalBookings = useCallback(async () => {
     setBookingLoading(true);

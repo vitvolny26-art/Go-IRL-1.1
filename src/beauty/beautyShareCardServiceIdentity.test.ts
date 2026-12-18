@@ -51,7 +51,7 @@ describe("GROOMING021 Beauty share-card service identity", () => {
     const uploadIndex = repositorySource.indexOf("const [backgroundObjectPath, logoObjectPath]");
     expect(resolveIndex).toBeGreaterThanOrEqual(0);
     expect(resolveIndex).toBeLessThan(uploadIndex);
-    expect(repositorySource).toContain('supabase.rpc("get_my_beauty_profile_v3")');
+    expect(repositorySource).toContain('beautyWorkspaceSupabase(scope).rpc("get_my_beauty_profile_v3")');
     expect(repositorySource).toContain("const serviceIdentitySource = card.serviceIds.length > 0");
     expect(repositorySource).toContain("restoreBeautyShareCardServiceIdsFromPersistence(row.service_ids, serviceIdentitySource)");
     expect(repositorySource).toContain("p_service_ids: serviceIds");

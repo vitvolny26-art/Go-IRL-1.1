@@ -26,7 +26,7 @@ describe("Beauty share card persistence contract", () => {
     expect(repositorySource).toContain("initializeTrustedAuth");
     expect(repositorySource).toContain("await initializeTrustedAuth()");
     expect(repositorySource).toContain("beauty_share_trusted_auth_required");
-    expect(repositorySource).toContain("if (!(await ensureTrustedBeautyStorage(true))) return");
+    expect(repositorySource).toContain("if (!trusted) return");
     expect(repositorySource).toContain("beauty_share_card_rpc_missing");
   });
 
@@ -49,19 +49,19 @@ describe("Beauty share card persistence contract", () => {
       storageSource.indexOf("export const saveBeautyWorkspace = async"),
       storageSource.indexOf("export const resetBeautyWorkspace"),
     );
-    expect(profileFlow).toContain("await saveBeautyWorkspaceBase(workspace)");
+    expect(profileFlow).toContain("await saveBeautyWorkspaceBase(workspace, scope)");
     expect(profileFlow).not.toContain("saveRemoteBeautyShareCard");
     expect(combinedFlow).toContain("try {");
-    expect(combinedFlow).toContain("await saveBeautyWorkspaceProfile(workspace)");
+    expect(combinedFlow).toContain("await saveBeautyWorkspaceProfile(workspace, scope)");
     expect(combinedFlow).toContain("} catch (error) {");
-    expect(combinedFlow).toContain("await saveBeautyShareCard(workspace).catch(() => undefined)");
+    expect(combinedFlow).toContain("await saveBeautyShareCard(workspace, scope).catch(() => undefined)");
     expect(combinedFlow).toContain("throw error;");
-    expect(combinedFlow).toContain("await saveBeautyShareCard(workspace);");
-    expect(combinedFlow.indexOf("await saveBeautyWorkspaceProfile(workspace)")).toBeLessThan(
-      combinedFlow.indexOf("await saveBeautyShareCard(workspace).catch(() => undefined)"),
+    expect(combinedFlow).toContain("await saveBeautyShareCard(workspace, scope);");
+    expect(combinedFlow.indexOf("await saveBeautyWorkspaceProfile(workspace, scope)")).toBeLessThan(
+      combinedFlow.indexOf("await saveBeautyShareCard(workspace, scope).catch(() => undefined)"),
     );
-    expect(combinedFlow.indexOf("await saveBeautyShareCard(workspace).catch(() => undefined)")).toBeLessThan(
-      combinedFlow.lastIndexOf("await saveBeautyShareCard(workspace);"),
+    expect(combinedFlow.indexOf("await saveBeautyShareCard(workspace, scope).catch(() => undefined)")).toBeLessThan(
+      combinedFlow.lastIndexOf("await saveBeautyShareCard(workspace, scope);"),
     );
   });
 
@@ -71,10 +71,10 @@ describe("Beauty share card persistence contract", () => {
       storageSource.indexOf("const enqueueBeautyWorkspaceProfileSave"),
     );
     expect(storageSource).toContain("prepareBeautyWorkspaceForPersistence");
-    expect(saveFlow.indexOf("await saveRemoteBeautyShareCard(persistedWorkspace)")).toBeLessThan(
+    expect(saveFlow.indexOf("await saveRemoteBeautyShareCard(persistedWorkspace, scope)")).toBeLessThan(
       saveFlow.indexOf('status: "ready"'),
     );
-    expect(saveFlow).toContain("await saveLocalBeautyWorkspace(persistedWorkspace)");
+    expect(saveFlow).toContain("await saveLocalBeautyWorkspace(persistedWorkspace, scope)");
     expect(storageSource).toContain("beautyShareCardPersistenceEvent");
     expect(saveFlow).toContain('dispatchBeautyShareCardPersistence({ sourceFingerprint, status: "ready"');
     expect(saveFlow).toContain('dispatchBeautyShareCardPersistence({ sourceFingerprint, status: "error"');

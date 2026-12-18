@@ -1,3 +1,4 @@
+import { captureBeautyWorkspaceScope } from "./beautyWorkspaceAccountSession";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Download, ImagePlus, RefreshCw, Save, Trash2, Upload } from "lucide-react";
 import type { Language } from "../types";
@@ -351,6 +352,7 @@ export function BeautyShareCardController({ workspace, language, onChange }: Bea
       });
     }
 
+    const scope = captureBeautyWorkspaceScope();
     let cancelled = false;
     const timer = window.setTimeout(() => {
       const source = workspaceRef.current;
@@ -364,7 +366,7 @@ export function BeautyShareCardController({ workspace, language, onChange }: Bea
           const current = workspaceRef.current;
           if (buildBeautyShareCardFingerprint(current) !== expectedFingerprint) return;
           const generatedBatch = Object.fromEntries(entries) as Record<BeautyContentLanguage, string>;
-          cacheBeautyShareCardGeneratedBatch(expectedFingerprint, generatedBatch);
+          cacheBeautyShareCardGeneratedBatch(expectedFingerprint, generatedBatch, scope);
           onChangeRef.current({
             ...current,
             shareCard: {
