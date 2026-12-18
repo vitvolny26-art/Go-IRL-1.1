@@ -52,6 +52,13 @@ describe("web auth flow contract", () => {
     });
   });
 
+  it("preserves the browser-only MCP consent ticket when returning from Google sign-in", () => {
+    const fragment = "#ticket=" + "A".repeat(43);
+    const start = createGoogleWebAuthStartRequest("https://go-irl.fun/mcp/connect" + fragment, "https://go-irl.fun");
+    expect(start.returnTo).toBe("/mcp/connect" + fragment);
+    expect(start.redirectTo).toBe("https://go-irl.fun/auth/callback");
+  });
+
   it("fails closed to root for cross-origin or callback-loop return targets", () => {
     expect(createGoogleWebAuthStartRequest("https://evil.example/phish", "https://go-irl.fun").returnTo).toBe("/");
     expect(createGoogleWebAuthStartRequest("https://go-irl.fun/auth/callback?code=x", "https://go-irl.fun").returnTo).toBe("/");

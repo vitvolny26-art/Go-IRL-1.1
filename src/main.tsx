@@ -358,6 +358,7 @@ applyGoIrlLaunchContext(document.documentElement, resolveGoIrlLaunchContext({
 }));
 runStartupEnhancement("full-create-taxonomy", enableFullCreateTaxonomy);
 const App = lazy(() => import("./App"));
+const McpConsentPage = lazy(() => import("./mcp/McpConsentPage"));
 const CoachInvitationLanding = lazy(() => import("./components/CoachInvitationLanding").then((module) => ({ default: module.CoachInvitationLanding })));
 const AdminLoginPage = lazy(() => import("./admin/AdminLoginPage").then((module) => ({ default: module.AdminLoginPage })));
 const AdminAccessDeniedPage = lazy(() => import("./admin/AdminLoginPage").then((module) => ({ default: module.AdminAccessDeniedPage })));
@@ -373,6 +374,7 @@ const adminRoute = resolveAdminRoute(window.location.pathname);
 const beautyPath = window.location.pathname.replace(/\/+$/, "");
 const beautyRoute = beautyPath === "/beauty" || beautyPath === "/beauty/workspace";
 const beautyClaimRoute = beautyPath === "/beauty/claim";
+const mcpConsentRoute = window.location.pathname === "/mcp/connect";
 const masterPublicRoute = beautyPath === "/masters" || /^\/master\/[^/]+(?:\/(?:ru|uk|cs|en|pl|sk))?$/i.test(beautyPath);
 
 installBrowserLogoutSync();
@@ -507,7 +509,7 @@ function MainSurface() {
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <Suspense fallback={<div className="app-shell-loading">GO IRL</div>}>
-      {adminSurface || (beautyClaimRoute ? <BeautyMasterClaimPage /> : beautyRoute ? <BeautyRouteGuard><BeautySetupPage /></BeautyRouteGuard> : (
+      {adminSurface || (mcpConsentRoute ? <McpConsentPage /> : beautyClaimRoute ? <BeautyMasterClaimPage /> : beautyRoute ? <BeautyRouteGuard><BeautySetupPage /></BeautyRouteGuard> : (
         <>
           <MainSurface />
           <Suspense fallback={null}><UserCommunicationPreferenceGate /></Suspense>

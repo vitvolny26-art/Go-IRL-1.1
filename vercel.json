@@ -9,7 +9,8 @@
       "int012/vps-ci-gate-20261217": false,
       "int012/pwa-cache-security-20261218": false,
       "dev/kino-sr-six-city-telegram-preflight": false,
-      "dev/int002-public-catalog-restore": false
+      "dev/int002-public-catalog-restore": false,
+      "dev/int005-owner-mcp-callback": false
     }
   },
   "buildCommand": "pnpm run build",
@@ -21,7 +22,42 @@
       "includeFiles": "{images/activities/share-4x3/**,public/city-posters/team-emblems/**,images/city-posters/sports/**/team-emblems/**}"
     }
   },
+  "headers": [
+    {
+      "source": "/mcp/connect",
+      "headers": [
+        { "key": "X-Frame-Options", "value": "DENY" },
+        { "key": "Content-Security-Policy", "value": "frame-ancestors 'none'" },
+        { "key": "Referrer-Policy", "value": "no-referrer" },
+        { "key": "Cache-Control", "value": "no-store" }
+      ]
+    }
+  ],
   "rewrites": [
+    {
+      "source": "/oauth/mcp/decision",
+      "destination": "/api/cinema?route=mcp-decision"
+    },
+    {
+      "source": "/.well-known/oauth-protected-resource/mcp",
+      "destination": "/api/cinema?route=mcp-resource"
+    },
+    {
+      "source": "/.well-known/oauth-authorization-server",
+      "destination": "/api/cinema?route=mcp-issuer"
+    },
+    {
+      "source": "/oauth/authorize",
+      "destination": "/api/cinema?route=mcp-authorize"
+    },
+    {
+      "source": "/oauth/token",
+      "destination": "/api/cinema?route=mcp-token"
+    },
+    {
+      "source": "/mcp",
+      "destination": "/api/cinema?route=mcp"
+    },
     {
       "source": "/api/v1/cities",
       "destination": "/api/cinema?route=public-cities"
