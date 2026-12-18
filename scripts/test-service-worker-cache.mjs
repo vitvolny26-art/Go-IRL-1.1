@@ -1,6 +1,9 @@
+/* global Headers, Response */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import process from "node:process";
 import { test } from "node:test";
+import { URL } from "node:url";
 import { runInNewContext } from "node:vm";
 
 const source = readFileSync(process.env.GO_IRL_SW_TEST_SOURCE || new URL("../public/service-worker.js", import.meta.url), "utf8");
