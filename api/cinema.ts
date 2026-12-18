@@ -11,6 +11,7 @@ import {
   publicReadSuccess,
 } from "./_shared/public-read-contract.js";
 import { getPublicSupabaseClient } from "./_shared/public-read-supabase.js";
+import { publicApi, publicRpc } from "./_shared/unified-public-api.js";
 
 const languages = new Set(["ru", "uk", "cs", "en", "pl", "sk"]);
 const verticals = new Set([
@@ -49,7 +50,25 @@ const handlePublicEvents = async (request: Request) => {
   return publicReadJson(publicReadSuccess(requestId, rows.slice(start, start + pagination.pageSize), pagination.page, pagination.pageSize, rows.length));
 };
 
+const runUnifiedCatalogRead = publicApi(publicRpc);
+const unifiedCatalogRoute = (route: string) => (request: Request) => {
+  const target = new URL(request.url);
+  target.pathname = `/api/v1/${route}`;
+  // Keep the existing city_id spelling accepted by the public Events API.
+  if (!target.searchParams.has("city") && target.searchParams.has("city_id")) {
+    target.searchParams.set("city", target.searchParams.get("city_id") || "");
+  }
+  return runUnifiedCatalogRead(new Request(target, request));
+};
+
 const handlers = {
+  "public-cities": unifiedCatalogRoute("cities"),
+  "public-movies": unifiedCatalogRoute("movies"),
+  "public-screenings": unifiedCatalogRoute("screenings"),
+  "public-search": unifiedCatalogRoute("search"),
+  "public-services": unifiedCatalogRoute("services"),
+  "public-activities": unifiedCatalogRoute("activities"),
+  "public-offers": unifiedCatalogRoute("offers"),
   approval: handleCinemaApproval,
   "daily-publish": handleCinemaDailyPublish,
   "sr-catalog-plan": handleCinemaSrCatalogPlan,

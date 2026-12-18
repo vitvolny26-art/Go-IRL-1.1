@@ -8,7 +8,8 @@
       "dev/grooming018-intake-webhook-route": false,
       "int012/vps-ci-gate-20261217": false,
       "int012/pwa-cache-security-20261218": false,
-      "dev/kino-sr-six-city-telegram-preflight": false
+      "dev/kino-sr-six-city-telegram-preflight": false,
+      "dev/int002-public-catalog-restore": false
     }
   },
   "buildCommand": "pnpm run build",
@@ -21,6 +22,34 @@
     }
   },
   "rewrites": [
+    {
+      "source": "/api/v1/cities",
+      "destination": "/api/cinema?route=public-cities"
+    },
+    {
+      "source": "/api/v1/movies",
+      "destination": "/api/cinema?route=public-movies"
+    },
+    {
+      "source": "/api/v1/screenings",
+      "destination": "/api/cinema?route=public-screenings"
+    },
+    {
+      "source": "/api/v1/search",
+      "destination": "/api/cinema?route=public-search"
+    },
+    {
+      "source": "/api/v1/services",
+      "destination": "/api/cinema?route=public-services"
+    },
+    {
+      "source": "/api/v1/activities",
+      "destination": "/api/cinema?route=public-activities"
+    },
+    {
+      "source": "/api/v1/offers",
+      "destination": "/api/cinema?route=public-offers"
+    },
     {
       "source": "/api/v1/events",
       "destination": "/api/cinema?route=v1-events"
