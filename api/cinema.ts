@@ -12,6 +12,8 @@ import {
 } from "./_shared/public-read-contract.js";
 import { getPublicSupabaseClient } from "./_shared/public-read-supabase.js";
 import { publicApi, publicRpc } from "./_shared/unified-public-api.js";
+import { createMcpOAuthRoutes } from "./_shared/go-irl-mcp-oauth.js";
+import { configuredMcpOAuth } from "./_shared/go-irl-mcp-consent.js";
 
 const languages = new Set(["ru", "uk", "cs", "en", "pl", "sk"]);
 const verticals = new Set([
@@ -61,7 +63,14 @@ const unifiedCatalogRoute = (route: string) => (request: Request) => {
   return runUnifiedCatalogRead(new Request(target, request));
 };
 
+const mcp = createMcpOAuthRoutes(runUnifiedCatalogRead, configuredMcpOAuth());
 const handlers = {
+  mcp: mcp.mcp,
+  "mcp-resource": mcp.protectedResource,
+  "mcp-issuer": mcp.authorizationServer,
+  "mcp-authorize": mcp.authorize,
+  "mcp-token": mcp.token,
+  "mcp-decision": mcp.decision,
   "public-cities": unifiedCatalogRoute("cities"),
   "public-movies": unifiedCatalogRoute("movies"),
   "public-screenings": unifiedCatalogRoute("screenings"),

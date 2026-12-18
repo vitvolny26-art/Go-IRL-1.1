@@ -293,9 +293,8 @@ async function performTrustedAuth(): Promise<AppAuthIdentity | null> {
       authError = null;
       window.history.replaceState({}, "", webCallback.returnTo);
       // OAuth callback can change history without notifying the router.
-      // Reload invite entry after a successful sign-in so the saved coach
-      // invitation code is restored from sessionStorage on the correct route.
-      if (/^\/(?:beauty\/claim|coach-invite)(?:[?#]|$)/.test(webCallback.returnTo)) {
+      // Reload these standalone entry pages so they mount after sign-in.
+      if (/^\/(?:beauty\/claim|coach-invite|mcp\/connect)(?:[?#]|$)/.test(webCallback.returnTo)) {
         window.location.replace(webCallback.returnTo);
       }
       return webCallback.session;
