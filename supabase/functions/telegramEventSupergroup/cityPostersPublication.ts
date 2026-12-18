@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.108.2";
-import { resolveCityTelegramChatId, resolveCityTelegramPromotionsTopicId, resolveCityTelegramTopicId, resolveCityTelegramTopicIdForKind, resolveCityTelegramUsername, type CityTelegramPublicationKind } from "../../../api/_shared/telegram-city-publication-core.ts";
+import { cinemaTelegramRoutesEnvironment, resolveCinemaTelegramRoute, resolveCityTelegramChatId, resolveCityTelegramPromotionsTopicId, resolveCityTelegramTopicId, resolveCityTelegramTopicIdForKind, resolveCityTelegramUsername, type CityTelegramPublicationKind } from "../../../api/_shared/telegram-city-publication-core.ts";
 import { parseCityPostersSportTeams, resolveCityPostersSportTeamRendererEmblem } from "../../../api/_shared/city-posters-sport-team-emblems.ts";
 import { appendTelegramPostShareButton } from "../../../api/_shared/telegram-event-card.ts";
 import { resolveTelegramUser, type TelegramCallbackUser } from "./activityJoinCallbackBase.ts";
@@ -68,7 +68,9 @@ export async function publishCityPosterEvent({supabase,telegramApi,eventId,langu
  const ui:UiLanguage=isNocVedy2026(event.canonical_slug)?"ru":requestedUi;
  const cinemaDaily=event.metadata&&typeof event.metadata==="object"&&event.metadata.cinemaDaily&&typeof event.metadata.cinemaDaily==="object"?event.metadata.cinemaDaily as Record<string,unknown>:null;
  const expiresAt=event.lastOccurrence?.ends_at||event.lastOccurrence?.starts_at||event.occurrence.ends_at||event.occurrence.starts_at;if(new Date(expiresAt).getTime()<=Date.now())return{published:false,skipped:"expired"} as const;
- const chatId=resolveCityTelegramChatId(event.city_id);if(!chatId)return{published:false,skipped:"city"} as const;
+ const cinemaRoute=event.vertical==="cinema"?resolveCinemaTelegramRoute(event.city_id,Deno.env.get(cinemaTelegramRoutesEnvironment)):null;
+ if(event.vertical==="cinema"&&!cinemaRoute)return{published:false,skipped:"cinema_route"} as const;
+ const chatId=cinemaRoute?.chatId??resolveCityTelegramChatId(event.city_id);if(!chatId)return{published:false,skipped:"city"} as const;
  const metadata=event.metadata&&typeof event.metadata==="object"?event.metadata as Record<string,unknown>:{};
  const afishi022Sports=new Set([
   "0676f095-61c3-41ec-b670-1cdcd4868214","fc04bfd5-b77d-4fde-a477-d12f761e536c",
@@ -88,9 +90,9 @@ export async function publishCityPosterEvent({supabase,telegramApi,eventId,langu
  const hasPostArtwork=Boolean(event.hero_media_url)||isAfishi022SportEvent;
  const topicSetting=typeof metadata.telegram_topic_kind==="string"&&metadata.telegram_topic_kind!=="auto"?metadata.telegram_topic_kind:isNewOlomoucSportMatch?"sport":"auto";
  const explicitTopic=["chat","music","culture","sport","outdoor","education","games","kids","festival"].includes(topicSetting)?topicSetting as CityTelegramPublicationKind:null;
- const messageThreadId=topicSetting==="promotions"
+ const messageThreadId=cinemaRoute?.topicId??(topicSetting==="promotions"
   ?resolveCityTelegramPromotionsTopicId(event.city_id)
-  :explicitTopic?resolveCityTelegramTopicIdForKind(event.city_id,explicitTopic):resolveCityTelegramTopicId(event.city_id,{title_cs:event.title,description_cs:event.description});
+  :explicitTopic?resolveCityTelegramTopicIdForKind(event.city_id,explicitTopic):resolveCityTelegramTopicId(event.city_id,{title_cs:event.title,description_cs:event.description}));
  const existing=await supabase.from("city_posters_telegram_publications").select("telegram_chat_id,telegram_message_id,deleted_at,published_at").eq("event_id",eventId).maybeSingle();if(existing.error)throw existing.error;
  const eventDetailsUrl=detailsUrl(event.canonical_slug);
  const showingFrom=typeof cinemaDaily?.showingFrom==="string"?cinemaDaily.showingFrom:"";

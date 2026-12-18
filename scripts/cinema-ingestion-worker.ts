@@ -6,6 +6,7 @@ import { persistDailyMovieCityCandidates } from "../api/_shared/cinema-daily-can
 import { finalizeDailyCinemaCandidatePublication, materializeApprovedDailyCinemaCandidate } from "../api/_shared/cinema-daily-candidate-publication.js";
 import { createSrWorkerJournal, runJournaledSrPublication, selectSrWorkerClaim } from "../api/_shared/cinema-sr-worker-attempt.js";
 import { readEnv, requireEnv } from "../api/_shared/env.js";
+import { cinemaTelegramRoutesEnvironment, resolveCinemaTelegramRoute } from "../api/_shared/telegram-city-publication-core.js";
 import { loadDailyMovieCityCandidates } from "../api/_shared/cinema-daily-candidate-runtime.js";
 import {
   enqueueConnectedCinemaSourcesForDailyRun,
@@ -40,6 +41,19 @@ const publishExactCatalogMovieId = () => {
   const catalogMovieId = catalogMovieArguments[0].slice("--catalog-movie-id=".length).trim();
   if (!uuid.test(catalogMovieId)) throw new Error("cinema_publish_exact_catalog_movie_id_invalid");
   return catalogMovieId;
+};
+
+const preflightCinemaTelegramRoute = async (
+  cityId: string, route: {chatId: number; topicId: number}, supabaseUrl: string, serviceRoleKey: string,
+) => {
+  const response = await fetch(`${supabaseUrl.replace(/\/+$/, "")}/functions/v1/telegramEventSupergroup`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", apikey: serviceRoleKey, authorization: `Bearer ${serviceRoleKey}` },
+    body: JSON.stringify({action:"preflight_cinema_telegram_route",cityId,expectedChatId:route.chatId,expectedTopicId:route.topicId}),
+    signal: AbortSignal.timeout(15000),
+  });
+  const payload = await response.json().catch(() => null) as {ok?: boolean} | null;
+  if (!response.ok || payload?.ok !== true) throw Error("cinema_sr_worker_edge_route_preflight_failed");
 };
 
 const publishTelegramCinemaEvent = async (eventId: string, supabaseUrl: string, serviceRoleKey: string) => {
@@ -164,18 +178,24 @@ async function main() {
       auth: { persistSession: false, autoRefreshToken: false },
     });
     const row = await db.from("cinema_catalog_movies").select(
-      "id,selection_week_start,selection_week_end,rank,source_movie_key,readiness,publication_state,approved_by,approved_at,published_event_id,published_at",
+      "id,city_id,selection_week_start,selection_week_end,rank,source_movie_key,readiness,publication_state,approved_by,approved_at,published_event_id,published_at",
     ).eq("id", catalogMovieId).single();
     if (row.error || row.data?.id !== catalogMovieId) throw Error("cinema_sr_worker_claim_catalog_unavailable");
+    const cityId = row.data.city_id;
+    const route = resolveCinemaTelegramRoute(cityId, readEnv(cinemaTelegramRoutesEnvironment));
+    if (!route) throw Error("cinema_sr_worker_route_missing");
     const claim = selectSrWorkerClaim(row.data);
+    await preflightCinemaTelegramRoute(cityId, route, supabaseUrl, serviceRoleKey);
     const published = await runJournaledSrPublication(createSrWorkerJournal(db), claim, async () => {
       const result = await materializeApprovedDailyCinemaCandidate({
         db,
         input: { catalogMovieId },
         actorUserKey: "system:cinema-publish-exact",
       });
+      if (result.city_id !== cityId) throw Error("cinema_sr_worker_materialized_city_mismatch");
       const telegram = await publishTelegramCinemaEvent(result.event_id, supabaseUrl, serviceRoleKey);
       const { chatId, messageId } = exactTelegramReceiptIdentity(telegram, result.event_id);
+      if (chatId !== route.chatId) throw Error("cinema_sr_worker_telegram_city_mismatch");
       await finalizeDailyCinemaCandidatePublication({
         db,
         catalogMovieId,
@@ -186,10 +206,10 @@ async function main() {
         db.from("cinema_catalog_movies")
           .select("id,publication_state,published_event_id,published_at").eq("id", catalogMovieId).single(),
         db.from("city_posters_events")
-          .select("id,status,published_at").eq("id", result.event_id).single(),
+          .select("id,city_id,status,published_at").eq("id", result.event_id).eq("city_id", cityId).single(),
         db.from("city_posters_telegram_publications")
           .select("event_id,telegram_chat_id,telegram_message_id,published_at,deleted_at")
-          .eq("event_id", result.event_id).eq("telegram_chat_id", chatId).eq("telegram_message_id", messageId).single(),
+          .eq("event_id", result.event_id).eq("city_id", cityId).eq("telegram_chat_id", chatId).eq("telegram_message_id", messageId).single(),
       ]);
       if (catalog.error || catalog.data?.id !== catalogMovieId || catalog.data?.publication_state !== "published" ||
           catalog.data?.published_event_id !== result.event_id || !catalog.data?.published_at ||
