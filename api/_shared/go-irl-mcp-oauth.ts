@@ -143,6 +143,14 @@ export function createMcpOAuth(config: McpOAuthConfig) {
       if (request.url.length > 4096) return oauthError("invalid_request");
       const p = new URL(request.url).searchParams;
       const names = ["client_id", "redirect_uri", "resource", "response_type", "scope", "state", "code_challenge", "code_challenge_method"];
+      // ChatGPT sends this optional UI hint. Never use it for consent or token binding.
+      const uiLocales = p.get("ui_locales");
+      if (uiLocales !== null) {
+        if (uiLocales.length > 128 || uiLocales.trim() !== uiLocales
+          || !/^[a-z]{1,8}(?:-[a-z0-9]{1,8})*(?: [a-z]{1,8}(?:-[a-z0-9]{1,8})*)*$/i.test(uiLocales))
+          return oauthError("invalid_request");
+        names.push("ui_locales");
+      }
       if (!strictParams(p, names) || p.get("client_id") !== clientId || p.get("redirect_uri") !== redirectUri
         || p.get("resource") !== resource || p.get("response_type") !== "code" || p.get("scope") !== scope
         || p.get("code_challenge_method") !== "S256" || !opaque.test(p.get("code_challenge")!)

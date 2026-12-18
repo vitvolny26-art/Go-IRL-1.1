@@ -74,6 +74,40 @@ describe("INT005 bounded OAuth for MCP", () => {
 
   });
 
+  it("accepts ChatGPT's optional UI locales without binding or returning them", async () => {
+    const consent = vi.fn<McpOAuthConfig["consent"]>(async () => ({ approvedSubject: ownerSubject }));
+    const { config, store } = fixture(consent);
+    const callback = "https://chatgpt.com/connector_platform_oauth_redirect";
+    const oauth = createMcpOAuth({ ...config, redirectUri: callback });
+    for (const ui_locales of ["en-US", "uk-UA en-US cs"]) {
+      const response = await oauth.authorize(authorizeRequest({ ui_locales, redirect_uri: callback }));
+      const code = getCode(response);
+      expect(new URL(response.headers.get("location")!).searchParams.has("ui_locales")).toBe(false);
+      expect(consent.mock.calls.at(-1)?.[1]).not.toHaveProperty("ui_locales");
+      expect(store.put.mock.calls.at(-1)?.[0]).not.toHaveProperty("ui_locales");
+      expect((await oauth.token(tokenRequest(code, { redirect_uri: callback, ui_locales }))).status).toBe(400);
+      expect((await oauth.token(tokenRequest(code, { redirect_uri: callback }))).status).toBe(200);
+    }
+  });
+
+  it("rejects duplicate, malformed or oversized UI locales and unrelated parameters before consent", async () => {
+    const consent = vi.fn();
+    const { oauth, store } = fixture(consent);
+    const duplicate = new URL(authorizeRequest({ ui_locales: "en-US" }).url);
+    duplicate.searchParams.append("ui_locales", "cs");
+    for (const request of [
+      new Request(duplicate),
+      ...["", "en_US", "en-US\tcs", "en-US\n", "en ".repeat(50) + "cs"].map(ui_locales => authorizeRequest({ ui_locales })),
+      authorizeRequest({ ui_locales: "en-US", prompt: "consent" }),
+      authorizeRequest({ ui_locales: "en-US", redirect_uri: "https://other.example/callback" }),
+      authorizeRequest({ ui_locales: "en-US", code_challenge_method: "plain" }),
+    ]) {
+      expect((await oauth.authorize(request)).status).toBe(400);
+    }
+    expect(consent).not.toHaveBeenCalled();
+    expect(store.put).not.toHaveBeenCalled();
+  });
+
   it("routes exact OAuth endpoints before the SPA but never enables the real router by flag alone", async () => {
     const cfg = JSON.parse(readFileSync(new URL("../../vercel.json", import.meta.url), "utf8"));
     vi.stubEnv("INT005_MCP_ENABLED", "1");
