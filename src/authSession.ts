@@ -13,7 +13,7 @@ import {
 import { writeAccountSecurityFeedback } from "./auth/accountSecurity";
 import { completeWebAuthCallback } from "./auth/googleWebAuth";
 import type { ProviderTrustedSession } from "./auth/providerTrustedSession";
-import { webAuthCallbackPath } from "./auth/webAuthFlow";
+import { navigateAfterWebSignIn, webAuthCallbackPath } from "./auth/webAuthFlow";
 import { createTrustedAuthRecovery, runTrustedAuthWithTimeout } from "./auth/trustedAuthRecovery";
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
@@ -291,12 +291,7 @@ async function performTrustedAuth(): Promise<AppAuthIdentity | null> {
     if (webCallback.status === "success") {
       writeTrustedSession(webCallback.session);
       authError = null;
-      window.history.replaceState({}, "", webCallback.returnTo);
-      // OAuth callback can change history without notifying the router.
-      // Reload these standalone entry pages so they mount after sign-in.
-      if (/^\/(?:beauty\/claim|coach-invite|mcp\/connect)(?:[?#]|$)/.test(webCallback.returnTo)) {
-        window.location.replace(webCallback.returnTo);
-      }
+      navigateAfterWebSignIn(window, webCallback.returnTo);
       return webCallback.session;
     }
     if (webCallback.status === "linked" || webCallback.status === "already_linked" || webCallback.status === "transferred") {

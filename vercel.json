@@ -11,7 +11,8 @@
       "dev/kino-sr-six-city-telegram-preflight": false,
       "dev/int002-public-catalog-restore": false,
       "dev/int005-owner-mcp-callback": false,
-      "fix/int005-oauth-ui-locales": false
+      "fix/int005-oauth-ui-locales": false,
+      "fix/int005-consent-return": false
     }
   },
   "buildCommand": "pnpm run build",

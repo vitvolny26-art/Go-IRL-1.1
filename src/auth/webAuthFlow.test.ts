@@ -1,10 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   clearWebAuthRedirectContinuity,
   consumeWebAuthResumeIntent,
   createWebAuthRedirectStorage,
   createFacebookWebAuthStartRequest,
   createGoogleWebAuthStartRequest,
+  navigateAfterWebSignIn,
   parseWebAuthCallback,
   shouldPersistWebAuthRedirectState,
   storeWebAuthResumeIntent,
@@ -57,6 +58,25 @@ describe("web auth flow contract", () => {
     const start = createGoogleWebAuthStartRequest("https://go-irl.fun/mcp/connect" + fragment, "https://go-irl.fun");
     expect(start.returnTo).toBe("/mcp/connect" + fragment);
     expect(start.redirectTo).toBe("https://go-irl.fun/auth/callback");
+  });
+
+  it.each(["/mcp/connect#ticket=" + "A".repeat(43), "/beauty/claim?token=fixture", "/coach-invite#fixture"])(
+    "replaces the document without a same-document history change for %s",
+    (returnTo) => {
+      const history = { replaceState: vi.fn() };
+      const location = { replace: vi.fn() };
+      navigateAfterWebSignIn({ history, location }, returnTo);
+      expect(location.replace).toHaveBeenCalledExactlyOnceWith(returnTo);
+      expect(history.replaceState).not.toHaveBeenCalled();
+    },
+  );
+
+  it("keeps regular SPA return routes on the existing document", () => {
+    const history = { replaceState: vi.fn() };
+    const location = { replace: vi.fn() };
+    navigateAfterWebSignIn({ history, location }, "/activities?from=fixture");
+    expect(history.replaceState).toHaveBeenCalledExactlyOnceWith({}, "", "/activities?from=fixture");
+    expect(location.replace).not.toHaveBeenCalled();
   });
 
   it("fails closed to root for cross-origin or callback-loop return targets", () => {
