@@ -1,0 +1,199 @@
+name: INT005 isolated Preview Runtime smoke
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/int005-public-preview-smoke.yml'
+      - 'api/cinema.ts'
+      - 'api/_shared/int005-rate-limit.ts'
+      - 'api/_shared/int005-rate-limit.test.ts'
+      - 'api/_shared/int005-security-gates.test.ts'
+      - 'api/_shared/go-irl-mcp.ts'
+      - 'api/_shared/unified-public-api.ts'
+      - 'vercel.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+  deployments: read
+  pull-requests: read
+jobs:
+  smoke:
+    if: github.repository == 'vitvolny26-art/Go-IRL-1.1' && github.event.pull_request.number == 1646
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Resolve exact HEAD Preview from GitHub deployments
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          python - <<'PY'
+          import os,json,time,urllib.request
+          sha=os.environ["HEAD_SHA"]
+          assert len(sha)==40 and all(c in "0123456789abcdef" for c in sha)
+          api=f"https://api.github.com/repos/{os.environ['GH_REPO']}/deployments?sha={sha}&per_page=100"
+          headers={"Authorization":"Bearer "+os.environ["GH_TOKEN"],"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"}
+          def get(url):
+              with urllib.request.urlopen(urllib.request.Request(url,headers=headers),timeout=20) as r:return json.load(r)
+          found=None
+          for attempt in range(24):
+              for d in get(api):
+                  if d.get("sha")!=sha:continue
+                  for s in get(d["statuses_url"]):
+                      url=s.get("environment_url") or s.get("target_url") or ""
+                      if s.get("state")=="success" and url.startswith("https://go-irl-1-1-") and url.endswith("-vitvolny26-5251s-projects.vercel.app"):
+                          found=url;break
+                  if found:break
+              if found:break
+              time.sleep(10)
+          assert found,("No successful exact-HEAD Vercel Preview deployment registered in GitHub deployments",sha)
+          with open(os.environ["GITHUB_ENV"],"a") as out:
+              out.write("PREVIEW="+found+"\nTARGET_SHA="+sha+"\n")
+          print("Exact HEAD Preview resolved:",sha,found)
+          PY
+      - name: Exact SHA DEV Preview MCP / legacy / security
+        run: |
+          python - <<'PY'
+          import json, os, time, urllib.request, urllib.error, urllib.parse
+          base=os.environ["PREVIEW"]
+          assert base.startswith("https://go-irl-1-1-") and base.endswith("-vitvolny26-5251s-projects.vercel.app")
+          print("Verified target HEAD SHA:",os.environ["TARGET_SHA"])
+          def call(path,method="GET",payload=None,headers=None):
+              req=urllib.request.Request(base+path,data=json.dumps(payload).encode() if payload is not None else None,method=method,headers={"Accept":"application/json, text/event-stream","Content-Type":"application/json",**(headers or {})})
+              try:
+                  with urllib.request.urlopen(req,timeout=20) as res: return res.status,res.read(1024*1024)
+              except urllib.error.HTTPError as e: return e.code,e.read(1024*1024)
+          def rpc(method,id,params=None):
+              code,body=call("/mcp","POST",{"jsonrpc":"2.0","id":id,"method":method,"params":params or {}})
+              assert code==200,(method,code,body[:300])
+              return json.loads(body)
+          for attempt in range(24):
+              code,body=call("/api/v1/events")
+              if code==400: break
+              time.sleep(10)
+          assert code==400,("Preview not ready",code,body[:300])
+          assert json.loads(body)["error"]["code"]=="missing_city_id"
+          print("Legacy /api/v1/events missing city contract PASS")
+          code,body=call("/api/v1/events?city_id=olomouc&language=zz")
+          assert code==400,(code,body[:300])
+          print("Legacy validation PASS")
+          code,body=call("/api/public/v1/cities?language=cs")
+          assert code==200,(code,body[:300])
+          assert any(x.get("id")=="olomouc" for x in json.loads(body)["data"])
+          print("Public API cities PASS")
+          code,_=call("/mcp")
+          assert code==405,("mcp GET",code,_[:250])
+          code,_=call("/api/public/v1/cities","POST",{})
+          assert code==405,("public POST",code,_[:250])
+          code,_=call("/api/public/v1/missing")
+          assert code==404,code
+          code,_=call("/api/public/v1/cities?language=invalid")
+          assert code==400,code
+          code,_=call("/api/public/v1/movies?limit=999")
+          assert code==400,code
+          code,_=call("/mcp","POST",{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"delete_user","arguments":{}}})
+          assert code==200 and json.loads(_)["error"]["code"]==-32602,(code,_[:300])
+          code,body=call("/mcp","POST",{"jsonrpc":"2.0","id":90,"method":"ping"},headers={"Origin":"https://evil.example"})
+          assert code==403,(code,body[:200])
+          code,body=call("/mcp","POST",{"jsonrpc":"2.0","id":91,"method":"ping"},headers={"Origin":"https://chatgpt.com"})
+          assert code==200,(code,body[:200])
+          code,body=call("/api/public/v1/cities","OPTIONS")
+          assert code==204,(code,body[:200])
+          code,body=call("/api/public/v1/cities","PUT",{})
+          assert code==405,(code,body[:200])
+          code,body=call("/mcp","POST",{"jsonrpc":"2.0","id":92,"method":"ping","padding":"x"*17000})
+          assert code==413,(code,body[:200])
+          code,body=call("/mcp","POST",{"jsonrpc":"2.0","id":93,"method":"ping"},headers={"X-Forwarded-For":"1.2.3.4"})
+          assert code==200,(code,body[:200])
+          code,body=call("/mcp","POST",{"jsonrpc":"2.0","id":94,"method":"ping"},headers={"X-Vercel-Forwarded-For":"attacker-controlled"})
+          assert code==200,("Untrusted Vercel forwarding header was not replaced by trusted edge",code,body[:200])
+          print("Vercel forwarding spoofing negative PASS")
+          print("Negative security 13/13 PASS")
+          initialized=rpc("initialize",2,{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"go-irl-smoke","version":"1"}})
+          assert initialized["result"]["capabilities"].get("tools") is not None
+          listed=rpc("tools/list",3)
+          expected={"list_cities","list_movies","list_screenings","list_events","search_catalog","list_services","list_activities","list_offers"}
+          assert {x["name"] for x in listed["result"]["tools"]}==expected
+          for i,name in enumerate(sorted(expected),4):
+              args={"language":"cs"} if name=="list_cities" else {"city":"olomouc","language":"cs","limit":2}
+              result=rpc("tools/call",i,{"name":name,"arguments":args})["result"]
+              assert not result.get("isError"),(name,result)
+              data=result.get("structuredContent")
+              assert isinstance(data,dict),(name,result)
+              if name=="search_catalog":
+                  assert all(isinstance(data.get(k,{}).get("data"),list) for k in ("movies","events")),name
+              else:
+                  assert isinstance(data.get("data"),list),name
+              print(name,"PASS")
+          print("MCP 8/8 PASS")
+          # Distributed limiter: same identity must be shared across successive requests.
+          statuses=[]
+          for i in range(66):
+              code,body=call("/mcp","POST",{"jsonrpc":"2.0","id":100+i,"method":"ping"})
+              statuses.append(code)
+              if code==503: raise AssertionError("Redis backend unavailable (503)")
+          assert 429 in statuses,("Redis distributed limiter not active",statuses)
+          assert statuses[-1]==429,("Rate-limit threshold not enforced",statuses)
+          print("Redis distributed rate limit E2E PASS: 429 enforced")
+          PY
+
+  cross_deployment_redis:
+    if: github.repository == 'vitvolny26-art/Go-IRL-1.1' && github.event.pull_request.number == 1646
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Independent Vercel deployments shared Redis counter E2E
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GH_REPO: ${{ github.repository }}
+          HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          python - <<'PY'
+          import os,time,urllib.request,urllib.error,json
+          headers={"Authorization":"Bearer "+os.environ["GH_TOKEN"],"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"}
+          def get(url):
+              with urllib.request.urlopen(urllib.request.Request(url,headers=headers),timeout=20) as res:return json.load(res)
+          prefix="https://go-irl-1-1-"
+          suffix="-vitvolny26-5251s-projects.vercel.app"
+          def preview(deployment):
+              for status in get(deployment["statuses_url"]):
+                  url=status.get("environment_url") or status.get("target_url") or ""
+                  if status.get("state")=="success" and url.startswith(prefix) and url.endswith(suffix):return url
+              return None
+          root="https://api.github.com/repos/"+os.environ["GH_REPO"]
+          api=root+"/deployments?per_page=100"
+          # GitHub deployment.ref may be a commit SHA rather than the source branch.
+          # Verify both deployment SHAs belong to the PR commit history instead.
+          pr_commits=get(root+"/pulls/1646/commits?per_page=100")
+          allowed={commit["sha"] for commit in pr_commits}
+          assert os.environ["HEAD_SHA"] in allowed,"HEAD not present in PR commits"
+          a=b=None
+          for attempt in range(24):
+              deployments=get(api)
+              for deployment in deployments:
+                  sha=deployment.get("sha")
+                  if sha not in allowed:continue
+                  if sha==os.environ["HEAD_SHA"] and not a:a=preview(deployment)
+                  elif sha!=os.environ["HEAD_SHA"] and not b:b=preview(deployment)
+                  if a and b:break
+              if a and b:break
+              time.sleep(10)
+          assert a and b and a!=b,("Missing distinct current-HEAD and prior same-branch successful Preview",a,b)
+          print("Current HEAD:",os.environ["HEAD_SHA"],a)
+          print("Prior branch deployment:",b)
+          def call(base):
+              req=urllib.request.Request(base+"/api/public/v1/cities?language=cs",headers={"Accept":"application/json"})
+              try:
+                  with urllib.request.urlopen(req,timeout=20) as res:return res.status
+              except urllib.error.HTTPError as e:return e.code
+          # 120 catalog requests are split across independent deployment URLs.
+          # If the counter is per-deployment, the 121st request will incorrectly pass.
+          # Avoid a minute boundary, since the Redis fixed-window counter resets each minute.
+          while time.time()%60>8:time.sleep(1)
+          codes=[call(a if i%2==0 else b) for i in range(121)]
+          assert 503 not in codes,("Redis backend failure",codes)
+          assert codes[:120].count(200)>=110,("Unexpected early rate limiting",codes)
+          assert codes[-1]==429,("Redis counter not shared across deployments",codes)
+          print("MULTI-DEPLOYMENT REDIS PASS: 120 combined requests, 121st HTTP 429")
+          PY

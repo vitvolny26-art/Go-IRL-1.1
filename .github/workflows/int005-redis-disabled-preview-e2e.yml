@@ -1,0 +1,88 @@
+name: INT005 Redis-disabled isolated Preview E2E
+on:
+  workflow_dispatch:
+    inputs:
+      preview_url:
+        description: "Dedicated DEV Preview URL with INT005_DISTRIBUTED_RATE_LIMIT=0 and no UPSTASH credentials"
+        required: true
+        type: string
+      expected_sha:
+        description: "Exact commit SHA deployed to this isolated Preview"
+        required: true
+        type: string
+permissions:
+  contents: read
+  deployments: read
+jobs:
+  isolated_fallback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Verify exact SHA and isolated Preview provenance
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+          PREVIEW: ${{ inputs.preview_url }}
+        run: |
+          python - <<'PY'
+          import os,json,urllib.request,urllib.parse
+          sha=os.environ["EXPECTED_SHA"]
+          assert len(sha)==40 and all(c in "0123456789abcdef" for c in sha),"Invalid SHA"
+          assert sha==os.environ["GITHUB_SHA"],"Workflow must run on the exact deployed branch HEAD"
+          url=os.environ["PREVIEW"].rstrip("/")
+          parsed=urllib.parse.urlparse(url)
+          assert parsed.scheme=="https" and parsed.hostname and parsed.hostname.startswith("go-irl-1-1-") and parsed.hostname.endswith("-vitvolny26-5251s-projects.vercel.app") and not parsed.username and not parsed.password and not parsed.query and not parsed.fragment and parsed.path in ("","/"),"Only canonical DEV Vercel Preview URLs permitted"
+          api=f"https://api.github.com/repos/{os.environ['GH_REPO']}/deployments?sha={sha}&per_page=100"
+          headers={"Authorization":"Bearer "+os.environ["GH_TOKEN"],"Accept":"application/vnd.github+json"}
+          def get(u):
+            with urllib.request.urlopen(urllib.request.Request(u,headers=headers),timeout=20) as r:return json.load(r)
+          ok=False
+          for d in get(api):
+            if d.get("sha")!=sha or d.get("environment")=="Production":continue
+            for s in get(d["statuses_url"]):
+              if s.get("state")=="success" and (s.get("environment_url") or s.get("target_url") or "").rstrip("/")==url:ok=True
+          assert ok,"No successful exact-SHA DEV deployment for supplied URL"
+          with open(os.environ["GITHUB_ENV"],"a") as f:f.write("ISOLATED_PREVIEW="+url+"\n")
+          print("Exact-SHA DEV Preview provenance PASS",sha)
+          PY
+      - name: Redis-disabled MCP and catalog threshold E2E
+        env:
+          PREVIEW: ${{ env.ISOLATED_PREVIEW }}
+        run: |
+          python - <<'PY'
+          import os,json,time,urllib.request,urllib.error
+          base=os.environ["PREVIEW"]
+          def call(path,method="GET",body=None,headers=None):
+            req=urllib.request.Request(base+path,method=method,data=json.dumps(body).encode() if body is not None else None,headers={"Accept":"application/json, text/event-stream","Content-Type":"application/json",**(headers or {})})
+            try:
+              with urllib.request.urlopen(req,timeout=15) as r:return r.status,dict(r.headers),r.read(500000)
+            except urllib.error.HTTPError as e:return e.code,dict(e.headers),e.read(500000)
+          # The isolated Preview MUST be configured by the operator with
+          # INT005_DISTRIBUTED_RATE_LIMIT=0 and no Redis secrets. No secret is read here.
+          # A fresh deployment / client IP is required; shared runner egress may be pre-limited.
+          code,_,body=call("/api/v1/events")
+          assert code==400,(code,body[:200])
+          code,_,body=call("/mcp","POST",{"jsonrpc":"2.0","id":1,"method":"tools/list"})
+          assert code==200,(code,body[:200])
+          names={x["name"] for x in json.loads(body)["result"]["tools"]}
+          assert names=={"list_cities","list_movies","list_screenings","list_events","search_catalog","list_services","list_activities","list_offers"}
+          print("Legacy + MCP 8 tools PASS")
+          # Check local fallback independently for each scope. Do not assume a
+          # global limit: Vercel may route requests to different instances.
+          mcp=[]
+          for i in range(65):
+            status,headers,body=call("/mcp","POST",{"jsonrpc":"2.0","id":i+10,"method":"ping"})
+            mcp.append(status)
+            if status==429:
+              assert int(headers.get("Retry-After","0")) in range(1,61)
+          assert 429 in mcp,("No local MCP 429 observed; instance affinity not proven",mcp)
+          catalog=[]
+          for i in range(125):
+            status,headers,body=call("/api/public/v1/cities?language=cs")
+            catalog.append(status)
+            if status==429:assert int(headers.get("Retry-After","0")) in range(1,61)
+          assert 429 in catalog,("No local catalog 429 observed; instance affinity not proven",catalog)
+          assert 503 not in mcp+catalog,"Unexpected 503: trusted identity or backend configuration failed"
+          print("Redis-disabled per-instance E2E PASS; not a distributed quota")
+          PY

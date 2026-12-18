@@ -1,3 +1,6 @@
+import {createDistributedLimiter,createLocalLimiter} from "./_shared/int005-rate-limit.js";
+import {mcpHandler} from "./_shared/go-irl-mcp.js";
+import {publicApi, publicRpc} from "./_shared/unified-public-api.js";
 import { handleCinemaApproval } from "./_shared/cinema-route-handlers/approval.js";
 import { handleCinemaDailyPublish } from "./_shared/cinema-route-handlers/daily-publish.js";
 import { handleCinemaSrCatalogPlan } from "./_shared/cinema-route-handlers/sr-catalog-plan.js";
@@ -49,6 +52,15 @@ const handlePublicEvents = async (request: Request) => {
   return publicReadJson(publicReadSuccess(requestId, rows.slice(start, start + pagination.pageSize), pagination.page, pagination.pageSize, rows.length));
 };
 
+const catalog = publicApi(publicRpc);
+// Distributed mode owns the MCP quota; retain the legacy in-memory limiter only
+// when distributed mode is disabled for backwards compatibility.
+const mcp = mcpHandler(catalog, () => true);
+const sharedLimit = createDistributedLimiter();
+const localLimit = createLocalLimiter();
+const gate = async (request:Request,scope:"mcp"|"catalog") => process.env.INT005_DISTRIBUTED_RATE_LIMIT === "1" ? sharedLimit(request,scope) : localLimit(request,scope);
+const publicRoutes = new Set(["cities","movies","screenings","events","search","services","activities","offers"]);
+
 const handlers = {
   approval: handleCinemaApproval,
   "daily-publish": handleCinemaDailyPublish,
@@ -66,7 +78,21 @@ const notFound = () => new Response(JSON.stringify({ error: "cinema_route_not_fo
 export default {
   async fetch(request: Request) {
     const incoming = new URL(request.url);
-    const route = incoming.searchParams.get("route") as keyof typeof handlers | null;
+    const rawRoute = incoming.searchParams.get("route");
+    if (rawRoute === "mcp") {
+      const denied = await gate(request,"mcp");
+      if (denied) return denied;
+      return mcp(request);
+    }
+    if (rawRoute && publicRoutes.has(rawRoute)) {
+      const denied = await gate(request,"catalog");
+      if (denied) return denied;
+      const target = new URL(incoming);
+      target.pathname = `/api/public/v1/${rawRoute}`;
+      target.searchParams.delete("route");
+      return catalog(new Request(target, request));
+    }
+    const route = rawRoute as keyof typeof handlers | null;
     const handler = route ? handlers[route] : undefined;
     if (!handler) return notFound();
 
