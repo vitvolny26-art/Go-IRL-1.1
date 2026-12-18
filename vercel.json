@@ -2,6 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "git": {
     "deploymentEnabled": {
+      "fix/int007-meta-webhook-body-limit-20261217": false,
       "dev/master001-cabinet-dormant": false,
       "dev/master001-vercel-hobby-fix": false,
       "dev/grooming018-intake-webhook-route": false,

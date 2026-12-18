@@ -227,6 +227,36 @@ export async function processProviderAction(provider: MessagingProvider, action:
   }
 }
 
+const MAX_META_WEBHOOK_BODY_BYTES = 256 * 1024;
+
+async function readBoundedMetaWebhookBody(request: Request): Promise<string | null> {
+  const declaredLength = request.headers.get("content-length");
+  if (declaredLength !== null) {
+    const length = declaredLength.trim();
+    if (/^\d+$/.test(length) && Number(length) > MAX_META_WEBHOOK_BODY_BYTES) return null;
+  }
+
+  if (!request.body) return "";
+  const reader = request.body.getReader();
+  const decoder = new TextDecoder();
+  let size = 0;
+  let body = "";
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) return body + decoder.decode();
+      size += value.byteLength;
+      if (size > MAX_META_WEBHOOK_BODY_BYTES) {
+        void reader.cancel().catch(() => undefined);
+        return null;
+      }
+      body += decoder.decode(value, { stream: true });
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
+
 export async function handleProviderWebhook(provider: MessagingProvider, request: Request) {
   if (previewExternalActionsDisabled()) return jsonResponse({ error: "preview_webhook_disabled" }, 503);
   if (request.method === "GET") {
@@ -244,7 +274,8 @@ export async function handleProviderWebhook(provider: MessagingProvider, request
   }
 
   if (request.method !== "POST") return jsonResponse({ error: "method_not_allowed" }, 405);
-  const rawBody = await request.text();
+  const rawBody = await readBoundedMetaWebhookBody(request);
+  if (rawBody === null) return jsonResponse({ error: "payload_too_large" }, 413);
   const signature = request.headers.get("x-hub-signature-256") || "";
   if (!await verifyMetaSignature(rawBody, signature, providerSecret(
     provider,

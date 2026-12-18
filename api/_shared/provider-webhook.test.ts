@@ -168,6 +168,51 @@ describe("production provider webhook boundary", () => {
     await expect(response.json()).resolves.toEqual({ received: 0, duplicates: 0 });
   });
 
+  it("accepts a small signed Meta webhook payload", async () => {
+    const body = '{"object":"page"}';
+    const signature = `sha256=${createHmac("sha256", "test-app-secret").update(body).digest("hex")}`;
+    const response = await handleProviderWebhook("messenger", new Request(
+      "https://example.test/api/messenger/webhook",
+      { method: "POST", body, headers: { "x-hub-signature-256": signature } },
+    ));
+    expect(response.status).toBe(200);
+  });
+
+  it("rejects oversized declared Content-Length before reading the body", async () => {
+    const response = await handleProviderWebhook("messenger", new Request(
+      "https://example.test/api/messenger/webhook",
+      { method: "POST", body: "small", headers: { "content-length": "262145" } },
+    ));
+    expect(response.status).toBe(413);
+    await expect(response.json()).resolves.toEqual({ error: "payload_too_large" });
+    expect(recordProviderInbound).not.toHaveBeenCalled();
+  });
+
+  it("rejects oversized streaming payloads without Content-Length", async () => {
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array(262145));
+        controller.close();
+      },
+    });
+    const response = await handleProviderWebhook("instagram", new Request(
+      "https://example.test/api/instagram/webhook",
+      { method: "POST", body: stream, duplex: "half" } as RequestInit & { duplex: string },
+    ));
+    expect(response.status).toBe(413);
+    await expect(response.json()).resolves.toEqual({ error: "payload_too_large" });
+    expect(recordProviderInbound).not.toHaveBeenCalled();
+  });
+
+  it("still rejects invalid signatures for in-limit requests", async () => {
+    const response = await handleProviderWebhook("messenger", new Request(
+      "https://example.test/api/messenger/webhook",
+      { method: "POST", body: '{"object":"page"}', headers: { "x-hub-signature-256": "sha256=invalid" } },
+    ));
+    expect(response.status).toBe(401);
+    expect(recordProviderInbound).not.toHaveBeenCalled();
+  });
+
   it("rejects unsigned POST payloads before parsing or persistence", async () => {
     const response = await handleProviderWebhook("messenger", new Request(
       "https://example.test/api/messenger/webhook",
