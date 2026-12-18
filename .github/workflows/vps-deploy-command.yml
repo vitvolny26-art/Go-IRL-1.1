@@ -82,13 +82,8 @@ jobs:
         run: |
           set -euo pipefail
           green_count="$({
-            gh api "repos/${GITHUB_REPOSITORY}/actions/runs" \
-              --method GET \
-              -f head_sha="$TARGET_SHA" \
-              -f event=push \
-              -f status=completed \
-              -f per_page=100
-          } | jq '[.workflow_runs[] | select(.path == ".github/workflows/ci.yml" and .conclusion == "success")] | length')"
+            gh api "repos/${GITHUB_REPOSITORY}/actions/runs?head_sha=$TARGET_SHA&branch=main&event=push&status=completed&per_page=100"
+          } | jq --arg sha "$TARGET_SHA" '[.workflow_runs[] | select(.path == ".github/workflows/ci.yml" and .head_sha == $sha and .head_branch == "main" and .event == "push" and .conclusion == "success")] | length')"
           test "$green_count" -ge 1
 
       - name: Dispatch a new exact-SHA production deployment
