@@ -41,6 +41,27 @@ jobs:
           git fetch origin main --depth=1
           test "$(git rev-parse origin/main)" = "$requested"
 
+      - name: Validate Cinema routes before changing runtime
+        if: ${{ inputs.rewrite_config }}
+        env:
+          GO_IRL_CINEMA_TELEGRAM_ROUTES: ${{ secrets.GO_IRL_CINEMA_TELEGRAM_ROUTES }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          normalized="$(node -e '
+            const fail=()=>{process.stderr.write("Invalid or missing Cinema Telegram route configuration\n");process.exit(2)};
+            let a;try{a=JSON.parse(process.env.GO_IRL_CINEMA_TELEGRAM_ROUTES||"")}catch{fail()}
+            const cities=new Set(["kyiv","lviv","odesa"]),ids=new Set();
+            if(!Array.isArray(a)||a.length!==3)fail();
+            for(const x of a){
+              if(!x||Object.keys(x).sort().join(",")!=="chatId,city,topicId"||!cities.delete(x.city)||x.topicId!==4||
+                !Number.isSafeInteger(x.chatId)||!/^-100[0-9]{10,12}$/.test(String(x.chatId))||ids.has(x.chatId))fail();
+              ids.add(x.chatId);
+            }
+            process.stdout.write(JSON.stringify(a));
+          ')"
+          echo 'Cinema Telegram route format valid'
+
       - name: Install governed Cinema workerctl
         shell: bash
         run: |
@@ -82,12 +103,25 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           TMDB_API_READ_ACCESS_TOKEN: ${{ secrets.TMDB_API_READ_ACCESS_TOKEN }}
+          GO_IRL_CINEMA_TELEGRAM_ROUTES: ${{ secrets.GO_IRL_CINEMA_TELEGRAM_ROUTES }}
         shell: bash
         run: |
           set -euo pipefail
           : "${SUPABASE_URL:?Missing production SUPABASE_URL secret}"
           : "${SUPABASE_SERVICE_ROLE_KEY:?Missing production SUPABASE_SERVICE_ROLE_KEY secret}"
 
+          normalized="$(node -e '
+            const fail=()=>{process.stderr.write("Invalid or missing Cinema Telegram route configuration\n");process.exit(2)};
+            let a;try{a=JSON.parse(process.env.GO_IRL_CINEMA_TELEGRAM_ROUTES||"")}catch{fail()}
+            const cities=new Set(["kyiv","lviv","odesa"]),ids=new Set();
+            if(!Array.isArray(a)||a.length!==3)fail();
+            for(const x of a){
+              if(!x||Object.keys(x).sort().join(",")!=="chatId,city,topicId"||!cities.delete(x.city)||x.topicId!==4||
+                !Number.isSafeInteger(x.chatId)||!/^-100[0-9]{10,12}$/.test(String(x.chatId))||ids.has(x.chatId))fail();
+              ids.add(x.chatId);
+            }
+            process.stdout.write(JSON.stringify(a));
+          ')"
           helper=/usr/local/sbin/go-irl-cinema-workerctl
           env_file="$(mktemp)"
           trap 'rm -f "$env_file"' EXIT
@@ -95,6 +129,7 @@ jobs:
           {
             printf 'GO_IRL_CINEMA_WORKER_ENABLED=true\n'
             printf 'GO_IRL_CINEMA_WORKER_ID=cinema-worker:production\n'
+            printf "GO_IRL_CINEMA_TELEGRAM_ROUTES='%s'\n" "$normalized"
             printf 'SUPABASE_URL=%s\n' "$SUPABASE_URL"
             printf 'SUPABASE_SERVICE_ROLE_KEY=%s\n' "$SUPABASE_SERVICE_ROLE_KEY"
             if [ -n "${TMDB_API_READ_ACCESS_TOKEN:-}" ]; then
