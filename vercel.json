@@ -10,7 +10,8 @@
       "int012/pwa-cache-security-20261218": false,
       "dev/kino-sr-six-city-telegram-preflight": false,
       "dev/int002-public-catalog-restore": false,
-      "dev/int005-owner-mcp-callback": false
+      "dev/int005-owner-mcp-callback": false,
+      "fix/int005-oauth-ui-locales": false
     }
   },
   "buildCommand": "pnpm run build",
