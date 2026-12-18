@@ -2,6 +2,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.108.2";
 import { handleActiv020ChosenInlineResult } from "./activ020ChosenInlineResult.ts";
 import { joinActiv020SignedMiniAppInvitation } from "./activ020SignedInviteJoin.ts";
 import { verifySupabaseServiceRoleCredential } from "./serviceRoleAuthorization.ts";
+import { cinemaTelegramRoutesEnvironment, resolveCinemaTelegramRoute } from "../../../api/_shared/telegram-city-publication-core.ts";
+import { checkCinemaBotMembership } from "./cinemaRoutePreflight.ts";
 import {
   handleCommunicationVerificationCallback,
   sendCommunicationVerificationRequests,
@@ -218,6 +220,24 @@ actualServe(async (request) => {
         return new Response(JSON.stringify({ error: "invite_join_failed" }), {
           status: 500, headers: { ...corsResponseHeaders(request), "Content-Type": "application/json" },
         });
+      }
+    }
+
+    if (action === "preflight_cinema_telegram_route") {
+      const headers = { ...corsResponseHeaders(request), "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" };
+      if (!exactCityPostersServiceRoleAuthorized) {
+        return new Response(JSON.stringify({ error: "city_posters_service_role_required" }), { status: 403, headers });
+      }
+      const cityId = typeof body?.cityId === "string" ? body.cityId : null;
+      const route = resolveCinemaTelegramRoute(cityId, Deno.env.get(cinemaTelegramRoutesEnvironment));
+      if (!route || route.chatId !== body?.expectedChatId || route.topicId !== body?.expectedTopicId || !botToken) {
+        return new Response(JSON.stringify({ error: "cinema_route_mismatch_or_missing" }), { status: 409, headers });
+      }
+      try {
+        const ok = await checkCinemaBotMembership(route.chatId, (method, params) => telegramApi(botToken, method, params));
+        return new Response(JSON.stringify({ ok }), { status: ok ? 200 : 409, headers });
+      } catch {
+        return new Response(JSON.stringify({ error: "cinema_telegram_preflight_unavailable" }), { status: 502, headers });
       }
     }
 

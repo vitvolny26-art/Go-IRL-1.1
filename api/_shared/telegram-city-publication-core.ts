@@ -244,6 +244,33 @@ export const resolveCityTelegramTopicId = (
   activity: CityTelegramTopicActivity,
 ) => resolveCityTelegramTopicIdForKind(cityId, resolveCityTelegramPublicationKind(activity));
 
+
+export const cinemaTelegramRoutesEnvironment = "GO_IRL_CINEMA_TELEGRAM_ROUTES";
+const cinemaTelegramOverrideCities = new Set(["kyiv", "lviv", "odesa"]);
+export function resolveCinemaTelegramRoute(cityId: string | null | undefined, config?: string | null) {
+  if (!cityId) return null;
+  if (!cinemaTelegramOverrideCities.has(cityId)) {
+    const chatId = resolveCityTelegramChatId(cityId);
+    const topicId = resolveCityTelegramTopicIdForKind(cityId, "culture");
+    return typeof chatId === "number" && Number.isSafeInteger(chatId) && chatId < 0 &&
+      typeof topicId === "number" && Number.isSafeInteger(topicId) && topicId > 0 ? {chatId, topicId} : null;
+  }
+  if (!config || config.length > 2000) return null;
+  try {
+    const entries: unknown = JSON.parse(config);
+    if (!Array.isArray(entries) || entries.length !== cinemaTelegramOverrideCities.size) return null;
+    const map = new Map<string, {chatId:number;topicId:number}>();
+    const chats = new Set(Object.values(cityTelegramPublicGroups).map(x => x.chatId).filter(x => x !== undefined));
+    for (const row of entries) {
+      if (!row || typeof row.city !== "string" || !cinemaTelegramOverrideCities.has(row.city) || map.has(row.city) ||
+          typeof row.chatId !== "number" || !Number.isSafeInteger(row.chatId) || !/^-100[0-9]{10,12}$/.test(String(row.chatId)) ||
+          chats.has(row.chatId) || row.topicId !== 4) return null;
+      map.set(row.city, {chatId:row.chatId, topicId:row.topicId}); chats.add(row.chatId);
+    }
+    return map.get(cityId) ?? null;
+  } catch { return null; }
+}
+
 const pragueFormatter = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Europe/Prague",
   year: "numeric",

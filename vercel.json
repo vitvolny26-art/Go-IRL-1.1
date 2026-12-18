@@ -6,7 +6,8 @@
       "dev/master001-vercel-hobby-fix": false,
       "dev/grooming018-intake-webhook-route": false,
       "int012/vps-ci-gate-20261217": false,
-      "int012/pwa-cache-security-20261218": false
+      "int012/pwa-cache-security-20261218": false,
+      "dev/kino-sr-six-city-telegram-preflight": false
     }
   },
   "buildCommand": "pnpm run build",
