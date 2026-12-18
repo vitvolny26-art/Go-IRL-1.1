@@ -74,7 +74,7 @@ describe("WEB001 Beauty profile and share-card visual polish", () => {
     expect(shareCardModelSource).toContain("resolveBeautyShareImageIdentity");
     expect(shareCardModelSource).toContain("beautyTranslationLanguages.map((language)");
     expect(shareCardEditorSource).toContain("Promise.all(beautyTranslationLanguages.map(async (shareLanguage)");
-    expect(shareCardEditorSource).toContain("cacheBeautyShareCardGeneratedBatch(expectedFingerprint, generatedBatch)");
+    expect(shareCardEditorSource).toContain("cacheBeautyShareCardGeneratedBatch(expectedFingerprint, generatedBatch, scope)");
     expect(shareCardBatchCacheSource).toContain("Record<BeautyContentLanguage, string>");
   });
 
@@ -83,7 +83,7 @@ describe("WEB001 Beauty profile and share-card visual polish", () => {
     expect(shareCardRepositorySource).toContain("Promise.all(beautyTranslationLanguages.map((language)");
     expect(shareCardRepositorySource).toContain('`${prefix}/generated/${fingerprint}/telegram/${language}.jpg`');
     expect(shareCardRepositorySource.indexOf("Promise.all(beautyTranslationLanguages.map((language)")).toBeLessThan(
-      shareCardRepositorySource.indexOf('supabase.rpc("save_my_beauty_share_card"'),
+      shareCardRepositorySource.indexOf('beautyWorkspaceSupabase(scope).rpc("save_my_beauty_share_card"'),
     );
     expect(shareCardRepositorySource).toContain('console.warn("beauty_share_social_sync_failed"');
   });

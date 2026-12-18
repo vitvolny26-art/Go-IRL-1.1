@@ -1,7 +1,9 @@
 import type { Language } from "../types";
+import type { BeautyWorkspaceScope } from "./beautyWorkspaceAccountScope";
+import { captureBeautyWorkspaceScope, assertBeautyWorkspaceScope } from "./beautyWorkspaceAccountSession";
 import { getCurrentAuthIdentity, getCurrentUserRole, isBrowserMockMode } from "../authSession";
 import { getCity } from "../config/cities";
-import { supabase } from "../supabase";
+import { beautyWorkspaceSupabase } from "./beautyWorkspaceSupabase";
 import {
   emptyBeautyLocalizedText,
   normalizeBeautyServiceSpecialization,
@@ -92,9 +94,16 @@ type BeautyAvailabilityRuleInput = {
   slot_interval_minutes: number;
 };
 
-let expectedServerUpdatedAt: string | null = null;
-
-export const getBeautyWorkspaceServerRevision = () => expectedServerUpdatedAt;
+const serverRevisions = new Map<string, string | null>();
+const revisionFor = (scope: BeautyWorkspaceScope) => {
+  assertBeautyWorkspaceScope(scope);
+  return serverRevisions.get(scope.key) ?? null;
+};
+const setRevision = (scope: BeautyWorkspaceScope, revision: string | null) => {
+  assertBeautyWorkspaceScope(scope);
+  serverRevisions.set(scope.key, revision);
+};
+export const getBeautyWorkspaceServerRevision = (scope = captureBeautyWorkspaceScope()) => revisionFor(scope);
 
 const weekdayNumber: Record<BeautyWeekday, number> = {
   mon: 1,
@@ -230,41 +239,47 @@ const mapServerProfile = (base: BeautyWorkspace, row: BeautyProfileRow, language
   return withBeautyServices(workspace, services);
 };
 
-const getMyBeautyProfile = async () => {
-  const expanded = await supabase.rpc("get_my_beauty_profile_v3");
+const getMyBeautyProfile = async (scope: BeautyWorkspaceScope) => {
+  assertBeautyWorkspaceScope(scope);
+  const expanded = await beautyWorkspaceSupabase(scope).rpc("get_my_beauty_profile_v3");
   if (!expanded.error) return expanded;
   if (!isMissingRpc(expanded.error)) return expanded;
-  const localized = await supabase.rpc("get_my_beauty_profile_v2");
+  assertBeautyWorkspaceScope(scope);
+  const localized = await beautyWorkspaceSupabase(scope).rpc("get_my_beauty_profile_v2");
   if (!localized.error) return localized;
   if (!isMissingRpc(localized.error)) return localized;
-  return supabase.rpc("get_my_beauty_profile");
+  assertBeautyWorkspaceScope(scope);
+  return beautyWorkspaceSupabase(scope).rpc("get_my_beauty_profile");
 };
 
-export const loadBeautyWorkspace = async (language: Language = "en"): Promise<BeautyWorkspace> => {
-  const local = await loadLocalBeautyWorkspace(language);
-  const localDraft = await loadLocalBeautyWorkspaceDraftState();
+export const loadBeautyWorkspace = async (language: Language = "en", scope = captureBeautyWorkspaceScope()): Promise<BeautyWorkspace> => {
+  assertBeautyWorkspaceScope(scope);
+  const local = await loadLocalBeautyWorkspace(language, scope);
+  const localDraft = await loadLocalBeautyWorkspaceDraftState(scope);
+  assertBeautyWorkspaceScope(scope);
   if (!usesTrustedBeautyStorage()) return local;
 
-  const result = await getMyBeautyProfile();
+  const result = await getMyBeautyProfile(scope);
+  assertBeautyWorkspaceScope(scope);
   if (result.error) throw result.error;
   const row = (Array.isArray(result.data) ? result.data[0] : result.data) as BeautyProfileRow | undefined;
   if (!row) {
-    expectedServerUpdatedAt = localDraft?.dirty ? localDraft.baseUpdatedAt : null;
+    setRevision(scope, localDraft?.dirty ? localDraft.baseUpdatedAt : null);
     return localDraft?.dirty ? local : { ...local, published: false };
   }
 
   if (localDraft?.dirty) {
-    expectedServerUpdatedAt = localDraft.baseUpdatedAt;
+    setRevision(scope, localDraft.baseUpdatedAt);
     return local;
   }
 
-  expectedServerUpdatedAt = row.updated_at;
+  setRevision(scope, row.updated_at);
   const workspace = mapServerProfile(local, row, language);
-  await saveLocalBeautyWorkspace(workspace);
+  await saveLocalBeautyWorkspace(workspace, scope);
   return workspace;
 };
 
-const saveLegacyBeautyWorkspace = (workspace: BeautyWorkspace) => supabase.rpc("save_my_beauty_profile", {
+const saveLegacyBeautyWorkspace = (workspace: BeautyWorkspace, scope: BeautyWorkspaceScope) => beautyWorkspaceSupabase(scope).rpc("save_my_beauty_profile", {
   p_display_name: workspace.profile.displayName,
   p_public_location: workspace.profile.publicLocation,
   p_contact: workspace.profile.contact,
@@ -273,10 +288,10 @@ const saveLegacyBeautyWorkspace = (workspace: BeautyWorkspace) => supabase.rpc("
   p_duration_minutes: workspace.service.durationMinutes,
   p_price_czk: workspace.service.priceCzk,
   p_publication_state: workspace.published ? "published" : "draft",
-  p_expected_updated_at: expectedServerUpdatedAt,
+  p_expected_updated_at: revisionFor(scope),
 });
 
-const saveLocalizedBeautyWorkspace = (workspace: BeautyWorkspace) => supabase.rpc("save_my_beauty_profile_v2", {
+const saveLocalizedBeautyWorkspace = (workspace: BeautyWorkspace, scope: BeautyWorkspaceScope) => beautyWorkspaceSupabase(scope).rpc("save_my_beauty_profile_v2", {
   p_display_name: workspace.profile.displayName,
   p_public_location: workspace.profile.publicLocation,
   p_contact: workspace.profile.contact,
@@ -286,11 +301,13 @@ const saveLocalizedBeautyWorkspace = (workspace: BeautyWorkspace) => supabase.rp
   p_duration_minutes: workspace.service.durationMinutes,
   p_price_czk: workspace.service.priceCzk,
   p_publication_state: workspace.published ? "published" : "draft",
-  p_expected_updated_at: expectedServerUpdatedAt,
+  p_expected_updated_at: revisionFor(scope),
 });
 
-export const saveBeautyWorkspace = async (workspace: BeautyWorkspace) => {
-  await saveLocalBeautyWorkspace(workspace);
+export const saveBeautyWorkspace = async (workspace: BeautyWorkspace, scope = captureBeautyWorkspaceScope()) => {
+  assertBeautyWorkspaceScope(scope);
+  await saveLocalBeautyWorkspace(workspace, scope);
+  assertBeautyWorkspaceScope(scope);
   if (!usesTrustedBeautyStorage()) return;
 
   const expandedParams = {
@@ -324,50 +341,59 @@ export const saveBeautyWorkspace = async (workspace: BeautyWorkspace) => {
       sort_order: index,
     })),
     p_publication_state: workspace.published ? "published" : "draft",
-    p_expected_updated_at: expectedServerUpdatedAt,
+    p_expected_updated_at: revisionFor(scope),
   };
 
-  let expandedResult = await supabase.rpc("save_my_beauty_profile_v4", expandedParams);
+  let expandedResult = await beautyWorkspaceSupabase(scope).rpc("save_my_beauty_profile_v4", expandedParams);
+  assertBeautyWorkspaceScope(scope);
   if (expandedResult.error && isMissingRpc(expandedResult.error)) {
-    expandedResult = await supabase.rpc("save_my_beauty_profile_v3", expandedParams);
+    expandedResult = await beautyWorkspaceSupabase(scope).rpc("save_my_beauty_profile_v3", expandedParams);
   }
+  assertBeautyWorkspaceScope(scope);
 
   let result = expandedResult;
   if (expandedResult.error && isMissingRpc(expandedResult.error)) {
-    const localizedResult = await saveLocalizedBeautyWorkspace(workspace);
+    const localizedResult = await saveLocalizedBeautyWorkspace(workspace, scope);
+    assertBeautyWorkspaceScope(scope);
     result = localizedResult.error && isMissingRpc(localizedResult.error)
-      ? await saveLegacyBeautyWorkspace(workspace)
+      ? await saveLegacyBeautyWorkspace(workspace, scope)
       : localizedResult;
   }
+  assertBeautyWorkspaceScope(scope);
   if (result.error) throw result.error;
 
   const row = (Array.isArray(result.data) ? result.data[0] : result.data) as BeautyProfileSaveRow | undefined;
   if (!row) throw new Error("beauty_profile_save_empty_response");
   if (row.status === "conflict") throw new Error("beauty_profile_conflict");
-  expectedServerUpdatedAt = row.updated_at;
-  await rebaseLocalBeautyWorkspaceDraft(row.updated_at);
+  setRevision(scope, row.updated_at);
+  await rebaseLocalBeautyWorkspaceDraft(row.updated_at, scope);
+  assertBeautyWorkspaceScope(scope);
 
   const availabilityRules = buildBeautyAvailabilityRules(workspace);
   if (availabilityRules) {
-    const availabilityResult = await supabase.rpc("go_irl_replace_my_beauty_availability", {
+    const availabilityResult = await beautyWorkspaceSupabase(scope).rpc("go_irl_replace_my_beauty_availability", {
       p_profile_id: row.profile_id,
       p_rules: availabilityRules,
     });
+    assertBeautyWorkspaceScope(scope);
     if (availabilityResult.error && !isMissingRpc(availabilityResult.error)) throw availabilityResult.error;
   }
 };
 
-export const updateBeautyPublicSlug = async (workspace: BeautyWorkspace, requestedSlug: string) => {
+export const updateBeautyPublicSlug = async (workspace: BeautyWorkspace, requestedSlug: string, scope = captureBeautyWorkspaceScope()) => {
+  assertBeautyWorkspaceScope(scope);
   const slug = normalizeBeautyPublicSlug(requestedSlug);
   if (!isValidBeautyPublicSlug(slug)) throw new Error("beauty_slug_invalid");
 
   if (!usesTrustedBeautyStorage()) {
     const localWorkspace = { ...workspace, publicLink: buildBeautyPublicLink(slug) };
-    await saveLocalBeautyWorkspace(localWorkspace);
+    await saveLocalBeautyWorkspace(localWorkspace, scope);
     return localWorkspace;
   }
 
-  const result = await supabase.rpc("update_my_beauty_slug", { p_slug: slug });
+  assertBeautyWorkspaceScope(scope);
+  const result = await beautyWorkspaceSupabase(scope).rpc("update_my_beauty_slug", { p_slug: slug });
+  assertBeautyWorkspaceScope(scope);
   if (result.error) throw result.error;
   const row = (Array.isArray(result.data) ? result.data[0] : result.data) as BeautySlugUpdateRow | undefined;
   if (!row) throw new Error("beauty_slug_update_empty_response");
@@ -375,16 +401,19 @@ export const updateBeautyPublicSlug = async (workspace: BeautyWorkspace, request
   if (row.status === "invalid_slug") throw new Error("beauty_slug_invalid");
   if (row.status === "profile_missing") throw new Error("beauty_profile_missing");
 
-  expectedServerUpdatedAt = row.updated_at;
+  setRevision(scope, row.updated_at);
   const updatedWorkspace = {
     ...workspace,
     publicLink: buildBeautyPublicLink(row.public_slug),
     updatedAt: row.updated_at || workspace.updatedAt,
   };
-  await saveLocalBeautyWorkspace(updatedWorkspace);
+  await saveLocalBeautyWorkspace(updatedWorkspace, scope);
   return updatedWorkspace;
 };
 
-export const resetBeautyWorkspace = async () => {
-  await resetLocalBeautyWorkspace();
+export const resetBeautyWorkspace = async (scope = captureBeautyWorkspaceScope()) => {
+  assertBeautyWorkspaceScope(scope);
+  await resetLocalBeautyWorkspace(scope);
+  assertBeautyWorkspaceScope(scope);
+  serverRevisions.delete(scope.key);
 };

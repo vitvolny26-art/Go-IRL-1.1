@@ -1,4 +1,7 @@
 import { ArrowLeft, Save, Settings2, Sparkles, Zap } from "lucide-react";
+import { trustedAuthSessionChangedEvent } from "../authSession";
+import type { BeautyWorkspaceScope } from "./beautyWorkspaceAccountScope";
+import { assertBeautyWorkspaceScope, captureBeautyWorkspaceScope } from "./beautyWorkspaceAccountSession";
 import { AppHeader } from "../components/AppHeader";
 import { getTranslation } from "../i18n";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
@@ -69,11 +72,29 @@ const BeautyShareCardEditor = lazy(() => import("./BeautyShareCardEditor").then(
 const BeautyShareCardController = lazy(() => import("./BeautyShareCardEditor").then((module) => ({ default: module.BeautyShareCardController })));
 
 export function BeautyMasterWorkspacePage() {
+  const [sessionGeneration, setSessionGeneration] = useState(0);
+  useEffect(() => {
+    const onSessionChange = () => setSessionGeneration((current) => current + 1);
+    window.addEventListener(trustedAuthSessionChangedEvent, onSessionChange);
+    return () => window.removeEventListener(trustedAuthSessionChangedEvent, onSessionChange);
+  }, []);
+  let scope: BeautyWorkspaceScope;
+  try {
+    scope = captureBeautyWorkspaceScope();
+  } catch {
+    // Do not render the previous account's editor while identity is unavailable.
+    return null;
+  }
+  return <BeautyMasterWorkspaceContent key={`${scope.key}:${scope.generation}:${sessionGeneration}`} scope={scope} />;
+}
+
+function BeautyMasterWorkspaceContent({ scope }: { scope: BeautyWorkspaceScope }) {
   const language = useAppStore((state) => state.language);
   const userRole = useAppStore((state) => state.userRole);
   const setLanguage = useAppStore((state) => state.setLanguage);
   const [workspace, setWorkspace] = useState<BeautyWorkspace>(() => createDefaultBeautyWorkspace(language));
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [saveBusy, setSaveBusy] = useState(false);
   const [saveDirty, setSaveDirty] = useState(false);
@@ -85,25 +106,30 @@ export function BeautyMasterWorkspacePage() {
 
   useEffect(() => {
     let active = true;
-    void loadBeautyWorkspace(language)
+    void loadBeautyWorkspace(language, scope)
       .then(async (loaded) => {
-        const dirty = await hasBeautyWorkspaceDraft();
+        const dirty = await hasBeautyWorkspaceDraft(scope);
+        assertBeautyWorkspaceScope(scope);
         if (active) {
           setWorkspace(loaded);
           setSaveDirty(dirty);
         }
       })
+      .catch((error: unknown) => {
+        if (active) setLoadError(error instanceof Error ? error.message : "beauty_workspace_load_failed");
+      })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [language]);
+  }, [language, scope]);
 
   useEffect(() => {
     if (loading || !saveDirty) return;
-    void saveBeautyWorkspaceDraft(workspace).catch(() => undefined);
-  }, [loading, saveDirty, workspace]);
+    void saveBeautyWorkspaceDraft(workspace, scope).catch(() => undefined);
+  }, [loading, saveDirty, workspace, scope]);
 
   if (!canShowBeautyWorkspaceEntry(userRole)) return null;
   if (loading) return <main className="beauty-shell beauty-workspace-shell"><div className="beauty-loading">{loadingCopy[language]}</div></main>;
+  if (loadError) return <main className="beauty-shell beauty-workspace-shell"><div className="beauty-error" role="alert">{loadError}</div></main>;
 
   const presentation = resolveBeautySpecializationPresentation(workspace);
   const translation = getTranslation(language);
@@ -119,6 +145,7 @@ export function BeautyMasterWorkspacePage() {
     );
 
   const changeWorkspace = (next: BeautyWorkspace) => {
+    assertBeautyWorkspaceScope(scope);
     workspaceRevisionRef.current += 1;
     setSaveDirty(true);
     setSaveError("");
@@ -126,6 +153,7 @@ export function BeautyMasterWorkspacePage() {
     setWorkspace(next);
   };
   const reconcileWorkspace = (next: BeautyWorkspace, persistenceRequired = false) => {
+    assertBeautyWorkspaceScope(scope);
     if (persistenceRequired) setSaveDirty(true);
     setWorkspace(next);
   };
@@ -139,9 +167,10 @@ export function BeautyMasterWorkspacePage() {
     setSaveBusy(true);
     setSaveError("");
     try {
-      await saveBeautyWorkspace(snapshot);
+      await saveBeautyWorkspace(snapshot, scope);
       if (workspaceRevisionRef.current === revision) {
-        await clearBeautyWorkspaceDraft();
+        await clearBeautyWorkspaceDraft(scope);
+        assertBeautyWorkspaceScope(scope);
         if (workspaceRevisionRef.current === revision) setSaveDirty(false);
       }
     } catch (error) {
@@ -166,12 +195,14 @@ export function BeautyMasterWorkspacePage() {
     setPublicationError("");
     setSaveError("");
     try {
-      await saveBeautyWorkspace(next);
+      await saveBeautyWorkspace(next, scope);
       if (workspaceRevisionRef.current === revision) {
-        await clearBeautyWorkspaceDraft();
+        await clearBeautyWorkspaceDraft(scope);
         setWorkspace(next);
+        assertBeautyWorkspaceScope(scope);
         if (workspaceRevisionRef.current === revision) setSaveDirty(false);
       } else {
+        assertBeautyWorkspaceScope(scope);
         setWorkspace((current) => ({
           ...current,
           published: nextPublished,
@@ -229,6 +260,7 @@ export function BeautyMasterWorkspacePage() {
           <button className="is-active" type="button" aria-label="Services" aria-current="page" title="Services" onClick={() => window.location.assign("/services")}><Sparkles /><span>Services</span></button>
         </nav>
         <BeautyPilotWorkspace
+          scope={scope}
           setup={workspace}
           onEdit={openSettings}
           onPublicationToggle={() => { void togglePublication(); }}

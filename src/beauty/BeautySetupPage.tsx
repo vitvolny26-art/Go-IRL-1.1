@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Check, Eye, House, RotateCcw, Save, Settings2, Share2, Sparkles } from "lucide-react";
+import { trustedAuthSessionChangedEvent } from "../authSession";
+import { assertBeautyWorkspaceScope, captureBeautyWorkspaceScope } from "./beautyWorkspaceAccountSession";
+import type { BeautyWorkspaceScope } from "./beautyWorkspaceAccountScope";
 import type { Language } from "../types";
 import {
   beautyContentLanguages,
@@ -95,6 +98,22 @@ const multilingualCopy = {
 } satisfies Record<Language, Record<string, string>>;
 
 export function BeautySetupPage() {
+  const [, setSessionVersion] = useState(0);
+  useEffect(() => {
+    const refresh = () => setSessionVersion((version) => version + 1);
+    window.addEventListener(trustedAuthSessionChangedEvent, refresh);
+    return () => window.removeEventListener(trustedAuthSessionChangedEvent, refresh);
+  }, []);
+
+  try {
+    const scope = captureBeautyWorkspaceScope();
+    return <BeautySetupContent key={scope.generation} scope={scope} />;
+  } catch {
+    return null;
+  }
+}
+
+function BeautySetupContent({ scope }: { scope: BeautyWorkspaceScope }) {
   const language = readBeautyLanguage();
   const text = getBeautyCopy(language);
   const localizedText = multilingualCopy[language];
@@ -116,7 +135,7 @@ export function BeautySetupPage() {
 
   useEffect(() => {
     let active = true;
-    void loadBeautyWorkspace(language)
+    void loadBeautyWorkspace(language, scope)
       .then((loaded) => {
         if (!active) return;
         setWorkspace(!workspaceRoute && loaded.currentStep === "pro_workspace"
@@ -126,15 +145,15 @@ export function BeautySetupPage() {
       .catch(() => { if (active) setNotice(text.loadError); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [language, text.loadError, workspaceRoute]);
+  }, [language, text.loadError, workspaceRoute, scope]);
 
   useEffect(() => {
     if (loading) return;
     setSaving(true);
-    void saveBeautyWorkspace(workspace)
+    void saveBeautyWorkspace(workspace, scope)
       .catch(() => setNotice(text.saveError))
       .finally(() => setSaving(false));
-  }, [loading, text.saveError, workspace]);
+  }, [loading, text.saveError, workspace, scope]);
 
   const publicProfile = useMemo(() => buildBeautyPublicProfile(workspace, language), [language, workspace]);
   const progress = getBeautyStepProgress(workspace.currentStep);
@@ -143,8 +162,10 @@ export function BeautySetupPage() {
   const goHome = () => window.location.assign("/services");
   const openSetup = () => {
     const next: BeautyWorkspace = { ...workspace, currentStep: "pro_setup_profile" };
-    setWorkspace(next);
-    void saveBeautyWorkspace(next).finally(() => window.location.assign("/beauty"));
+    void saveBeautyWorkspace(next, scope).then(() => {
+      assertBeautyWorkspaceScope(scope);
+      window.location.assign("/beauty");
+    }).catch(() => setNotice(text.saveError));
   };
 
   const updatePrimaryService = (fn: (service: BeautyService) => BeautyService) => update((current) => {
@@ -179,8 +200,13 @@ export function BeautySetupPage() {
 
   const reset = async () => {
     if (!window.confirm(text.reset)) return;
-    await resetBeautyWorkspace();
-    resetBeautyPilotWorkspace();
+    try {
+      await resetBeautyWorkspace(scope);
+      resetBeautyPilotWorkspace(scope);
+    } catch {
+      setNotice(text.saveError);
+      return;
+    }
     setWorkspace(createDefaultBeautyWorkspace(language));
     setErrors([]);
     setNotice(text.resetDone);
@@ -298,7 +324,7 @@ export function BeautySetupPage() {
   if (workspaceRoute) return <main className="beauty-shell beauty-workspace-shell" data-service-specialization={workspaceSpecialization}>
     <header className="beauty-topbar"><button className="beauty-icon-button" type="button" onClick={goHome} aria-label={text.back}><ArrowLeft /></button><div><span>GO IRL · {workspaceSpecialization === "barber" ? "Barber" : "Nails"} · {text.localFirst}</span><h1>{workspaceTitle}</h1></div><button className="beauty-icon-button" type="button" onClick={openSetup} aria-label={text.editSetup}><Settings2 /></button></header>
     <section className="beauty-workspace-page">
-      <BeautyPilotWorkspace setup={workspace} onEdit={openSetup} />
+      <BeautyPilotWorkspace scope={scope} setup={workspace} onEdit={openSetup} />
       <BeautyWorkspaceContentEditor workspace={workspace} language={language} onChange={(next) => { setWorkspace(next); setErrors([]); }} />
       <BeautyShareCardEditor workspace={workspace} language={language} onChange={(next) => { setWorkspace(next); setErrors([]); }} />
     </section>

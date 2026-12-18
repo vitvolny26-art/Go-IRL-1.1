@@ -35,7 +35,7 @@ describe("Beauty master inline settings", () => {
     }
   });
   it("publishes and unpublishes the professional page through workspace persistence", () => {
-    expect(pageSource).toContain("saveBeautyWorkspace(next)");
+    expect(pageSource).toContain("saveBeautyWorkspace(next, scope)");
     expect(pageSource).toContain("published: nextPublished");
     expect(pageSource).toContain('currentStep: nextPublished ? "pro_setup_published" : "pro_workspace"');
     expect(pageSource).toContain("onPublicationToggle");

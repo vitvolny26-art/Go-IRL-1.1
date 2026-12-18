@@ -37,13 +37,15 @@ const legacyHeaders = () => {
   };
 };
 
-export const supabase = createClient(resolvedSupabaseUrl, resolvedPublishableKey, {
-  auth: { persistSession: false },
-  accessToken: getTrustedAccessToken,
-  global: {
-    headers: legacyHeaders(),
-  },
-});
+export function createSupabaseClientForAccessToken(accessToken: typeof getTrustedAccessToken) {
+  return createClient(resolvedSupabaseUrl, resolvedPublishableKey, {
+    auth: { persistSession: false },
+    accessToken,
+    global: { headers: legacyHeaders() },
+  });
+}
+
+export const supabase = createSupabaseClientForAccessToken(getTrustedAccessToken);
 
 export function getUserKey() {
   return getCurrentUserKey();

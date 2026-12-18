@@ -1,6 +1,7 @@
 import { getCurrentAuthIdentity, isBrowserMockMode } from "../authSession";
+import { captureBeautyWorkspaceScope, assertBeautyWorkspaceScope } from "./beautyWorkspaceAccountSession";
 import { profileAvatarBucket } from "../profileAvatar";
-import { supabase } from "../supabase";
+import { beautyWorkspaceSupabase } from "./beautyWorkspaceSupabase";
 import {
   getBeautyWorkspaceServerRevision,
   loadBeautyWorkspace as loadBeautyWorkspaceBase,
@@ -44,16 +45,18 @@ const blobToDataUrl = (blob: Blob) => new Promise<string>((resolve, reject) => {
   reader.readAsDataURL(blob);
 });
 
-export const loadBeautyProfileAvatarDataUrl = async () => {
+export const loadBeautyProfileAvatarDataUrl = async (scope = captureBeautyWorkspaceScope()) => {
+  assertBeautyWorkspaceScope(scope);
   if (isBrowserMockMode()) return "";
   const identity = getCurrentAuthIdentity();
   if (!identity || (identity.source !== "trusted-telegram" && identity.source !== "trusted-provider")) return "";
 
-  const profileResult = await supabase
+  const profileResult = await beautyWorkspaceSupabase(scope)
     .from("user_profiles")
     .select("avatar_path")
     .eq("user_key", identity.user.userKey)
     .maybeSingle();
+  assertBeautyWorkspaceScope(scope);
   if (profileResult.error) throw profileResult.error;
 
   const avatarPath = typeof profileResult.data?.avatar_path === "string"
@@ -61,10 +64,13 @@ export const loadBeautyProfileAvatarDataUrl = async () => {
     : "";
   if (!avatarPath) return "";
 
-  const download = await supabase.storage.from(profileAvatarBucket).download(avatarPath);
+  const download = await beautyWorkspaceSupabase(scope).storage.from(profileAvatarBucket).download(avatarPath);
+  assertBeautyWorkspaceScope(scope);
   if (download.error) throw download.error;
   if (!download.data) throw new Error("beauty_avatar_download_empty");
-  return blobToDataUrl(download.data);
+  const dataUrl = await blobToDataUrl(download.data);
+  assertBeautyWorkspaceScope(scope);
+  return dataUrl;
 };
 
 export const prepareBeautyWorkspaceForPersistence = (workspace: BeautyWorkspace) => {
@@ -103,19 +109,23 @@ const reconcilePersistedShareCardWithDraft = (
   };
 };
 
-export const loadBeautyWorkspace = async (language: Language = "en") => {
-  const workspace = await loadBeautyWorkspaceBase(language);
-  const hasDraft = await hasLocalBeautyWorkspaceDraft();
-  const remoteWorkspace = await loadRemoteBeautyShareCard(workspace, language).catch((error: unknown) => {
+export const loadBeautyWorkspace = async (language: Language = "en", scope = captureBeautyWorkspaceScope()) => {
+  assertBeautyWorkspaceScope(scope);
+  const workspace = await loadBeautyWorkspaceBase(language, scope);
+  const hasDraft = await hasLocalBeautyWorkspaceDraft(scope);
+  assertBeautyWorkspaceScope(scope);
+  const remoteWorkspace = await loadRemoteBeautyShareCard(workspace, language, scope).catch((error: unknown) => {
     if (hasDraft) return workspace;
     throw error;
   });
+  assertBeautyWorkspaceScope(scope);
   const withShareCard = hasDraft
     ? reconcilePersistedShareCardWithDraft(workspace, remoteWorkspace)
     : remoteWorkspace;
   if (withShareCard.shareCard.logoImageDataUrl) return withShareCard;
 
-  const avatarDataUrl = await loadBeautyProfileAvatarDataUrl().catch(() => "");
+  const avatarDataUrl = await loadBeautyProfileAvatarDataUrl(scope).catch(() => "");
+  assertBeautyWorkspaceScope(scope);
   if (!avatarDataUrl) return withShareCard;
 
   return {
@@ -130,37 +140,45 @@ export const loadBeautyWorkspace = async (language: Language = "en") => {
   };
 };
 
-export const saveBeautyWorkspaceDraft = async (workspace: BeautyWorkspace) => {
-  await saveLocalBeautyWorkspace(workspace);
-  await markLocalBeautyWorkspaceDraft(getBeautyWorkspaceServerRevision());
+export const saveBeautyWorkspaceDraft = async (workspace: BeautyWorkspace, scope = captureBeautyWorkspaceScope()) => {
+  await saveLocalBeautyWorkspace(workspace, scope);
+  assertBeautyWorkspaceScope(scope);
+  await markLocalBeautyWorkspaceDraft(getBeautyWorkspaceServerRevision(scope), scope);
 };
 
 export const hasBeautyWorkspaceDraft = hasLocalBeautyWorkspaceDraft;
 export const clearBeautyWorkspaceDraft = clearLocalBeautyWorkspaceDraft;
 
-const saveBeautyWorkspaceProfileNow = async (workspace: BeautyWorkspace) => {
-  await saveBeautyWorkspaceBase(workspace);
+const saveBeautyWorkspaceProfileNow = async (workspace: BeautyWorkspace, scope = captureBeautyWorkspaceScope()) => {
+  assertBeautyWorkspaceScope(scope);
+  await saveBeautyWorkspaceBase(workspace, scope);
+  assertBeautyWorkspaceScope(scope);
 };
 
-const saveBeautyShareCardNow = async (workspace: BeautyWorkspace) => {
+const saveBeautyShareCardNow = async (workspace: BeautyWorkspace, scope = captureBeautyWorkspaceScope()) => {
+  assertBeautyWorkspaceScope(scope);
   const persistedWorkspace = prepareBeautyWorkspaceForPersistence(workspace);
   const confirmsGeneratedCard = persistedWorkspace !== workspace;
   const sourceFingerprint = workspace.shareCard.sourceFingerprint;
 
   try {
-    await saveRemoteBeautyShareCard(persistedWorkspace);
+    await saveRemoteBeautyShareCard(persistedWorkspace, scope);
+    assertBeautyWorkspaceScope(scope);
     if (confirmsGeneratedCard) {
-      await saveLocalBeautyWorkspace(persistedWorkspace);
+      await saveLocalBeautyWorkspace(persistedWorkspace, scope);
+      assertBeautyWorkspaceScope(scope);
       dispatchBeautyShareCardPersistence({ sourceFingerprint, status: "ready", errorMessage: "" });
     }
   } catch (error) {
+    assertBeautyWorkspaceScope(scope);
     if (confirmsGeneratedCard) {
       const errorMessage = error instanceof Error ? error.message : "beauty_share_card_save_failed";
       const failedWorkspace: BeautyWorkspace = {
         ...workspace,
         shareCard: { ...workspace.shareCard, status: "error", errorMessage },
       };
-      await saveLocalBeautyWorkspace(failedWorkspace).catch(() => undefined);
+      await saveLocalBeautyWorkspace(failedWorkspace, scope).catch(() => undefined);
+      assertBeautyWorkspaceScope(scope);
       dispatchBeautyShareCardPersistence({ sourceFingerprint, status: "error", errorMessage });
     }
     throw error;
@@ -170,25 +188,29 @@ const saveBeautyShareCardNow = async (workspace: BeautyWorkspace) => {
 const enqueueBeautyWorkspaceProfileSave = createBeautyWorkspaceSaveQueue(saveBeautyWorkspaceProfileNow);
 const enqueueBeautyShareCardSave = createBeautyWorkspaceSaveQueue(saveBeautyShareCardNow);
 
-export const saveBeautyWorkspaceProfile = (workspace: BeautyWorkspace) =>
-  enqueueBeautyWorkspaceProfileSave(workspace);
+export const saveBeautyWorkspaceProfile = (workspace: BeautyWorkspace, scope = captureBeautyWorkspaceScope()) =>
+  enqueueBeautyWorkspaceProfileSave(workspace, scope);
 
-export const saveBeautyShareCard = (workspace: BeautyWorkspace) =>
-  enqueueBeautyShareCardSave(workspace);
+export const saveBeautyShareCard = (workspace: BeautyWorkspace, scope = captureBeautyWorkspaceScope()) =>
+  enqueueBeautyShareCardSave(workspace, scope);
 
-export const saveBeautyWorkspace = async (workspace: BeautyWorkspace) => {
+export const saveBeautyWorkspace = async (workspace: BeautyWorkspace, scope = captureBeautyWorkspaceScope()) => {
+  assertBeautyWorkspaceScope(scope);
   try {
-    await saveBeautyWorkspaceProfile(workspace);
+    await saveBeautyWorkspaceProfile(workspace, scope);
   } catch (error) {
-    await saveBeautyShareCard(workspace).catch(() => undefined);
+    assertBeautyWorkspaceScope(scope);
+    await saveBeautyShareCard(workspace, scope).catch(() => undefined);
     throw error;
   }
-  await saveBeautyShareCard(workspace);
+  assertBeautyWorkspaceScope(scope);
+  await saveBeautyShareCard(workspace, scope);
 };
 
-export const resetBeautyWorkspace = async () => {
-  resetRemoteBeautyShareCardState();
-  await resetBeautyWorkspaceBase();
+export const resetBeautyWorkspace = async (scope = captureBeautyWorkspaceScope()) => {
+  assertBeautyWorkspaceScope(scope);
+  resetRemoteBeautyShareCardState(scope);
+  await resetBeautyWorkspaceBase(scope);
 };
 
 export { updateBeautyPublicSlug };
