@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -7,20 +8,9 @@ const mainSource = readFileSync(resolve(process.cwd(), "src/main.tsx"), "utf8");
 const cityPostersEntry = readFileSync(resolve(process.cwd(), "src/city-posters/entry.tsx"), "utf8");
 
 describe("service artwork cache policy", () => {
-  it("keeps the deployed cache namespace while limiting install precache to the offline fallback", () => {
-    expect(source).toContain('go-irl-offline-v6');
-    expect(source).toContain('const appShellUrls = [offlineUrl]');
-  });
-
-  it("never serves a cached application document while online", () => {
-    const navigationStart = source.indexOf('if (event.request.mode === "navigate")');
-    const navigationEnd = source.indexOf("const requestUrl", navigationStart);
-    const navigationPolicy = source.slice(navigationStart, navigationEnd);
-
-    expect(navigationPolicy).toContain('fetch(event.request, { cache: "no-store" })');
-    expect(navigationPolicy).toContain("caches.match(offlineUrl)");
-    expect(navigationPolicy).not.toContain("cache.put(event.request");
-    expect(navigationPolicy).not.toContain("caches.match(event.request)");
+  it("rotates the old cache namespace and precaches only the offline fallback", () => {
+    expect(source).toContain("go-irl-offline-v7");
+    expect(source).toContain("const appShellUrls = [offlineUrl]");
   });
 
   it("forces both application entries to check the service worker without HTTP cache", () => {
@@ -30,10 +20,10 @@ describe("service artwork cache policy", () => {
     }
   });
 
-  it("uses network-first for service artwork and caches only real images", () => {
-    expect(source).toContain('requestUrl.pathname.startsWith("/services/")');
-    expect(source).toContain('contentType.startsWith("image/")');
-    expect(source).toContain('response.ok');
-    expect(source.indexOf('fetch(event.request)')).toBeLessThan(source.indexOf('caches.match(event.request)', source.indexOf('requestUrl.pathname.startsWith("/services/")')));
+  it("executes the real worker in the isolated cache lifecycle regression suite", () => {
+    expect(() => execFileSync(process.execPath, [
+      "--test",
+      resolve(process.cwd(), "scripts/test-service-worker-cache.mjs"),
+    ], { stdio: "pipe" })).not.toThrow();
   });
 });
