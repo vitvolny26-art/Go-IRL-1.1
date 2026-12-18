@@ -7,6 +7,21 @@ export const webAuthCallbackPath = "/auth/callback";
 export const webAuthResumeStorageKey = "go-irl-web-auth-resume-v1";
 export const webAuthResumeTtlMs = 15 * 60 * 1000;
 
+type WebAuthNavigation = {
+  history: Pick<History, "replaceState">;
+  location: Pick<Location, "replace">;
+};
+
+export const navigateAfterWebSignIn = (navigation: WebAuthNavigation, returnTo: string): void => {
+  // Standalone entry routes mount on a fresh document. Changing history first
+  // can turn this navigation into a same-document (fragment-only) update.
+  if (/^\/(?:beauty\/claim|coach-invite|mcp\/connect)(?:[?#]|$)/.test(returnTo)) {
+    navigation.location.replace(returnTo);
+    return;
+  }
+  navigation.history.replaceState({}, "", returnTo);
+};
+
 export type WebAuthProvider = "google" | "facebook";
 export type WebAuthMode = "sign-in" | "link" | "transfer";
 
