@@ -117,6 +117,7 @@ import {
 import { isTabSwipeBlockedTarget, resolveAdjacentTab, resolveSwipeDirection } from "./bottom-nav-swipe";
 import { isTemplateCarouselDrag } from "./templateCarousel";
 import { createProfileRepository, type ProfileRepository } from "./profile/profileRepository";
+import { getOwnProfileIdentityReadiness } from "./profile/ownProfileIdentityReadiness";
 import type { UserProfile, UserProfileDraft } from "./profile/profileTypes";
 import type { ProfilePanelSection } from "./profile/profilePanelTypes";
 import { ProfilePanel } from "./components/ProfilePanel";
@@ -2052,6 +2053,12 @@ function ProfileView({ language, onOpen, onJoin, onRepeat, onCloseMiniApp }: { l
   const [avatarError, setAvatarError] = useState("");
   const [profileLoading, setProfileLoading] = useState(true);
   const [profileError, setProfileError] = useState(false);
+  const [profileReadResult, setProfileReadResult] = useState<{ source: ProfileRepository; available: boolean } | null>(null);
+  const profileIdentityReadiness = getOwnProfileIdentityReadiness(
+    identity?.source === "trusted-telegram" || identity?.source === "trusted-provider",
+    repository,
+    profileReadResult,
+  );
   const userKey = getUserKey();
   const city = getCity(profile.cityId);
   const now = new Date();
@@ -2076,6 +2083,7 @@ function ProfileView({ language, onOpen, onJoin, onRepeat, onCloseMiniApp }: { l
       .then(async (loaded) => {
         if (!active) return;
         if (!loaded) {
+          setProfileReadResult({ source: repository, available: false });
           const fallback = createFallbackProfileViewState(fallbackName, selectedCityId);
           setProfile(fallback);
           setAvatarDraft(fallback.avatar);
@@ -2092,8 +2100,14 @@ function ProfileView({ language, onOpen, onJoin, onRepeat, onCloseMiniApp }: { l
         setAvatarDraft(next.avatar);
         setAvatarPathDraft(next.avatarPath);
         setAvatarCodeDraft(next.avatarCode);
+        setProfileReadResult({ source: repository, available: true });
       })
-      .catch(() => { if (active) setProfileError(true); })
+      .catch(() => {
+        if (active) {
+          setProfileReadResult({ source: repository, available: false });
+          setProfileError(true);
+        }
+      })
       .finally(() => { if (active) setProfileLoading(false); });
     return () => { active = false; };
   }, [fallbackName, repository, selectedCityId]);
@@ -2203,6 +2217,16 @@ function ProfileView({ language, onOpen, onJoin, onRepeat, onCloseMiniApp }: { l
           <ParticipantHistoryGroup entries={participantHistory} language={language} loading={loading} error={participantHistoryError} onOpen={onOpen} />
           <OrganizerHistoryGroup activities={history} language={language} loading={loading} error={organizerHistoryError} onOpen={onOpen} onRepeat={onRepeat} />
           <button className="telegram-close-button" onClick={onCloseMiniApp} type="button">{t.backToTelegram}</button>
+        </div>
+      );
+    }
+
+    if (profileIdentityReadiness !== "ready") {
+      return (
+        <div className="profile-identity" aria-busy={profileIdentityReadiness === "loading"}>
+          {profileIdentityReadiness === "loading"
+            ? <ProfileSkeleton />
+            : <div className="details-error profile-error" role="alert"><ShieldCheck /><span>{t.databaseError}</span></div>}
         </div>
       );
     }

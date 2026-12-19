@@ -15,7 +15,8 @@
       "fix/int005-consent-return": false,
       "fix/int004-google-account-choice": false,
       "fix/afishi022-offer-details": false,
-      "fix/int004-account-request-v28-parity": false
+      "fix/int004-account-request-v28-parity": false,
+      "fix/int004-profile-loading": false
     }
   },
   "buildCommand": "pnpm run build",
