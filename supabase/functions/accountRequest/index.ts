@@ -9,6 +9,7 @@ type GoIrlClaims = {
   role?: string;
   sub?: string;
   go_irl_user_key?: string;
+  go_irl_auth_provider?: string;
 };
 
 type ProviderIdentity = {
@@ -242,6 +243,9 @@ Deno.serve(async (request) => {
     if (!correlationId || !validCorrelationId(correlationId)) return json({ error: "invalid_correlation_id" }, 400);
     correlationIdForLog = correlationId;
     requestStage = "request_context";
+    if (kind === "account_deletion" && body.expectedProfileId !== undefined
+      && (typeof body.expectedProfileId !== "string" || body.expectedProfileId !== claims.sub))
+      return json({ error: "account_deletion_profile_changed" }, 409);
 
     const supabase = createClient(supabaseUrl, serviceRoleKey, {
       auth: { persistSession: false, autoRefreshToken: false },
@@ -276,6 +280,66 @@ Deno.serve(async (request) => {
       || appUserResult.data.id !== claims.sub
       || appUserResult.data.status === "deleted") return json({ error: "account_unavailable" }, 403);
 
+    let subjects: ProviderSubject[] = [];
+    if (kind === "account_deletion") {
+      requestStage = "identity_lookup";
+      const identitiesResult = await supabase.from("user_provider_identities")
+        .select("provider,provider_user_id")
+        .eq("user_key", claims.go_irl_user_key);
+      if (identitiesResult.error) throw identitiesResult.error;
+      subjects = uniqueProviderSubjects([
+        ...(isDeletedProvider(appUserResult.data.auth_provider) && appUserResult.data.provider_user_id
+          ? [{ provider: appUserResult.data.auth_provider, subject: appUserResult.data.provider_user_id }]
+          : []),
+        ...((identitiesResult.data || []) as ProviderIdentity[])
+          .filter((identity) => isDeletedProvider(identity.provider) && Boolean(identity.provider_user_id))
+          .map((identity) => ({ provider: identity.provider as DeletedIdentityProvider, subject: identity.provider_user_id })),
+      ]);
+      if (appUserResult.data.auth_provider === "chatgpt" && claims.go_irl_auth_provider === "chatgpt") {
+        const enabled = Deno.env.get("GO_IRL_SITES_CHATGPT_SELF_DELETE_ENABLED") === "1";
+        const source = Deno.env.get("GO_IRL_SITES_CHATGPT_SELF_DELETE_SOURCE_ID")?.trim();
+        const ownerHash = Deno.env.get("GO_IRL_SITES_CHATGPT_SELF_DELETE_SUBJECT_SHA256")?.trim();
+        const subject = appUserResult.data.provider_user_id;
+        if (!enabled || !source || !ownerHash || claims.sub !== source || body.expectedProfileId !== source || !deletionCorrelationHash
+          || typeof subject !== "string" || !/^[0-9a-f]{64}$/.test(ownerHash)
+          || (await sha256Hex(subject)) !== ownerHash || subjects.length > 0) {
+          return json({ error: "account_deletion_chatgpt_only" }, 409);
+        }
+        requestStage = "storage_list";
+        const avatarPaths = await listAvatarPaths(supabase, claims.go_irl_user_key);
+        const receiptId = crypto.randomUUID();
+        requestStage = "scrub_rpc";
+        const scrub = await supabase.rpc("go_irl_sites_chatgpt_owner_self_delete", {
+          p_user_key: claims.go_irl_user_key, p_source_id: claims.sub, p_owner_subject_hash: ownerHash,
+          p_receipt_id: receiptId, p_correlation_hash: deletionCorrelationHash,
+          p_storage_cleanup: avatarPaths.map((objectPath) => ({ bucket_id: "avatars", object_path: objectPath })),
+        }).single<{ status: string; receipt_id: string }>();
+        if (scrub.error) {
+          const message = scrub.error.message ?? "";
+          if (message.includes("account_deletion_owner_obligations"))
+            return json({ error: "account_deletion_owner_obligations" }, 409);
+          if (message.includes("account_deletion_chatgpt_scope_changed"))
+            return json({ error: "account_deletion_profile_changed" }, 409);
+          throw scrub.error;
+        }
+        if (!scrub.data || scrub.data.status !== "scrubbed" || scrub.data.receipt_id !== receiptId)
+          throw new Error("account_delete_scrub_invalid_response");
+        requestStage = "finalize_cleanup";
+        const cleanup = await finalizeCleanup(supabase, receiptId, [], avatarPaths).catch(() => {
+          console.error("account_delete_finalize_pending", { receiptId });
+          return { status: "cleanup_pending" };
+        });
+        return json({
+          request: { id: receiptId, kind, status: cleanup.status, correlation_id: correlationId, created_at: new Date().toISOString() },
+          duplicate: false, accountDeleted: true, cleanupPending: cleanup.status !== "completed",
+        }, 202);
+      }
+      if (subjects.length === 0) return json({
+        error: appUserResult.data.auth_provider === "chatgpt"
+          ? "account_deletion_chatgpt_only" : "account_delete_identity_missing",
+      }, 409);
+    }
+
     requestStage = "request_insert";
     const insertResult = await supabase.from("account_requests").insert({
       user_key: claims.go_irl_user_key,
@@ -299,22 +363,6 @@ Deno.serve(async (request) => {
     if (kind !== "account_deletion") {
       return json({ request: insertResult.data, duplicate: false }, 202);
     }
-
-    requestStage = "identity_lookup";
-    const identitiesResult = await supabase.from("user_provider_identities")
-      .select("provider,provider_user_id")
-      .eq("user_key", claims.go_irl_user_key);
-    if (identitiesResult.error) throw identitiesResult.error;
-
-    const subjects = uniqueProviderSubjects([
-      ...(isDeletedProvider(appUserResult.data.auth_provider) && appUserResult.data.provider_user_id
-        ? [{ provider: appUserResult.data.auth_provider, subject: appUserResult.data.provider_user_id }]
-        : []),
-      ...((identitiesResult.data || []) as ProviderIdentity[])
-        .filter((identity) => isDeletedProvider(identity.provider) && Boolean(identity.provider_user_id))
-        .map((identity) => ({ provider: identity.provider as DeletedIdentityProvider, subject: identity.provider_user_id })),
-    ]);
-    if (subjects.length === 0) throw new Error("account_delete_identity_missing");
 
     requestStage = "provider_tombstones";
     const providerTombstones = await Promise.all(subjects.map(async ({ provider, subject }) => ({
