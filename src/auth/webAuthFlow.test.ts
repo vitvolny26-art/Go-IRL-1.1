@@ -37,7 +37,22 @@ describe("web auth flow contract", () => {
       redirectTo: `https://go-irl.fun${webAuthCallbackPath}`,
       returnTo: `/e/${activityId}?source=instagram&campaign=pilot#join`,
       activityIntent: { activityId, action: "join", route: "event" },
+      queryParams: { prompt: "select_account" },
     });
+  });
+
+  it("requests Google account selection when signing in from the landing page", () => {
+    const request = createGoogleWebAuthStartRequest("https://go-irl.fun/", "https://go-irl.fun");
+    expect(request.queryParams).toEqual({ prompt: "select_account" });
+  });
+
+  it("does not change the existing Google account-linking prompt", () => {
+    const request = createGoogleWebAuthStartRequest(
+      "https://go-irl.fun/profile/security",
+      "https://go-irl.fun",
+      "link",
+    );
+    expect(request.queryParams).toBeUndefined();
   });
 
   it("uses the same protected-intent contract for Facebook auth", () => {
