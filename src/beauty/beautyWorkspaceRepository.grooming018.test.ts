@@ -2,10 +2,11 @@ import { describe, expect, it } from "vitest";
 import repositorySource from "./beautyWorkspaceRepository.ts?raw";
 
 describe("GROOMING018 Beauty workspace repository bridge", () => {
-  it("prefers six-language save v4 and falls back without dropping legacy compatibility", () => {
-    expect(repositorySource).toContain('beautyWorkspaceSupabase(scope).rpc("save_my_beauty_profile_v4", expandedParams)');
-    expect(repositorySource).toContain('beautyWorkspaceSupabase(scope).rpc("save_my_beauty_profile_v3", expandedParams)');
-    expect(repositorySource.indexOf('save_my_beauty_profile_v4')).toBeLessThan(repositorySource.indexOf('save_my_beauty_profile_v3'));
+  it("prefers page-design save v5 and falls back without dropping legacy compatibility", () => {
+    expect(repositorySource).toContain('beautyWorkspaceSupabase(scope).rpc("save_my_beauty_profile_v5", expandedParams)');
+    expect(repositorySource).toContain('beautyWorkspaceSupabase(scope).rpc("save_my_beauty_profile_v4", legacyExpandedParams)');
+    expect(repositorySource).toContain('beautyWorkspaceSupabase(scope).rpc("save_my_beauty_profile_v3", legacyExpandedParams)');
+    expect(repositorySource.indexOf('save_my_beauty_profile_v5')).toBeLessThan(repositorySource.indexOf('save_my_beauty_profile_v4'));
     expect(repositorySource).toContain('saveLocalizedBeautyWorkspace(workspace, scope)');
     expect(repositorySource).toContain('saveLegacyBeautyWorkspace(workspace, scope)');
   });
