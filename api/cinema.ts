@@ -13,6 +13,7 @@ import {
 } from "./_shared/public-read-contract.js";
 import { getPublicSupabaseClient } from "./_shared/public-read-supabase.js";
 import { publicApi, publicRpc } from "./_shared/unified-public-api.js";
+import { configuredPublicCatalogMcpRoute } from "./_shared/go-irl-mcp-public.js";
 import { createMcpOAuthRoutes } from "./_shared/go-irl-mcp-oauth.js";
 import { configuredMcpOAuth } from "./_shared/go-irl-mcp-consent.js";
 
@@ -71,6 +72,7 @@ const handlers = {
   "mcp-issuer": mcp.authorizationServer,
   "mcp-authorize": mcp.authorize,
   "mcp-token": mcp.token,
+  "mcp-revoke": mcp.revoke,
   "mcp-decision": mcp.decision,
   "public-cities": unifiedCatalogRoute("cities"),
   "public-movies": unifiedCatalogRoute("movies"),
@@ -85,6 +87,7 @@ const handlers = {
   "sr-preflight": handleCinemaSrPreflight,
   "sr-sequence-review": handleCinemaSrSequenceReview,
   "v1-events": handlePublicEvents,
+  "mcp-public": configuredPublicCatalogMcpRoute(runUnifiedCatalogRead),
 } as const;
 
 const notFound = () => new Response(JSON.stringify({ error: "cinema_route_not_found" }), {

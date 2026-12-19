@@ -20,7 +20,16 @@ export const isMcpOwnerSubject = (value: unknown): value is string =>
 export type Authorization = Readonly<{
   clientId: string; redirectUri: string; resource: string; state: string; challenge: string; scope: typeof scope;
 }>;
-type Binding = Readonly<{ codeHash: string; clientId: string; redirectUri: string; resource: string; challenge: string }>;
+export type Binding = Readonly<{ codeHash: string; clientId: string; redirectUri: string; resource: string; challenge: string }>;
+type RefreshBinding = Readonly<{ clientId: string; resource: string; subject: string }>;
+export type McpRefreshStore = {
+  issueFromCode: (code: Binding, binding: RefreshBinding, nextDigest: string) => Promise<string | null>;
+  rotate: (previousDigest: string, binding: RefreshBinding, nextDigest: string) => Promise<string | null>;
+  isActive: (family: string, binding: RefreshBinding) => Promise<boolean>;
+  revoke: (digest: string, binding: RefreshBinding) => Promise<void>;
+};
+const familyPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
+
 export type McpOAuthConfig = {
   issuer: string;
   ownerSubject: string;
@@ -39,6 +48,7 @@ export type McpOAuthConfig = {
     // Never implement this with an in-process map in the runtime.
     redeem: (binding: Binding, now: number) => Promise<string | null>;
   };
+  refresh?: McpRefreshStore;
   now?: () => number;
 };
 type Handler = (request: Request) => Promise<Response>;
@@ -77,14 +87,22 @@ export function createMcpOAuth(config: McpOAuthConfig) {
   const metadata = issuer + "/.well-known/oauth-protected-resource/mcp";
   const challenge = 'Bearer resource_metadata="' + metadata + '", scope="' + scope + '"';
   const sign = (value: string) => createHmac("sha256", tokenKey).update(value).digest();
-  const issue = (subject: string) => {
+  const issue = (subject: string, family?: string) => {
     const issuedAt = now();
     const input = encode({ alg: "HS256", typ: "at+jwt" }) + "." + encode({
       iss: issuer, aud: resource, sub: subject, client_id: clientId, scope,
       iat: issuedAt, exp: issuedAt + ttl, jti: randomBytes(16).toString("base64url"),
+      ...(family ? { sid: family } : {}),
     });
     return input + "." + sign(input).toString("base64url");
   };
+
+  const refreshBinding = { subject: ownerSubject, clientId, resource };
+  const tokenReply = (family?: string, token?: string) => json({
+    access_token: issue(ownerSubject, family), token_type: "Bearer", expires_in: ttl, scope,
+    ...(token ? { refresh_token: token } : {}),
+  });
+  const validFamily = (family: string | null) => family !== null && familyPattern.test(family);
 
   // Adapted from INT004's dedicated short-lived OAuth token; not a website session.
   const verifyIdentity = async (request: Request) => {
@@ -105,7 +123,10 @@ export function createMcpOAuth(config: McpOAuthConfig) {
         || !Number.isSafeInteger(c.iat) || !Number.isSafeInteger(c.exp)
         || c.iat > t || c.exp <= t || c.exp - c.iat !== ttl
         || (c.nbf !== undefined && (!Number.isSafeInteger(c.nbf) || c.nbf > t))) return null;
-      return { issuer, subject: c.sub };
+      if (c.sid !== undefined) {
+        if (typeof c.sid !== "string" || !familyPattern.test(c.sid) || !config.refresh) return null;
+      }
+      return { issuer, subject: c.sub as string, family: c.sid as string | undefined };
     } catch { return null; }
   };
 
@@ -128,13 +149,22 @@ export function createMcpOAuth(config: McpOAuthConfig) {
   }
 
   return {
-    verifyIdentity, challenge,
+    verifyIdentity: async (request: Request) => {
+      const decoded = await verifyIdentity(request);
+      if (!decoded) return null;
+      // Let storage errors surface as 503 via the existing quota gate, not as a login loop.
+      if (decoded.family && !await config.refresh!.isActive(decoded.family, refreshBinding)) return null;
+      return { issuer: decoded.issuer, subject: decoded.subject };
+    }, challenge,
     protectedResource: async (request: Request) => request.method === "GET" ? json({
       resource, authorization_servers: [issuer], scopes_supported: [scope], bearer_methods_supported: ["header"],
     }) : methodNotAllowed("GET"),
     authorizationServer: async (request: Request) => request.method === "GET" ? json({
       issuer, authorization_endpoint: issuer + "/oauth/authorize", token_endpoint: issuer + "/oauth/token",
-      response_types_supported: ["code"], grant_types_supported: ["authorization_code"],
+      response_types_supported: ["code"], grant_types_supported: config.refresh
+        ? ["authorization_code", "refresh_token"] : ["authorization_code"],
+      ...(config.refresh ? { revocation_endpoint: issuer + "/oauth/revoke",
+        revocation_endpoint_auth_methods_supported: ["none"] } : {}),
       token_endpoint_auth_methods_supported: ["none"], code_challenge_methods_supported: ["S256"],
       scopes_supported: [scope], authorization_response_iss_parameter_supported: true,
     }) : methodNotAllowed("GET"),
@@ -187,18 +217,62 @@ export function createMcpOAuth(config: McpOAuthConfig) {
       if (request.method !== "POST") return methodNotAllowed("POST");
       let p: URLSearchParams | null;
       try { p = await boundedForm(request); } catch { return oauthError("invalid_request"); }
+      if (!p || request.headers.has("authorization")) return oauthError("invalid_request");
+      if (p.get("grant_type") === "refresh_token") {
+        if (!config.refresh) return oauthError("unsupported_grant_type");
+        const fields = ["grant_type", "client_id", "refresh_token"];
+        if (p.has("resource")) fields.push("resource");
+        if (p.has("scope")) fields.push("scope");
+        if (!strictParams(p, fields) || p.get("client_id") !== clientId
+          || (p.has("resource") && p.get("resource") !== resource)
+          || (p.has("scope") && p.get("scope") !== scope)
+          || !opaque.test(p.get("refresh_token")!)) return oauthError("invalid_request");
+        try {
+          const limited = await config.throttle?.("token", request);
+          if (limited) return limited;
+          const next = randomBytes(32).toString("base64url");
+          const family = await config.refresh.rotate(digest(p.get("refresh_token")!), refreshBinding, digest(next));
+          if (!validFamily(family)) return oauthError("invalid_grant");
+          return tokenReply(family!, next);
+        } catch { return unavailable(); }
+      }
       const fields = ["grant_type", "client_id", "redirect_uri", "resource", "code", "code_verifier"];
-      if (!p || !strictParams(p, fields) || request.headers.has("authorization")
+      if (!strictParams(p, fields)
         || p.get("grant_type") !== "authorization_code" || p.get("client_id") !== clientId
         || p.get("redirect_uri") !== redirectUri || p.get("resource") !== resource
         || !opaque.test(p.get("code")!) || !verifierPattern.test(p.get("code_verifier")!)) return oauthError("invalid_request");
       try {
         const limited = await config.throttle?.("token", request);
         if (limited) return limited;
-        const subject = await store.redeem({ codeHash: digest(p.get("code")!), clientId, redirectUri, resource,
-          challenge: digest(p.get("code_verifier")!) }, now());
-        if (subject !== ownerSubject) return oauthError("invalid_grant");
-        return json({ access_token: issue(subject), token_type: "Bearer", expires_in: ttl, scope });
+        const binding = { codeHash: digest(p.get("code")!), clientId, redirectUri, resource,
+          challenge: digest(p.get("code_verifier")!) };
+        if (config.refresh) {
+          const next = randomBytes(32).toString("base64url");
+          const family = await config.refresh.issueFromCode(binding, refreshBinding, digest(next));
+          if (!validFamily(family)) return oauthError("invalid_grant");
+          return tokenReply(family!, next);
+        }
+        if (await store.redeem(binding, now()) !== ownerSubject) return oauthError("invalid_grant");
+        return tokenReply();
+      } catch { return unavailable(); }
+    },
+    revoke: async (request: Request) => {
+      if (!config.refresh) return oauthError("not_found", 404);
+      if (request.method !== "POST") return methodNotAllowed("POST");
+      if (request.headers.has("authorization")) return oauthError("invalid_request");
+      let p: URLSearchParams | null;
+      try { p = await boundedForm(request); } catch { return oauthError("invalid_request"); }
+      const fields = ["client_id", "token"];
+      if (p?.has("token_type_hint")) fields.push("token_type_hint");
+      const token = p?.get("token");
+      if (!p || !strictParams(p, fields) || p.get("client_id") !== clientId
+        || !token || token.length > 3072) return oauthError("invalid_request");
+      try {
+        const limited = await config.throttle?.("token", request);
+        if (limited) return limited;
+        if (opaque.test(token)) await config.refresh.revoke(digest(token), refreshBinding);
+        // Unknown tokens return the same response as successfully revoked ones.
+        return new Response(null, { status: 200, headers });
       } catch { return unavailable(); }
     },
   };
@@ -223,6 +297,7 @@ export function createMcpOAuthRoutes(catalog: Handler, config?: McpOAuthConfig) 
     authorizationServer: guarded(oauth?.authorizationServer),
     authorize: guarded(oauth?.authorize),
     token: guarded(oauth?.token),
+    revoke: guarded(oauth?.revoke),
     decision: guarded(oauth?.decision),
   };
 }
