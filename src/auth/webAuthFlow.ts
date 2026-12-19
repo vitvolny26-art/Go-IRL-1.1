@@ -148,7 +148,7 @@ export function createWebAuthStartRequest(
 ): WebAuthStartRequest {
   const origin = normalizeOrigin(applicationOrigin);
   const returnTo = normalizeWebAuthReturnTo(currentUrl, origin);
-  const queryParams = provider === "google" && mode === "transfer"
+  const queryParams = provider === "google" && (mode === "sign-in" || mode === "transfer")
     ? { prompt: "select_account" }
     : undefined;
   const activityIntent = resolveActivityEntryIntentFromUrl(returnTo, origin);
