@@ -21,6 +21,7 @@ import {
 import { createBeautyProfessionService, professionServiceSuggestions, resolveBeautyProfessionId } from "./beautyProfessionRegistry";
 import { applyBeautyAiTranslationResponse, buildBeautyAiTranslationPrompt } from "./beautyAiTranslationExchange";
 import "./beauty-workspace-content-editor.css";
+import { BeautyPageDesignEditor } from "./BeautyPageDesignEditor";
 
 type Tab = "profile" | "portfolio" | "prices";
 type ProfileTextKey =
@@ -188,6 +189,7 @@ export function BeautyWorkspaceContentEditor({ workspace, language, onChange }: 
   };
 
   return <section className="beauty-workspace-content-editor">
+    <BeautyPageDesignEditor workspace={workspace} language={language} onChange={onChange} />
     <header><div><h2>{text.title}</h2><p>{text.hint}</p></div><span>{text.required}: 5 + 1</span></header>
 
     <div style={{ display: "flex", alignItems: "flex-end", gap: 10, flexWrap: "wrap" }}>

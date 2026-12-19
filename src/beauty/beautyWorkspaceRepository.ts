@@ -16,6 +16,7 @@ import {
   type BeautyWorkspace,
 } from "./beautySetupModel";
 import { buildBeautyPublicLink, isValidBeautyPublicSlug, normalizeBeautyPublicSlug } from "./beautyPublicSlug";
+import { normalizeBeautyPageDesign } from "./beautyPageDesign";
 import {
   loadLocalBeautyWorkspaceDraftState,
   loadLocalBeautyWorkspace,
@@ -50,6 +51,7 @@ type BeautyProfileRow = {
   booking_notes_i18n?: Partial<BeautyLocalizedText> | null;
   portfolio?: unknown;
   services?: unknown;
+  page_design?: unknown;
 };
 
 type BeautyProfileSaveRow = {
@@ -235,11 +237,16 @@ const mapServerProfile = (base: BeautyWorkspace, row: BeautyProfileRow, language
     service: services[0],
     services,
     portfolio: parsePortfolio(row.portfolio),
+    pageDesign: normalizeBeautyPageDesign(row.page_design),
   };
   return withBeautyServices(workspace, services);
 };
 
 const getMyBeautyProfile = async (scope: BeautyWorkspaceScope) => {
+  assertBeautyWorkspaceScope(scope);
+  const designed = await beautyWorkspaceSupabase(scope).rpc("get_my_beauty_profile_v4");
+  if (!designed.error) return designed;
+  if (!isMissingRpc(designed.error)) return designed;
   assertBeautyWorkspaceScope(scope);
   const expanded = await beautyWorkspaceSupabase(scope).rpc("get_my_beauty_profile_v3");
   if (!expanded.error) return expanded;
@@ -340,14 +347,20 @@ export const saveBeautyWorkspace = async (workspace: BeautyWorkspace, scope = ca
       active: item.active,
       sort_order: index,
     })),
+    p_page_design: workspace.pageDesign,
     p_publication_state: workspace.published ? "published" : "draft",
     p_expected_updated_at: revisionFor(scope),
   };
 
-  let expandedResult = await beautyWorkspaceSupabase(scope).rpc("save_my_beauty_profile_v4", expandedParams);
+  let expandedResult = await beautyWorkspaceSupabase(scope).rpc("save_my_beauty_profile_v5", expandedParams);
   assertBeautyWorkspaceScope(scope);
   if (expandedResult.error && isMissingRpc(expandedResult.error)) {
-    expandedResult = await beautyWorkspaceSupabase(scope).rpc("save_my_beauty_profile_v3", expandedParams);
+    const legacyExpandedParams = { ...expandedParams } as Partial<typeof expandedParams>;
+    delete legacyExpandedParams.p_page_design;
+    expandedResult = await beautyWorkspaceSupabase(scope).rpc("save_my_beauty_profile_v4", legacyExpandedParams);
+    if (expandedResult.error && isMissingRpc(expandedResult.error)) {
+      expandedResult = await beautyWorkspaceSupabase(scope).rpc("save_my_beauty_profile_v3", legacyExpandedParams);
+    }
   }
   assertBeautyWorkspaceScope(scope);
 
