@@ -52,7 +52,6 @@ import {
 } from "./recommendations";
 import { useAppStore } from "./store";
 import { getUserKey, supabase } from "./supabase";
-import { planCityPostersEventBySlug } from "./city-posters/cityPostersPlanned";
 import { isCityPostersPromotionActive } from "./city-posters/cityPostersPromotionLifecycle";
 import { loadCityPostersEventBySlug, type CityPostersEventRow } from "./city-posters/events/cityPostersEventRepository";
 import { closeMiniApp, expandMiniApp, getTelegramWebApp, impactTelegram, notifyTelegram, readyMiniApp, showBackButton } from "./telegram";
@@ -106,7 +105,7 @@ import { isOutdoorGenericActivity } from "./eventWeather";
 import { getEventSheetBackgroundStyle } from "./eventSheetBackground";
 import { ServicesCatalogView, ServicesForYouView } from "./services/ServicesClientViews";
 import { professionalCountLabel, professionalsForCity } from "./services/servicesProfessionalDirectory";
-import { openPreparedTelegramEventInvite, sharePreparedTelegramCityPostersEvent, sharePreparedTelegramEvent } from "./telegramPreparedShare";
+import { openPreparedTelegramEventInvite, sharePreparedTelegramEvent } from "./telegramPreparedShare";
 
 import {
   eventActionTranslationKey,
@@ -130,6 +129,7 @@ import { buildOrganizerAcceptedTeam } from "./people/organizerTeamRelationships"
 import { createOrganizerTeamRelationshipsRepository } from "./people/organizerTeamRelationshipsRepository";
 import { publishAssistantContext } from "./assistant/assistantContext";
 import { OffersCatalog } from "./offers/OffersCatalog";
+import type { PublicOffer } from "./offers/OfferPresentation";
 
 
 const telegramBotUsername = String(import.meta.env.VITE_GO_IRL_BOT_USERNAME || "GOirl_bot").replace(/^@/, "");
@@ -842,15 +842,6 @@ const cinemaCity25OfferByCity: Partial<Record<string, { venue: string; sourceUrl
   },
 };
 const nocVedyOfferCities = new Set(["praha", "brno", "ostrava", "olomouc"]);
-const nocVedyOfferCopy: Record<Language, { cta: string; share: string; wantToGo: string; free: string }> = {
-  ru: { cta: "Подробнее", share: "Поделиться", wantToGo: "Хочу пойти", free: "Вход бесплатно" },
-  uk: { cta: "Детальніше", share: "Поділитися", wantToGo: "Хочу піти", free: "Вхід безкоштовний" },
-  cs: { cta: "Více", share: "Sdílet", wantToGo: "Chci jít", free: "Vstup zdarma" },
-  en: { cta: "Details", share: "Share", wantToGo: "Want to go", free: "Free entry" },
-  pl: { cta: "Szczegóły", share: "Udostępnij", wantToGo: "Chcę iść", free: "Wstęp bezpłatny" },
-  sk: { cta: "Viac", share: "Zdieľať", wantToGo: "Chcem ísť", free: "Vstup zdarma" },
-};
-
 const cineStarKinoDaysOfferCopy: Record<Language, { title: string; description: string; date: string; cta: string; share: string; wantToGo: string }> = {
   ru: { title: "Дни кино в CineStar", description: "Фильмы за 100 Kč, специальная программа и скидки на снеки.", date: "19–20 сентября", cta: "Подробнее в CineStar", share: "Поделиться", wantToGo: "Хочу пойти" },
   uk: { title: "Дні кіно в CineStar", description: "Фільми за 100 Kč, спеціальна програма та знижки на снеки.", date: "19–20 вересня", cta: "Детальніше в CineStar", share: "Поділитися", wantToGo: "Хочу піти" },
@@ -880,26 +871,30 @@ function DiscoverView({ language, onOpen, onJoin, focusedActivityId }: { languag
   const now = useMemo(() => new Date(nowMs), [nowMs]);
   const isOffersDomain = window.location.pathname.replace(/\/+$/, "") === "/offers";
   const requestedOfferSlug = isOffersDomain ? new URLSearchParams(window.location.search).get("event") || "" : "";
+  const requestedCity = isOffersDomain ? new URLSearchParams(window.location.search).get("city") || "" : "";
+  const legacyDetailsCity = cities.some(city => city.id === requestedCity) ? requestedCity : "";
   const requestedNocVedyCity = requestedOfferSlug.match(/^noc-vedy-2026-(praha|brno|ostrava|olomouc)$/)?.[1] || "";
-  const nocVedySlug = isOffersDomain && nocVedyOfferCities.has(requestedNocVedyCity || selectedCityId)
-    ? `noc-vedy-2026-${requestedNocVedyCity || selectedCityId}`
+  const legacyOfferCity = legacyDetailsCity || requestedNocVedyCity || selectedCityId;
+  const nocVedySlug = isOffersDomain && nocVedyOfferCities.has(legacyOfferCity)
+    ? `noc-vedy-2026-${legacyOfferCity}`
     : "";
   const [loadedNocVedyOffer, setNocVedyOffer] = useState<CityPostersEventRow | null>(null);
-  const cineStarKinoDaysOffer = cineStarKinoDaysOfferByCity[selectedCityId];
+  const cineStarKinoDaysOffer = cineStarKinoDaysOfferByCity[legacyOfferCity];
   const [cineStarKinoDaysEvent, setCineStarKinoDaysEvent] = useState<CityPostersEventRow | null>(null);
-  const cinemaCity25Offer = cinemaCity25OfferByCity[selectedCityId];
+  const cinemaCity25Offer = cinemaCity25OfferByCity[legacyOfferCity];
   const [cinemaCity25Event, setCinemaCity25Event] = useState<CityPostersEventRow | null>(null);
-  const nocVedyOffer = isCityPostersPromotionActive(loadedNocVedyOffer, nowMs) ? loadedNocVedyOffer : null;
+  const nocVedyOffer = loadedNocVedyOffer?.canonical_slug === nocVedySlug
+    && isCityPostersPromotionActive(loadedNocVedyOffer, nowMs) ? loadedNocVedyOffer : null;
   const showCineStarKinoDaysOffer = isOffersDomain
     && Boolean(cineStarKinoDaysOffer)
+    && cineStarKinoDaysEvent?.canonical_slug === cineStarKinoDaysOffer?.canonicalSlug
     && isCityPostersPromotionActive(cineStarKinoDaysEvent, nowMs);
   const showCinemaCity25Offer = isOffersDomain
     && Boolean(cinemaCity25Offer)
+    && cinemaCity25Event?.canonical_slug === cinemaCity25Offer?.canonicalSlug
     && isCityPostersPromotionActive(cinemaCity25Event, nowMs);
   const cineStarKinoDaysCopy = cineStarKinoDaysOfferCopy[language];
   const cinemaCity25Copy = cinemaCity25OfferCopy[language];
-  const nocVedyCopy = nocVedyOfferCopy[language];
-  const hasLegacyOffers = Boolean(nocVedyOffer || showCinemaCity25Offer || showCineStarKinoDaysOffer);
   const city = getCity(selectedCityId);
   const cityActivities = activities.filter((activity) => activity.cityId === selectedCityId);
   const baseRecommended = simpleRecommendationEngine.recommend(cityActivities, {
@@ -1001,14 +996,6 @@ function DiscoverView({ language, onOpen, onJoin, focusedActivityId }: { languag
     return () => window.cancelAnimationFrame(frame);
   }, [focusedActivityId, loading, recommended.length]);
 
-  useEffect(() => {
-    if (!requestedOfferSlug || !nocVedyOffer || requestedOfferSlug !== nocVedyOffer.canonical_slug) return;
-    const frame = window.requestAnimationFrame(() => {
-      document.querySelector<HTMLElement>('[data-offer-id="noc-vedy-2026"]')?.scrollIntoView({ block: "center" });
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [requestedOfferSlug, nocVedyOffer]);
-
   const enableLocation = () => {
     if (!navigator.geolocation) {
       setLocationState("blocked");
@@ -1021,198 +1008,34 @@ function DiscoverView({ language, onOpen, onJoin, focusedActivityId }: { languag
     );
   };
 
-  const openNocVedyOffer = () => {
-    if (!nocVedyOffer?.occurrence_url) return;
-    const webApp = getTelegramWebApp();
-    if (webApp?.openLink) {
-      webApp.openLink(nocVedyOffer.occurrence_url, { try_instant_view: false });
-      return;
-    }
-    window.open(nocVedyOffer.occurrence_url, "_blank", "noopener,noreferrer");
-  };
-
-  const planNocVedyOffer = async () => {
-    if (!nocVedyOffer) return;
-    try {
-      await planCityPostersEventBySlug(selectedCityId, nocVedyOffer.canonical_slug);
-      notifyTelegram("success");
-    } catch {
-      notifyTelegram("error");
-    }
-  };
-
-  const nocVedyDate = nocVedyOffer
-    ? new Intl.DateTimeFormat(localeByLanguage[language], {
-        day: "numeric",
-        month: "long",
-        timeZone: nocVedyOffer.timezone || "Europe/Prague",
-      }).format(new Date(nocVedyOffer.starts_at))
-    : "";
-
-  const openCineStarKinoDaysOffer = () => {
-    const webApp = getTelegramWebApp();
-    if (webApp?.openLink) {
-      webApp.openLink(cineStarKinoDaysOffer?.sourceUrl || "", { try_instant_view: false });
-      return;
-    }
-    window.open(cineStarKinoDaysOffer?.sourceUrl || "", "_blank", "noopener,noreferrer");
-  };
-
-  const planCineStarKinoDaysOffer = async () => {
-    try {
-      await planCityPostersEventBySlug(selectedCityId, cineStarKinoDaysOffer?.canonicalSlug || "");
-      notifyTelegram("success");
-    } catch {
-      notifyTelegram("error");
-    }
-  };
-
-  const openCinemaCity25Offer = () => {
-    const webApp = getTelegramWebApp();
-    if (webApp?.openLink) {
-      webApp.openLink(cinemaCity25Offer?.sourceUrl || "", { try_instant_view: false });
-      return;
-    }
-    window.open(cinemaCity25Offer?.sourceUrl || "", "_blank", "noopener,noreferrer");
-  };
-
-  const planCinemaCity25Offer = async () => {
-    try {
-      await planCityPostersEventBySlug(selectedCityId, cinemaCity25Offer?.canonicalSlug || "");
-      notifyTelegram("success");
-    } catch {
-      notifyTelegram("error");
-    }
-  };
+  const legacyOffers: PublicOffer[] = [];
+  const addLegacyOffer = (event: CityPostersEventRow, offer: {
+    coverUrl: string; officialUrl: string; price: number | null; title?: string; description?: string;
+  }) => legacyOffers.push({
+    eventId: event.event_id, cityId: legacyOfferCity, canonicalSlug: event.canonical_slug,
+    title: offer.title || event.title, description: offer.description || event.description,
+    startsAt: event.starts_at, endsAt: event.ends_at, timezone: event.timezone,
+    coverUrl: offer.coverUrl, officialUrl: offer.officialUrl,
+    currency: offer.price === null ? null : "Kč", priceFrom: offer.price, priceTo: null,
+    free: offer.price === null,
+  });
+  if (nocVedyOffer) addLegacyOffer(nocVedyOffer, {
+    coverUrl: "/afishi/noc-vedy-2026.webp", officialUrl: nocVedyOffer.occurrence_url || "", price: null,
+  });
+  if (showCinemaCity25Offer && cinemaCity25Event && cinemaCity25Offer) addLegacyOffer(cinemaCity25Event, {
+    coverUrl: "/offers/cinema-city-25-let.webp", officialUrl: cinemaCity25Offer.sourceUrl, price: 125,
+    title: cinemaCity25Copy.title, description: cinemaCity25Copy.description,
+  });
+  if (showCineStarKinoDaysOffer && cineStarKinoDaysEvent && cineStarKinoDaysOffer) addLegacyOffer(cineStarKinoDaysEvent, {
+    coverUrl: "/offers/cinestar-kino-days-2026.webp", officialUrl: cineStarKinoDaysOffer.sourceUrl, price: 100,
+    title: cineStarKinoDaysCopy.title, description: cineStarKinoDaysCopy.description,
+  });
 
   return (
     <section className="page-section discover-page">
       {isOffersDomain
-        ? <OffersCatalog language={language} cityId={selectedCityId} hasLegacyOffers={hasLegacyOffers} />
+        ? <OffersCatalog language={language} cityId={selectedCityId} legacyOffers={legacyOffers} />
         : <div className="page-title"><Sparkles /><div><h1>{t.forYou}</h1><p>{t.discoverSubtitle}</p></div></div>}
-      {hasLegacyOffers && (
-        <div className="offers-promo-grid">
-          {nocVedyOffer && (
-        <article
-          className="offer-promo-card"
-          data-offer-id="noc-vedy-2026"
-        >
-          <img
-            className="offer-promo-campaign-artwork"
-            src="/afishi/noc-vedy-2026.webp"
-            alt=""
-            aria-hidden="true"
-          />
-          <div className="offer-promo-share-action">
-            <CardShareAction
-              title={nocVedyOffer.title}
-              date={nocVedyDate}
-              address={city.name[language]}
-              url={nocVedyOffer.occurrence_url || ""}
-              label={nocVedyCopy.share}
-              onTelegramShare={() => sharePreparedTelegramCityPostersEvent(nocVedyOffer.canonical_slug, language)}
-            />
-          </div>
-          <div className="offer-promo-copy">
-            <span className="offer-promo-eyebrow">{city.name[language]}</span>
-            <h2>{nocVedyOffer.title}</h2>
-            <p className="offer-promo-description">{nocVedyOffer.description}</p>
-            <div className="offer-promo-meta">
-              <span>{nocVedyCopy.free}</span>
-              <span>{city.name[language]}</span>
-              <span>{nocVedyDate}</span>
-            </div>
-            <div className="offer-promo-actions">
-              <button className="offer-promo-plan" type="button" onClick={() => void planNocVedyOffer()}>
-                <CalendarPlus />
-                <span>{nocVedyCopy.wantToGo}</span>
-              </button>
-              <button className="offer-promo-cta" type="button" onClick={openNocVedyOffer}>
-                <span>{nocVedyCopy.cta}</span>
-                <ChevronRight />
-              </button>
-            </div>
-          </div>
-        </article>
-          )}
-          {showCinemaCity25Offer && (
-        <article
-          className="offer-promo-card"
-          data-offer-id="cinema-city-25-let"
-        >
-          <img className="offer-promo-campaign-artwork" src="/offers/cinema-city-25-let.webp" alt="" aria-hidden="true" />
-          <div className="offer-promo-share-action">
-            <CardShareAction
-              title={cinemaCity25Copy.title}
-              date={cinemaCity25Copy.date}
-              address={cinemaCity25Offer?.venue || "Cinema City"}
-              url={cinemaCity25Offer?.sourceUrl || ""}
-              label={cinemaCity25Copy.share}
-              onTelegramShare={() => sharePreparedTelegramCityPostersEvent(cinemaCity25Offer?.canonicalSlug || "", language)}
-            />
-          </div>
-          <div className="offer-promo-copy">
-            <span className="offer-promo-eyebrow">{cinemaCity25Offer?.venue || "Cinema City"}</span>
-            <h2>{cinemaCity25Copy.title}</h2>
-            <p className="offer-promo-description">{cinemaCity25Copy.description}</p>
-            <div className="offer-promo-meta">
-              <span>125 Kč</span>
-              <span>{city.name[language]}</span>
-              <span>{cinemaCity25Copy.date}</span>
-            </div>
-            <div className="offer-promo-actions">
-              <button className="offer-promo-plan" type="button" onClick={() => void planCinemaCity25Offer()}>
-                <CalendarPlus />
-                <span>{cinemaCity25Copy.wantToGo}</span>
-              </button>
-              <button className="offer-promo-cta" type="button" onClick={openCinemaCity25Offer}>
-                <span>{cinemaCity25Copy.cta}</span>
-                <ChevronRight />
-              </button>
-            </div>
-          </div>
-        </article>
-          )}
-          {showCineStarKinoDaysOffer && (
-        <article
-          className="offer-promo-card"
-          data-offer-id="cinestar-kino-days-2026"
-        >
-          <img className="offer-promo-campaign-artwork" src="/offers/cinestar-kino-days-2026.webp" alt="" aria-hidden="true" />
-          <div className="offer-promo-share-action">
-            <CardShareAction
-              title={cineStarKinoDaysCopy.title}
-              date={cineStarKinoDaysCopy.date}
-              address={cineStarKinoDaysOffer?.venue || "CineStar"}
-              url={cineStarKinoDaysOffer?.sourceUrl || ""}
-              label={cineStarKinoDaysCopy.share}
-              onTelegramShare={() => sharePreparedTelegramCityPostersEvent(cineStarKinoDaysOffer?.canonicalSlug || "", language)}
-            />
-          </div>
-          <div className="offer-promo-copy">
-            <span className="offer-promo-eyebrow">{cineStarKinoDaysOffer?.venue || "CineStar"}</span>
-            <h2>{cineStarKinoDaysCopy.title}</h2>
-            <p className="offer-promo-description">{cineStarKinoDaysCopy.description}</p>
-            <div className="offer-promo-meta">
-              <span>100 Kč</span>
-              <span>{city.name[language]}</span>
-              <span>{cineStarKinoDaysCopy.date}</span>
-            </div>
-            <div className="offer-promo-actions">
-              <button className="offer-promo-plan" type="button" onClick={() => void planCineStarKinoDaysOffer()}>
-                <CalendarPlus />
-                <span>{cineStarKinoDaysCopy.wantToGo}</span>
-              </button>
-              <button className="offer-promo-cta" type="button" onClick={openCineStarKinoDaysOffer}>
-                <span>{cineStarKinoDaysCopy.cta}</span>
-                <ChevronRight />
-              </button>
-            </div>
-          </div>
-        </article>
-          )}
-        </div>
-      )}
       {!isOffersDomain && (loading ? (
         <EventListSkeleton />
       ) : (

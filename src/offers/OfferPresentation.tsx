@@ -1,0 +1,92 @@
+import { useState } from "react";
+import { CalendarPlus, ChevronRight } from "lucide-react";
+import { getCity } from "../config/cities";
+import { CardShareAction } from "../components/CardShareAction";
+import { planCityPostersEventBySlug } from "../city-posters/cityPostersPlanned";
+import { sharePreparedTelegramCityPostersEvent } from "../telegramPreparedShare";
+import { getTelegramWebApp, notifyTelegram } from "../telegram";
+import type { Language } from "../types";
+import { buildOfferDetailsHref, formatOfferDates, formatOfferPrice, safeOfferSource } from "./offerDisplay";
+
+export type PublicOffer = {
+  eventId: string;
+  cityId: string;
+  canonicalSlug: string;
+  title: string;
+  description: string;
+  startsAt: string;
+  endsAt: string | null;
+  timezone: string;
+  coverUrl: string;
+  portraitUrl?: string | null;
+  officialUrl: string;
+  priceFrom: number | null;
+  priceTo: number | null;
+  currency: string | null;
+  free: boolean;
+};
+
+const copy: Record<Language, { details: string; share: string; back: string; source: string; plan: string }> = {
+  ru: { details: "Подробнее", share: "Поделиться", back: "Все акции", source: "Оригинал акции", plan: "Хочу пойти" },
+  uk: { details: "Детальніше", share: "Поділитися", back: "Усі акції", source: "Оригінал акції", plan: "Хочу піти" },
+  cs: { details: "Více", share: "Sdílet", back: "Všechny nabídky", source: "Původní nabídka", plan: "Chci jít" },
+  en: { details: "Details", share: "Share", back: "All offers", source: "Original offer", plan: "Want to go" },
+  pl: { details: "Szczegóły", share: "Udostępnij", back: "Wszystkie promocje", source: "Oryginalna oferta", plan: "Chcę iść" },
+  sk: { details: "Viac", share: "Zdieľať", back: "Všetky ponuky", source: "Pôvodná ponuka", plan: "Chcem ísť" },
+};
+
+const plan = (offer: PublicOffer) =>
+  void planCityPostersEventBySlug(offer.cityId, offer.canonicalSlug)
+    .then(() => notifyTelegram("success")).catch(() => notifyTelegram("error"));
+
+export function OfferPreviewCard({ offer, language }: { offer: PublicOffer; language: Language }) {
+  const t = copy[language];
+  const href = buildOfferDetailsHref(offer);
+  return (
+    <article className="offer-promo-card offer-promo-card--catalog" data-offer-id={offer.canonicalSlug}>
+      {offer.coverUrl && (
+        <a className="offer-promo-media" href={href} aria-label={offer.title}>
+          <img src={offer.coverUrl} alt="" loading="lazy" decoding="async" />
+        </a>
+      )}
+      <div className="offer-promo-share-action">
+        <CardShareAction title={offer.title} date={formatOfferDates(offer, language)} address={getCity(offer.cityId).name[language]}
+          url={typeof window === "undefined" ? href : new URL(href, window.location.origin).href}
+          label={t.share} onTelegramShare={() => sharePreparedTelegramCityPostersEvent(offer.canonicalSlug, language)} />
+      </div>
+      <div className="offer-promo-preview-actions">
+        <a className="offer-promo-cta" href={href} aria-label={t.details + ": " + offer.title}><span>{t.details}</span><ChevronRight /></a>
+      </div>
+    </article>
+  );
+}
+
+export function OfferDetails({ offer, language }: { offer: PublicOffer; language: Language }) {
+  const t = copy[language];
+  const [failedPortrait, setFailedPortrait] = useState<string>();
+  const portrait = offer.portraitUrl && offer.portraitUrl !== failedPortrait;
+  const image = portrait ? offer.portraitUrl : offer.coverUrl;
+  const date = formatOfferDates(offer, language);
+  const price = formatOfferPrice(offer, language);
+  const source = safeOfferSource(offer.officialUrl);
+  return (
+    <article className="offer-detail-page" data-offer-detail={offer.canonicalSlug}>
+      <a className="offer-detail-back" href={"/offers?" + new URLSearchParams({ city: offer.cityId })}>‹ {t.back}</a>
+      {image && <div className="offer-detail-media"><img src={image} alt="" onError={() => { if (portrait) setFailedPortrait(image); }} /></div>}
+      <h1>{offer.title}</h1>
+      <div className="offer-promo-meta">
+        <span>{getCity(offer.cityId).name[language]}</span>{date && <span>{date}</span>}{price && <span>{price}</span>}
+      </div>
+      <p className="offer-detail-description">{offer.description}</p>
+      <div className="offer-promo-actions">
+        <button type="button" className="offer-promo-plan" onClick={() => plan(offer)}><CalendarPlus /><span>{t.plan}</span></button>
+        {source && <a className="offer-promo-cta" href={source} target="_blank" rel="noopener noreferrer" onClick={event => {
+          const webApp = getTelegramWebApp();
+          if (!webApp?.openLink) return;
+          event.preventDefault();
+          webApp.openLink(source, { try_instant_view: false });
+        }}><span>{t.source}</span><ChevronRight /></a>}
+      </div>
+    </article>
+  );
+}

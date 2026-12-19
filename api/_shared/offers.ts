@@ -1,3 +1,4 @@
+import { resolveOfferPortrait } from "./offer-portrait.js";
 import { createClient } from "@supabase/supabase-js";
 import { cities as configuredCities } from "../../src/config/cities.js";
 import { authorizeAdminRequest, productionAdminAuthorizationDependencies } from "./admin-authorization.js";
@@ -112,14 +113,16 @@ const zonedLocalDateTimeToUtc = (value: string, timeZone: string) => {
   return new Date(instant);
 };
 
-const readPublishedOffers = async (cityId: string, language: string) => {
+const readPublishedOffers = async (cityId: string, language: string, eventSlug: string) => {
   const db = adminDb();
-  const eventsResult = await db
+  let publicEventsQuery = db
     .from("city_posters_events")
     .select("id,city_id,vertical,canonical_slug,hero_media_url,organizer_name,metadata")
     .eq("status", "published")
-    .eq("city_id", cityId)
     .not("hero_media_url", "is", null);
+  if (cityId) publicEventsQuery = publicEventsQuery.eq("city_id", cityId);
+  if (eventSlug) publicEventsQuery = publicEventsQuery.eq("canonical_slug", eventSlug).limit(1);
+  const eventsResult = await publicEventsQuery;
   if (eventsResult.error) throw eventsResult.error;
 
   const events = (eventsResult.data || []).filter((row) => {
@@ -174,6 +177,7 @@ const readPublishedOffers = async (cityId: string, language: string) => {
       endsAt: occurrence.ends_at,
       timezone: occurrence.timezone,
       coverUrl: event.hero_media_url,
+      ...(eventSlug ? { portraitUrl: resolveOfferPortrait(metadata, event.hero_media_url, requireEnv("SUPABASE_URL")) } : {}),
       organizerName: event.organizer_name,
       officialUrl,
       providerName: offer?.provider_name || event.organizer_name || "",
@@ -378,9 +382,11 @@ export async function handleOffers(request: Request) {
     const cityId = url.searchParams.get("city") || "";
     const requestedLanguage = url.searchParams.get("language") || "";
     const language = supportedLanguages.has(requestedLanguage) ? requestedLanguage : "cs";
-    if (!supportedCities.has(cityId)) return json(400, { error: "city_invalid" });
+    const eventSlug = url.searchParams.get("event") || "";
+    if (eventSlug && (eventSlug.length > 180 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(eventSlug))) return json(400, { error: "event_invalid" });
+    if ((!eventSlug || cityId) && !supportedCities.has(cityId)) return json(400, { error: "city_invalid" });
     try {
-      return json(200, { offers: await readPublishedOffers(cityId, language) });
+      return json(200, { offers: await readPublishedOffers(cityId, language, eventSlug) });
     } catch (error) {
       console.error("city_posters_offers_read_failed", { reason: error instanceof Error ? error.message.slice(0, 120) : "unknown" });
       return json(503, { error: "offers_unavailable" });
