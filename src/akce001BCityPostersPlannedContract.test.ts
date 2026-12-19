@@ -10,6 +10,7 @@ const appEntry=readFileSync(new URL("./app-entry.ts",import.meta.url),"utf8");
 const entry=readFileSync(new URL("./city-posters/entry.tsx",import.meta.url),"utf8");
 const cityStyles=readFileSync(new URL("./city-posters/city-posters.css",import.meta.url),"utf8");
 const app=readFileSync(new URL("./App.tsx",import.meta.url),"utf8");
+const offerPresentation=readFileSync(new URL("./offers/OfferPresentation.tsx",import.meta.url),"utf8");
 describe("Akce001B City Posters Planned contract",()=>{
  it("stores user intent against canonical City Posters Event identity with owner RLS",()=>{
   expect(migration).toContain("create table if not exists public.city_posters_user_plans");
@@ -58,7 +59,7 @@ describe("Akce001B City Posters Planned contract",()=>{
   expect(app).toContain('canonicalSlug: "cinestar-kino-days-2026-praha"');
   expect(app).toContain('canonicalSlug: "cinestar-kino-days-2026-ostrava"');
   expect(app).toContain("cineStarKinoDaysOffer?.canonicalSlug");
-  expect(app).toContain("planCityPostersEventBySlug");
-  expect(app).toContain("wantToGo");
+  expect(offerPresentation).toContain("planCityPostersEventBySlug(offer.cityId, offer.canonicalSlug)");
+  expect(offerPresentation.split("export function OfferDetails")[1]).toContain("onClick={() => plan(offer)}");
  });
 });

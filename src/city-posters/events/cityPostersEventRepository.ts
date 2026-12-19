@@ -3,6 +3,7 @@ import { supabase } from "../../supabase";
 import type { Language } from "../../types";
 import type { CinemaPosterTimeFilter } from "../cinema/cinemaModel";
 import { normalizeCityPostersMediaUrl } from "../cityPostersMedia";
+import { isCityPostersOffer } from "./cityPostersEntryKind";
 
 export type CityPostersEventVertical =
   | "cinema"
@@ -73,19 +74,25 @@ async function loadVertical({
   }));
 }
 
-export async function loadCityPostersEvents({
-  cityId,
-  category,
-  language,
-  timeFilter,
-  query,
-}: {
+type EventCatalogOptions = {
   cityId: string;
   category: CityPostersEventCategory;
   language: Language;
   timeFilter: CityPostersEventTimeFilter;
   query: string;
-}): Promise<CityPostersEventRow[]> {
+};
+
+export function loadCityPostersEvents(options: EventCatalogOptions): Promise<CityPostersEventRow[]> {
+  return loadCityPostersEventRows(options);
+}
+
+async function loadCityPostersEventRows({
+  cityId,
+  category,
+  language,
+  timeFilter,
+  query,
+}: EventCatalogOptions, includeOffers = false): Promise<CityPostersEventRow[]> {
   const normalizedCityId = cityId.trim();
   if (!normalizedCityId) return [];
   const normalizedQuery = query.trim();
@@ -98,7 +105,10 @@ export async function loadCityPostersEvents({
     query: normalizedQuery,
   })));
   const byOccurrence = new Map<string, CityPostersEventRow>();
-  for (const row of resultSets.flat()) byOccurrence.set(row.occurrence_id, { ...row, city_id: normalizedCityId });
+  for (const row of resultSets.flat()) {
+    if (!includeOffers && isCityPostersOffer(row)) continue;
+    byOccurrence.set(row.occurrence_id, { ...row, city_id: normalizedCityId });
+  }
   return [...byOccurrence.values()].sort((left, right) =>
     left.starts_at.localeCompare(right.starts_at) || left.title.localeCompare(right.title),
   );
@@ -123,12 +133,12 @@ export async function loadCityPostersEventBySlug(
 
   const city = cities.find((candidate) => slug.endsWith(`-${candidate.id}`));
   if (!city) throw new Error(`city_posters_event_by_slug_failed:${exact.error.code || "unknown"}`);
-  const fallback = await loadCityPostersEvents({
+  const fallback = await loadCityPostersEventRows({
     cityId: city.id,
     category: "all",
     language,
     timeFilter: "tomorrow",
     query: "",
-  });
+  }, true);
   return fallback.find((row) => row.canonical_slug === slug) || null;
 }

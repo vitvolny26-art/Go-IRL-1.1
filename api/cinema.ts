@@ -1,3 +1,4 @@
+import { isCityPostersOffer } from "../src/city-posters/events/cityPostersEntryKind.js";
 import { handleCinemaApproval } from "./_shared/cinema-route-handlers/approval.js";
 import { handleCinemaDailyPublish } from "./_shared/cinema-route-handlers/daily-publish.js";
 import { handleCinemaSrCatalogPlan } from "./_shared/cinema-route-handlers/sr-catalog-plan.js";
@@ -47,7 +48,7 @@ const handlePublicEvents = async (request: Request) => {
   });
   if (error) return publicReadJson(publicReadError(requestId, "public_events_unavailable", "Published events are temporarily unavailable", { source: "event_catalog" }), 503);
 
-  const rows = Array.isArray(data) ? data : [];
+  const rows = Array.isArray(data) ? data.filter(row => !isCityPostersOffer(row)) : [];
   const start = (pagination.page - 1) * pagination.pageSize;
   return publicReadJson(publicReadSuccess(requestId, rows.slice(start, start + pagination.pageSize), pagination.page, pagination.pageSize, rows.length));
 };

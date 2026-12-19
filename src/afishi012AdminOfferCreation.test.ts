@@ -13,8 +13,8 @@ const vercel = JSON.parse(readFileSync(resolve(process.cwd(), "vercel.json"), "u
 describe("AFISHI012 admin offer creation", () => {
   it("adds persisted AFISHI012 offers without hiding legacy campaigns before their data migration", () => {
     expect(app).toContain("OffersCatalog");
-    expect(app).toContain("<OffersCatalog language={language} cityId={selectedCityId} hasLegacyOffers={hasLegacyOffers} />");
-    expect(offers).toContain('fetch("/api/meta/offers?city="');
+    expect(app).toContain("<OffersCatalog language={language} cityId={selectedCityId} legacyOffers={legacyOffers} />");
+    expect(offers).toContain('"/api/meta/offers?" + requestParams');
     expect(offers).toContain('fetch("/api/admin/offers",');
     expect(existsSync(resolve(process.cwd(), "api/offers.ts"))).toBe(false);
     expect(vercel.rewrites).toContainEqual({ source: "/api/offers", destination: "/api/admin/session?probe=offers" });
@@ -23,7 +23,7 @@ describe("AFISHI012 admin offer creation", () => {
     expect(api).toContain('.eq("status", "published")');
     expect(app).toContain("showCinemaCity25Offer");
     expect(app).toContain("{!isOffersDomain && (loading ? (");
-    expect(offers).toContain("hasLegacyOffers");
+    expect(offers).toContain("legacyOffers.filter");
     expect(api).toContain('metadata.created_via === "admin_offer_creation"');
   });
 
