@@ -235,3 +235,132 @@ describe("INT005 bounded OAuth for MCP", () => {
     expect(catalog).toHaveBeenCalledTimes(1);
   });
 });
+
+const familyId = "11111111-2222-3333-4444-555555555511";
+const refreshRequest = (token: string, overrides: Record<string, string> = {}) => new Request(issuer + "/oauth/token", {
+  method: "POST", body: new URLSearchParams({
+    grant_type: "refresh_token", client_id: clientId, refresh_token: token, ...overrides,
+  }),
+});
+const revokeRequest = (token: string) => new Request(issuer + "/oauth/revoke", {
+  method: "POST", body: new URLSearchParams({ client_id: clientId, token, token_type_hint: "refresh_token" }),
+});
+
+function refreshFixture() {
+  const session = fixture();
+  const access = vi.fn<NonNullable<McpOAuthConfig["refresh"]>["isActive"]>(async () => true);
+  const refresh: NonNullable<McpOAuthConfig["refresh"]> = {
+    issueFromCode: vi.fn(async () => familyId),
+    rotate: vi.fn(async () => familyId),
+    isActive: access,
+    revoke: vi.fn(async () => undefined),
+  };
+  const config = { ...session.config, refresh };
+  const oauth = createMcpOAuth(config);
+  const connect = async () => {
+    const code = getCode(await oauth.authorize(authorizeRequest()));
+    const response = await oauth.token(tokenRequest(code));
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    return { code, ...(await response.json() as { access_token: string; refresh_token: string; expires_in: number }) };
+  };
+  return { oauth, refresh, connect, access, config, tick: session.tick, oldStore: session.store };
+}
+
+describe("INT005 rotating refresh, owner pilot only", () => {
+  it("only advertises refresh and revocation when explicitly configured", async () => {
+    const info = () => new Request(issuer + "/.well-known/oauth-authorization-server");
+    const disabled = fixture().oauth;
+    expect((await (await disabled.authorizationServer(info())).json()).grant_types_supported).toEqual(["authorization_code"]);
+    expect((await disabled.revoke(revokeRequest("x".repeat(43)))).status).toBe(404);
+    expect(await (await disabled.token(refreshRequest("x".repeat(43)))).json()).toEqual({ error: "unsupported_grant_type" });
+    const enabled = refreshFixture().oauth;
+    expect(await (await enabled.authorizationServer(info())).json()).toMatchObject({
+      grant_types_supported: ["authorization_code", "refresh_token"],
+      revocation_endpoint: issuer + "/oauth/revoke",
+    });
+  });
+
+  it("refreshes after a five-minute access expiry without another consent", async () => {
+    const f = refreshFixture();
+    const pair = await f.connect();
+    expect(pair.expires_in).toBe(300);
+    expect(f.refresh.issueFromCode).toHaveBeenCalledWith(expect.objectContaining({ codeHash: sha(pair.code) }),
+      { clientId, resource, subject: ownerSubject }, sha(pair.refresh_token));
+    expect(f.oldStore.redeem).not.toHaveBeenCalled();
+    expect(await f.oauth.verifyIdentity(mcpRequest(pair.access_token))).toEqual({ issuer, subject: ownerSubject });
+    f.tick(301);
+    expect(await f.oauth.verifyIdentity(mcpRequest(pair.access_token))).toBeNull();
+    const result = await f.oauth.token(refreshRequest(pair.refresh_token, { resource, scope: "catalog:read" }));
+    expect(result.status).toBe(200);
+    const next = await result.json();
+    expect(next.expires_in).toBe(300);
+    expect(next.refresh_token).not.toEqual(pair.refresh_token);
+    expect(f.refresh.rotate).toHaveBeenCalledWith(sha(pair.refresh_token), { clientId, resource, subject: ownerSubject }, sha(next.refresh_token));
+    expect(await f.oauth.verifyIdentity(mcpRequest(next.access_token))).toEqual({ issuer, subject: ownerSubject });
+    expect(f.refresh.issueFromCode).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects client mismatch, expanded scope, audience change and duplicates before storage", async () => {
+    const f = refreshFixture();
+    const token = "z".repeat(43);
+    for (const overrides of [{ client_id: "another" }, { scope: "catalog:write" }, { resource: issuer + "/else" }, { unexpected: "value" }]) {
+      expect((await f.oauth.token(refreshRequest(token, overrides))).status).toBe(400);
+    }
+    const dup = new Request(issuer + "/oauth/token", { method: "POST", body: new URLSearchParams([
+      ["grant_type","refresh_token"],["client_id",clientId],["refresh_token",token],["refresh_token",token],
+    ]) });
+    expect((await f.oauth.token(dup)).status).toBe(400);
+    expect(f.refresh.rotate).not.toHaveBeenCalled();
+  });
+
+  it("checks the active family on use, and revokes the family without storing a raw token", async () => {
+    const f = refreshFixture();
+    const pair = await f.connect();
+    expect((await f.oauth.revoke(revokeRequest(pair.refresh_token))).status).toBe(200);
+    expect(f.refresh.revoke).toHaveBeenCalledWith(sha(pair.refresh_token), { clientId, resource, subject: ownerSubject });
+    f.access.mockResolvedValueOnce(false);
+    expect(await f.oauth.verifyIdentity(mcpRequest(pair.access_token))).toBeNull();
+    vi.mocked(f.refresh.rotate).mockResolvedValueOnce(null);
+    expect(await (await f.oauth.token(refreshRequest(pair.refresh_token))).json()).toEqual({ error: "invalid_grant" });
+  });
+
+  it("returns 503 on refresh-storage failure without falling back to a legacy token", async () => {
+    const f = refreshFixture();
+    vi.mocked(f.refresh.issueFromCode).mockRejectedValueOnce(new Error("fixture failure"));
+    const code = getCode(await f.oauth.authorize(authorizeRequest()));
+    const response = await f.oauth.token(tokenRequest(code));
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: "temporarily_unavailable" });
+    expect(f.oldStore.redeem).not.toHaveBeenCalled();
+  });
+
+  it("preserves trusted quota and all eight MCP reads with a refreshed token", async () => {
+    vi.stubEnv("INT005_MCP_ENABLED", "1");
+    vi.stubEnv("INT005_MCP_QUOTA_HMAC_KEY", "33".repeat(32));
+    vi.stubEnv("SUPABASE_URL", "https://quota-fixture.example");
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "fixture-server-key");
+    const quota = vi.fn(async () => Response.json([{ allowed: true, retry_after: 0 }]));
+    vi.stubGlobal("fetch", quota);
+    const f = refreshFixture();
+    const pair = await f.connect();
+    f.tick(301);
+    const next = await (await f.oauth.token(refreshRequest(pair.refresh_token))).json();
+    const catalog = vi.fn(async (request: Request) => Response.json({ path: new URL(request.url).pathname }));
+    const routes = createMcpOAuthRoutes(catalog, f.config);
+    const tools = ["list_cities","list_movies","list_screenings","list_events","search_catalog","list_services","list_activities","list_offers"];
+    const results = ["cities","movies","screenings","events","search","services","activities","offers"];
+    for (let i = 0; i < tools.length; i++) {
+      const response = await routes.mcp(new Request(resource, {
+        method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + next.access_token },
+        body: JSON.stringify({ jsonrpc: "2.0", id: i, method: "tools/call", params: { name: tools[i], arguments: {language:"cs"} } }),
+      }));
+      expect(response.status).toBe(200);
+      expect((await response.json()).result.structuredContent.path).toBe("/api/v1/" + results[i]);
+    }
+    expect(quota).toHaveBeenCalledTimes(8);
+    f.access.mockRejectedValueOnce(new Error("fixture storage unavailable"));
+    expect((await routes.mcp(mcpRequest(next.access_token))).status).toBe(503);
+    expect(quota).toHaveBeenCalledTimes(8);
+  });
+});

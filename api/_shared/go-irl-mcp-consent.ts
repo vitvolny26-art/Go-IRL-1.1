@@ -2,7 +2,7 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypt
 import { createClient } from "@supabase/supabase-js";
 import { readEnv, requireEnv } from "./env.js";
 import { createQuotaGate, takeSupabaseQuota } from "./go-irl-mcp-quota.js";
-import { isMcpOwnerSubject, type Authorization, type McpOAuthConfig } from "./go-irl-mcp-oauth.js";
+import { isMcpOwnerSubject, type Authorization, type McpOAuthConfig, type McpRefreshStore } from "./go-irl-mcp-oauth.js";
 
 const opaque = /^[A-Za-z0-9_-]{43}$/;
 const hash = (value: string) => createHash("sha256").update(value).digest("base64url");
@@ -34,6 +34,41 @@ export const supabaseGrantStore: Store = {
     }).abortSignal(AbortSignal.timeout(2000));
     if (error) throw new Error("mcp_oauth_store_unavailable");
     return data;
+  },
+};
+
+const refreshRpc = async (name: string, args: Record<string, string>) => {
+  const { data, error } = await dbClient().rpc(name, args).abortSignal(AbortSignal.timeout(2000));
+  if (error) throw new Error("mcp_oauth_refresh_store_unavailable");
+  return data;
+};
+const refreshArgs = ({ subject, clientId, resource }: { subject: string; clientId: string; resource: string }) =>
+  ({ p_subject: subject, p_client_id: clientId, p_resource: resource });
+const rpcFamily = (data: unknown) => {
+  if (data === null || typeof data === "string") return data;
+  throw new Error("mcp_oauth_refresh_store_unavailable");
+};
+const supabaseRefreshStore: McpRefreshStore = {
+  async issueFromCode(code, binding, nextDigest) {
+    return rpcFamily(await refreshRpc("int005_mcp_refresh_issue", {
+      ...refreshArgs(binding), p_code_digest: code.codeHash, p_next_digest: nextDigest,
+      p_redirect_uri: code.redirectUri, p_challenge: code.challenge,
+    }));
+  },
+  async rotate(previousDigest, binding, nextDigest) {
+    return rpcFamily(await refreshRpc("int005_mcp_refresh_rotate", {
+      ...refreshArgs(binding), p_previous_digest: previousDigest, p_next_digest: nextDigest,
+    }));
+  },
+  async isActive(family, binding) {
+    const data = await refreshRpc("int005_mcp_refresh_is_active", {
+      ...refreshArgs(binding), p_family: family,
+    });
+    if (typeof data !== "boolean") throw new Error("mcp_oauth_refresh_store_unavailable");
+    return data;
+  },
+  async revoke(digest, binding) {
+    await refreshRpc("int005_mcp_refresh_revoke", { ...refreshArgs(binding), p_digest: digest });
   },
 };
 
@@ -157,7 +192,7 @@ export function configuredMcpOAuth(): McpOAuthConfig | undefined {
     const verify = createGoogleSessionVerifier(websiteSecret, ownerSubject, async (id, key) => {
       const client = dbClient();
       const [account, link] = await Promise.all([
-        client.from("app_users").select("id").eq("id", id).eq("user_key", key)
+        client.from("app_users").select("id").eq("id", id).eq("user_key", key).eq("status", "active")
           .abortSignal(AbortSignal.timeout(2000)).maybeSingle(),
         client.from("user_provider_identities").select("user_key").eq("user_key", key)
           .eq("provider", "google").eq("status", "active").limit(1)
@@ -174,6 +209,8 @@ export function configuredMcpOAuth(): McpOAuthConfig | undefined {
       })(request);
     };
     return { issuer, ownerSubject, clientId, redirectUri, tokenKey: Buffer.from(hmac, "hex"), throttle,
-      ...createMcpConsent(issuer, supabaseGrantStore, verify) };
+      ...createMcpConsent(issuer, supabaseGrantStore, verify),
+      ...(readEnv("INT005_MCP_REFRESH_ENABLED") === "1" ? { refresh: supabaseRefreshStore } : {}),
+    };
   } catch { return undefined; }
 }
