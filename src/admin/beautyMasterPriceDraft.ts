@@ -10,7 +10,34 @@ export type DraftPriceRow = {
   durationMinutes: number | null;
   issues: string[];
 };
-export type DraftPriceInputFormat = "text" | "csv-comma" | "csv-semicolon";
+export type DraftPriceInputFormat = "text" | "csv-comma" | "csv-semicolon" | "tsv"
+  | "csv-comma-header" | "csv-semicolon-header" | "tsv-header";
+
+const tableFormats = {
+  "csv-comma": { separator: ",", header: false, extension: ".csv" },
+  "csv-semicolon": { separator: ";", header: false, extension: ".csv" },
+  tsv: { separator: "\t", header: false, extension: ".tsv" },
+  "csv-comma-header": { separator: ",", header: true, extension: ".csv" },
+  "csv-semicolon-header": { separator: ";", header: true, extension: ".csv" },
+  "tsv-header": { separator: "\t", header: true, extension: ".tsv" },
+} as const;
+
+export function priceDraftFileExtension(format: DraftPriceInputFormat): string {
+  if (format === "text") return ".txt";
+  if (!Object.hasOwn(tableFormats, format)) throw new Error("invalid_price_format");
+  return tableFormats[format].extension;
+}
+
+// Only an explicitly selected, recognized header can be omitted from review.
+const headerNames = ["service", "услуга", "послуга", "služba", "usługa"];
+const headerPrices = ["price", "цена", "ціна", "cena", "цена с валютой"];
+const headerDurations = ["duration", "длительность", "тривалість", "délka", "trvanie", "czas trwania"];
+function isPriceHeader(fields: string[]): boolean {
+  const values = fields.map(field => field.trim().toLowerCase());
+  return (values.length === 2 || values.length === 3)
+    && headerNames.includes(values[0]) && headerPrices.includes(values[1])
+    && (values.length === 2 || headerDurations.includes(values[2]));
+}
 export const maxPriceDraftBytes = 256 * 1024;
 export const maxPriceDraftRows = 500;
 const currencyCodes: Record<string, string> = { "kč": "CZK", czk: "CZK", "€": "EUR", eur: "EUR", uah: "UAH", "грн": "UAH", "₴": "UAH", pln: "PLN", "zł": "PLN", usd: "USD", gbp: "GBP" };
@@ -87,14 +114,19 @@ export function parseBeautyMasterPriceFields(parts: string[], source: string, li
 export function parseBeautyMasterPriceDraft(input: string, format: DraftPriceInputFormat = "text"): DraftPriceRow[] {
   if (new TextEncoder().encode(input).length > maxPriceDraftBytes || hasDisallowedControl(input)) throw new Error("invalid_price_input");
   const lines = input.replace(/^\uFEFF/u, "").split(/\r\n|\n|\r/u).map((source, i) => ({source, line:i+1})).filter(({source}) => source.trim());
-  if (lines.length > maxPriceDraftRows) throw new Error("too_many_price_rows");
-  let malformedCsv = false;
-  const rows = lines.map(({source, line}) => {
-    const fields = format === "text" ? source.split(/[|;]/u).map(part => part.trim()) : csvFields(source, format === "csv-comma" ? "," : ";");
-    if (!fields) malformedCsv = true;
-    return parseBeautyMasterPriceFields(fields ?? [], source, line);
-  });
-  // Fail closed on multiline/malformed CSV: continuation lines may otherwise look like independent services.
-  if (malformedCsv) return lines.map(({source,line}) => ({source,line,name:null,price:null,durationMinutes:null,issues:["review_csv_format"]}));
-  return rows;
+  if (format !== "text" && !Object.hasOwn(tableFormats, format)) throw new Error("invalid_price_format");
+  const table = format === "text" ? null : tableFormats[format];
+  if (lines.length > maxPriceDraftRows + (table?.header ? 1 : 0)) throw new Error("too_many_price_rows");
+  const records = lines.map(({source, line}) => ({
+    source, line, fields: table ? csvFields(source, table.separator) : source.split(/[|;]/u).map(part => part.trim()),
+  }));
+  // Fail closed on multiline/malformed tabular input, including the header.
+  if (records.some(record => record.fields === null)) {
+    return lines.map(({source,line}) => ({source,line,name:null,price:null,durationMinutes:null,issues:["review_csv_format"]}));
+  }
+  if (table?.header && (!records[0]?.fields || !isPriceHeader(records[0].fields) || records.length < 2)) {
+    throw new Error("invalid_price_header");
+  }
+  return records.slice(table?.header ? 1 : 0).map(({source, line, fields}) =>
+    parseBeautyMasterPriceFields(fields ?? [], source, line));
 }
