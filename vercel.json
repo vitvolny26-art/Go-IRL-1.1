@@ -2,6 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "git": {
     "deploymentEnabled": {
+      "training/ball001-physics": false,
       "training/small-cross-target": false,
       "training/target-plane": false,
       "training/go-irl-score": false,
