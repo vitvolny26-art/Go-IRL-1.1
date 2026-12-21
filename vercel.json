@@ -2,6 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "git": {
     "deploymentEnabled": {
+      "training/go-irl-score": false,
       "training/go-irl-route": false,
       "fix/int007-meta-webhook-body-limit-20261217": false,
       "dev/master001-cabinet-dormant": false,
