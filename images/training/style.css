@@ -5,3 +5,5 @@
 
 /* Match the centered background-size:cover projection of the 16:9 photos. */
 #scene{overflow:hidden}.training-court{position:absolute;left:50%;top:50%;width:max(100vw,177.7777778vh);height:max(56.25vw,100vh);transform:translate(-50%,-50%);pointer-events:none}
+
+.landing-marker:not(.hit):not(.wrong):not(.out){visibility:hidden}
