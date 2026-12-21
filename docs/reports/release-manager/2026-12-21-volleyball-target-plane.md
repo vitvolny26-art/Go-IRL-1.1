@@ -21,7 +21,7 @@ The prior candidate drew the target in one coordinate system and awarded hits in
 
 ## Changes made
 
-Render the perspective polygon and test landing points against that same polygon. The ball and landing marker use the same coordinates. Preserve three WebP scenes, the ten-serve series, restart, and duplicate-click guard. Skip the automatic Vercel Preview for this review branch only; keep production and the database isolation guard unchanged.
+Calibrate the perspective polygon against the sand and painted lines in each original WebP. Use a centered 16:9 overlay with the same cover projection as the background, and test landing points against that same polygon. The ball and landing marker use the same coordinates. Preserve three WebP scenes, the ten-serve series, restart, and duplicate-click guard. Skip the automatic Vercel Preview for this review branch only; keep production and the database isolation guard unchanged.
 
 ## Checks
 

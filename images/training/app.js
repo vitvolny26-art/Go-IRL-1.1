@@ -1,10 +1,11 @@
 /* global document, URL, setTimeout */
 const scene=document.querySelector('#scene'),status=document.querySelector('#status'),serveButton=document.querySelector('#serve');
 const backgrounds=Object.fromEntries(['left','center','right'].map(position=>[position,new URL(`./assets/serve-${position}.webp`,import.meta.url).href]));
+// Coordinates are measured on the original 1536 × 864 WebP frames, behind the net.
 const targetZones={
-  left:{name:'дальний левый угол',points:[[.3208,.3463],[.4228,.34],[.43,.4009],[.31,.41]]},
-  center:{name:'центр площадки',points:[[.4484,.3584],[.5516,.35],[.56,.4116],[.44,.42]]},
-  right:{name:'дальний правый угол',points:[[.5772,.34],[.6792,.347],[.69,.41],[.57,.4009]]},
+  left:{name:'дальний левый угол',points:[[630/1536,392/864],[748/1536,391/864],[768/1536,421/864],[610/1536,422/864]]},
+  center:{name:'центр площадки',points:[[708/1536,404/864],[827/1536,404/864],[849/1536,433/864],[686/1536,433/864]]},
+  right:{name:'дальний правый угол',points:[[809/1536,428/864],[905/1536,429/864],[944/1536,457/864],[791/1536,456/864]]},
 };
 const percent=value=>`${value*100}%`;
 function isInTarget(x,y,points){
@@ -16,11 +17,12 @@ function isInTarget(x,y,points){
 function targetCenter(points){
   return points.reduce(([x,y],[px,py])=>[x+px/points.length,y+py/points.length],[0,0]);
 }
-const serveOffsets=[0,.16,-.12,.28,-.22,.08,-.32,.19,-.06,.11];
+const serveOffsets=[0,.16,-.12,.48,-.22,.08,-.5,.19,-.06,.11];
 let selected='center',serving=false,attempts=0,hits=0,serveIndex=0,seriesComplete=false;
-const target=document.createElement('div');target.className='target-zone';target.setAttribute('aria-label','Цель на дальней половине площадки');scene.append(target);
-const ball=document.createElement('div');ball.className='training-ball';scene.append(ball);
-const landing=document.createElement('div');landing.className='landing-marker';scene.append(landing);
+const court=document.createElement('div');court.className='training-court';scene.append(court);
+const target=document.createElement('div');target.className='target-zone';target.setAttribute('aria-label','Цель на дальней половине площадки');court.append(target);
+const ball=document.createElement('div');ball.className='training-ball';court.append(ball);
+const landing=document.createElement('div');landing.className='landing-marker';court.append(landing);
 const counter=document.createElement('div');counter.className='counter';scene.append(counter);
 function updateTarget(){
   const {name,points}=targetZones[selected];
