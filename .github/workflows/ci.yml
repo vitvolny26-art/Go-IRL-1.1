@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, training/go-irl-score]
     paths-ignore:
       - "docs/**"
       - "**/*.md"
