@@ -1,4 +1,4 @@
-import {sandGrains} from './visual-style.mjs';
+import {sandGrains,beachPlanes} from './visual-style.mjs';
 /** Software perspective renderer for browsers without GPU WebGL support.
  * Uses the same world coordinates in metres, not a pre-rendered picture.
  */
@@ -29,7 +29,7 @@ function box(x,y,z,w,h,l,color){
  return [[0,1,2,3],[4,7,6,5],[0,4,5,1],[3,2,6,7],[0,3,7,4],[1,5,6,2]].map(f=>({vertices:f.map(i=>v[i]),color}));
 }
 export function courtPrimitives(d,c){
- const floor=[{vertices:quad(0,0,240,240,-.004),color:'#c9b797'},{vertices:quad(0,0,d.ground.width,d.ground.length,0),color:'#dcc5a0'},...d.lines.map(a=>({vertices:quad(a.x,a.z,a.width,a.length,.002),color:'#175580'}))];
+ const floor=[{vertices:quad(-51.5,0,137,240,-.009),color:'#c9b797'},{vertices:quad(0,0,d.ground.width,d.ground.length,0),color:'#dcc5a0'},...d.lines.map(a=>({vertices:quad(a.x,a.z,a.width,a.length,.002),color:'#175580'}))];
  const solids=[],wires=[],n=d.net;
  for(const p of d.posts){
   solids.push(...box(p.x,p.height/2,0,.09,p.height,.09,'#46546a'),...box(p.x,.875,0,.22,1.75,.22,'#1b577b'));
@@ -41,7 +41,8 @@ export function courtPrimitives(d,c){
  for(let i=0;i<=Math.round(c.netDepth/c.mesh);i++){const y=n.bottom+i*c.mesh;wires.push({a:[n.minX,y,0],b:[n.maxX,y,0],color:'#62636a',size:.004});}
  for(const a of d.antennas){wires.push({a:[a.x,a.bottom,0],b:[a.x,n.top,0],color:'#f5f0e2',size:c.antennaDiameter});for(let i=0;i<8;i++)wires.push({a:[a.x,n.top+i*.1,0],b:[a.x,n.top+(i+1)*.1,0],color:i%2?'#f5f0e2':'#df332f',size:c.antennaDiameter});}
  const shadows=d.posts.map(p=>({vertices:[[p.x-.12,.001,0],[p.x+.12,.001,0],[p.x+.12+.48*p.height,.001,-.55*p.height],[p.x-.12+.48*p.height,.001,-.55*p.height]],color:'rgba(81,74,55,.16)'}));
- return {floor,solids,wires,shadows,grains:sandGrains()};
+ const sea=beachPlanes().map(b=>({vertices:quad(b.x,b.z,b.w,b.l,b.y),color:b.color}));
+ return {floor,sea,solids,wires,shadows,grains:sandGrains()};
 }
 function clippedSegment(a,b){
  if(a[2]<NEAR&&b[2]<NEAR)return null;
@@ -56,11 +57,11 @@ export function createSoftwareRenderer(canvas,c){
   if(!model||w<=0||h<=0)return;
   const bw=Math.round(w*dpr),bh=Math.round(h*dpr);if(canvas.width!==bw||canvas.height!==bh){canvas.width=bw;canvas.height=bh;}
   ctx.setTransform(dpr,0,0,dpr,0,0);
-  const sky=ctx.createLinearGradient(0,0,0,h);sky.addColorStop(0,'#86bfdc');sky.addColorStop(.60,'#d7e8eb');sky.addColorStop(1,'#e5e9e3');ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
+  const sky=ctx.createLinearGradient(0,0,0,h);sky.addColorStop(0,'#5a9ed0');sky.addColorStop(.60,'#d7e8eb');sky.addColorStop(1,'#e5e9e3');ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
   const pr=p=>projectView(p,w,h,fov),view=p=>cameraPoint(p,s);
   const polygon=item=>{const points=clipNear(item.vertices.map(view));if(points.length<3)return null;return {points:points.map(pr),color:item.color,depth:points.reduce((a,p)=>a+p[2],0)/points.length};};
   const paint=p=>{ctx.beginPath();p.points.forEach((v,i)=>{if(i===0)ctx.moveTo(v[0],v[1]);else ctx.lineTo(v[0],v[1]);});ctx.closePath();ctx.fillStyle=p.color;ctx.fill();};
-  for(const item of model.floor.slice(0,2)){const p=polygon(item);if(p)paint(p);}
+  for(const item of [model.floor[0],...model.sea,model.floor[1]]){const p=polygon(item);if(p)paint(p);}
   // World-anchored grains change size and location with camera perspective.
   for(const light of [false,true]){ctx.beginPath();
    for(const g of model.grains){if(g.light!==light)continue;const p=pr(view([g.x,.001,g.z]));if(!p||p[0]<0||p[0]>w||p[1]<0||p[1]>h)continue;const size=Math.min(3,g.diameter*p[2]);if(size<.35)continue;ctx.rect(p[0],p[1],size,size*.65);}

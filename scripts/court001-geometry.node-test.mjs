@@ -21,7 +21,7 @@ test('fallback uses same court and net dimensions',()=>{const d=geometry('women'
 test('software renderer draws as camera moves without WebGL',()=>{const calls=[];const ctx={setTransform(){},createLinearGradient(){return{addColorStop(){}}},rect(){},fillRect(){calls.push('fillRect')},beginPath(){},moveTo(x,y){assert.ok(Number.isFinite(x)&&Number.isFinite(y))},lineTo(x,y){assert.ok(Number.isFinite(x)&&Number.isFinite(y))},closePath(){},fill(){calls.push('fill')},stroke(){calls.push('stroke')}};const canvas={width:0,height:0,getContext(type){assert.equal(type,'2d');return ctx}};const r=createSoftwareRenderer(canvas,COURT);r.setGeometry(geometry());for(const pose of [cameraPreset('overview'),cameraPreset('center'),moveCamera(cameraPreset('center'),0,8),{...cameraPreset('center'),yaw:Math.PI}])r.draw(pose,800,600,66);assert.ok(calls.filter(x=>x==='fillRect').length===4&&calls.includes('stroke'));});
 
 import {stepForKey,acceptsMovementKey,attachMovementKeys} from '../images/training/court/controls.mjs';
-import {sandTexturePixels,sandGrains} from '../images/training/court/visual-style.mjs';
+import {sandTexturePixels,sandGrains,skyTexturePixels,beachPlanes} from '../images/training/court/visual-style.mjs';
 test('arrows and WASD target the same four controls without canvas focus',()=>{assert.equal(stepForKey('ArrowUp'),'0,1');assert.equal(stepForKey('W'),'0,1');assert.equal(stepForKey('ArrowLeft'),'-1,0');assert.equal(stepForKey('d'),'1,0');assert.equal(stepForKey('ArrowDown'),'0,-1');assert.ok(acceptsMovementKey({key:'ArrowRight',target:{tagName:'BUTTON'}}));assert.ok(!acceptsMovementKey({key:'ArrowRight',target:{tagName:'INPUT'}}));assert.ok(!acceptsMovementKey({key:'ArrowLeft',ctrlKey:true}));});
 test('global keyboard invokes on-screen action exactly once and highlights the button',()=>{const events={},win={},pressed=new Set();let clicks=0,prevented=0;const b={dataset:{step:'0,1'},classList:{add(x){pressed.add(x)},remove(x){pressed.delete(x)}},click(){clicks++}};attachMovementKeys({addEventListener(k,f){events[k]=f}},{addEventListener(k,f){win[k]=f}},[b]);const e={key:'ArrowUp',target:{tagName:'BODY'},preventDefault(){prevented++}};events.keydown(e);events.keydown({...e,repeat:true});assert.equal(clicks,1);assert.equal(prevented,2);assert.ok(pressed.has('key-active'));events.keyup(e);assert.equal(pressed.size,0);events.keydown(e);win.blur();assert.equal(pressed.size,0);});
 test('sand is deterministic, varied and anchored in court world coordinates',()=>{const a=sandTexturePixels(16),b=sandTexturePixels(16);assert.equal(a.length,1024);assert.deepEqual(a,b);assert.ok(new Set(a.filter((_,i)=>i%4===0)).size>10);const g=sandGrains(100);assert.deepEqual(g,sandGrains(100));assert.ok(g.every(x=>Math.abs(x.x)<=13&&Math.abs(x.z)<=18&&x.diameter>0));});
@@ -38,9 +38,30 @@ test('movement toolbar has four icon-only accessible arrow buttons',()=>{
   assert.match(attrs,/aria-label="[^"]+"/);assert.match(attrs,/aria-keyshortcuts="Arrow[^"]+"/);
   assert.match(body,/^<svg[^>]*aria-hidden="true"[^>]*><path[^>]*\/><\/svg>$/);
  }
- assert.match(html,/class="row movement-controls" role="group"/);
+ assert.match(html,/class="movement-controls" role="group"/);
  assert.ok(html.includes('grid-template-areas:". up ." "left down right"'));
  for(const [step,area] of [['0,1','up'],['-1,0','left'],['0,-1','down'],['1,0','right']]){
   assert.ok(html.includes('.movement-controls [data-step="'+step+'"]{grid-area:'+area+'}'));
  }
+});
+
+test('bottom HUD keeps gameplay view clear and controls independent',()=>{
+ const html=readFileSync(new URL('../images/training/court.html',import.meta.url),'utf8');
+ assert.match(html,/\.hud\{[^}]*bottom:max\(/);
+ assert.ok(html.includes('grid-template-areas:"info net movement"'));
+ assert.ok(html.includes('grid-template-areas:"info movement" "net movement"'));
+ assert.match(html,/\.movement-controls\{grid-area:movement;justify-self:end/);
+ assert.match(html,/<footer class="hud"[^>]*>[\s\S]*<section class="info"[\s\S]*<div class="net-control">[\s\S]*<select id="category"/);
+ assert.doesNotMatch(html,/<header|class="panel"/);
+ assert.match(html,/height:100dvh/);
+ for(const id of ['category','netValue','fov','fovVal','rendererMode','status','error'])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1);
+});
+
+test('beach environment is world-fixed, east of free zone; sky is deterministic',()=>{
+ const sea=beachPlanes();assert.ok(sea.length>=5);
+ assert.ok(sea.every(b=>b.x-b.w/2>9&&b.y<0&&b.l>=200));
+ assert.deepEqual(beachPlanes(),sea);
+ const a=skyTexturePixels(64,32);assert.deepEqual(a,skyTexturePixels(64,32));
+ assert.equal(a.length,64*32*4);assert.ok(new Set(a.filter((_,i)=>i%4===0)).size>30);
+ assert.equal(courtPrimitives(geometry(),COURT).sea.length,sea.length);
 });
