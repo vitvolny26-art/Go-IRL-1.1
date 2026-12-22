@@ -29,7 +29,8 @@
       "fix/afishi022-offer-details": false,
       "fix/int004-account-request-v28-parity": false,
       "fix/int004-profile-loading": false,
-      "feat/int005-int006-mcp-candidate": false
+      "feat/int005-int006-mcp-candidate": false,
+      "training/independent-origin-routing": false
     }
   },
   "buildCommand": "pnpm run build",
@@ -238,12 +239,76 @@
       "destination": "/privacy.html"
     },
     {
-      "source": "/training",
-      "destination": "/training.html"
-    },
-    {
       "source": "/(.*)",
       "destination": "/index.html"
+    }
+  ],
+  "routes": [
+    {
+      "src": "^/training/?$",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "dest": "https://volleyball-trainer-eta.vercel.app/training/court.html",
+      "transforms": [
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "cookie"
+          }
+        },
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "authorization"
+          }
+        },
+        {
+          "type": "response.headers",
+          "op": "delete",
+          "target": {
+            "key": "set-cookie"
+          }
+        }
+      ]
+    },
+    {
+      "src": "^/training/(.*)$",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "dest": "https://volleyball-trainer-eta.vercel.app/training/$1",
+      "transforms": [
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "cookie"
+          }
+        },
+        {
+          "type": "request.headers",
+          "op": "delete",
+          "target": {
+            "key": "authorization"
+          }
+        },
+        {
+          "type": "response.headers",
+          "op": "delete",
+          "target": {
+            "key": "set-cookie"
+          }
+        }
+      ]
+    },
+    {
+      "src": "^/training(?:/.*)?$",
+      "status": 405
     }
   ]
 }

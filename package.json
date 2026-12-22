@@ -10,11 +10,11 @@
     "bundle:check": "node scripts/check-bundle-budget.cjs",
     "typecheck": "tsc -b && tsc -p tsconfig.api.json && tsc -p tsconfig.channel-inbound-worker.json --noEmit && tsc -p tsconfig.cinema-ingestion-worker.json --noEmit",
     "lint": "eslint .",
-    "test": "vitest run && pnpm run test:staff-os && pnpm run test:kino001d-orchestration && pnpm run test:kino001d-execution-boundary && pnpm run test:kino001d-read-only-execution && node --test scripts/kino000sr-owner-approval/sr-owner-button.node-test.mjs && node --experimental-transform-types --test scripts/qa/account-request-profile-guard.node-test.mjs && node --test scripts/volleyball-training-physics.node-test.mjs && node --test scripts/court001-geometry.node-test.mjs",
+    "test": "vitest run && pnpm run test:staff-os && pnpm run test:kino001d-orchestration && pnpm run test:kino001d-execution-boundary && pnpm run test:kino001d-read-only-execution && node --test scripts/kino000sr-owner-approval/sr-owner-button.node-test.mjs && node --experimental-transform-types --test scripts/qa/account-request-profile-guard.node-test.mjs && node --test scripts/training-origin.node-test.mjs",
     "test:staff-os": "node scripts/test-n8n-staff-os.cjs",
     "verify:cinema-ingestion": "tsc -p tsconfig.cinema-ingestion-worker.json --noEmit && vitest run api/_shared/cinema-adapters/*.test.ts api/_shared/cinema-movie-enrichment.test.ts",
     "verify:cinema-live": "GO_IRL_CINEMA_LIVE_PROBE=true vitest run scripts/cinema-live-probe.test.ts",
-    "build": "pnpm run verify:cinema-ingestion && vite build && pnpm run build:court",
+    "build": "pnpm run verify:cinema-ingestion && vite build",
     "build:channel-inbound-worker": "tsc -p tsconfig.channel-inbound-worker.json",
     "worker:channel-inbound": "node .worker-dist/scripts/channel-inbound-worker.js",
     "build:cinema-ingestion-worker": "tsc -p tsconfig.cinema-ingestion-worker.json",
@@ -23,8 +23,7 @@
     "verify:web-pwa": "VITE_GO_IRL_LEGACY_DEMO_AUTH=true vite build && node scripts/verify-web-pwa.mjs",
     "test:kino001d-orchestration": "node scripts/validate-kino001d-orchestration.cjs && node --test scripts/validate-kino001d-orchestration.node-test.cjs",
     "test:kino001d-execution-boundary": "node scripts/validate-kino001d-execution-boundary.cjs && node --test scripts/validate-kino001d-execution-boundary.node-test.cjs",
-    "test:kino001d-read-only-execution": "vitest run scripts/kino001d-read-only-execution.test.ts",
-    "build:court": "node scripts/build-training-court.mjs"
+    "test:kino001d-read-only-execution": "vitest run scripts/kino001d-read-only-execution.test.ts"
   },
   "dependencies": {
     "@mdi/js": "^7.4.47",
@@ -36,8 +35,7 @@
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
     "sharp": "^0.35.3",
-    "zustand": "^5.0.14",
-    "three": "0.188.0"
+    "zustand": "^5.0.14"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
