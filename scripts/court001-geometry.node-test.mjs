@@ -25,3 +25,22 @@ import {sandTexturePixels,sandGrains} from '../images/training/court/visual-styl
 test('arrows and WASD target the same four controls without canvas focus',()=>{assert.equal(stepForKey('ArrowUp'),'0,1');assert.equal(stepForKey('W'),'0,1');assert.equal(stepForKey('ArrowLeft'),'-1,0');assert.equal(stepForKey('d'),'1,0');assert.equal(stepForKey('ArrowDown'),'0,-1');assert.ok(acceptsMovementKey({key:'ArrowRight',target:{tagName:'BUTTON'}}));assert.ok(!acceptsMovementKey({key:'ArrowRight',target:{tagName:'INPUT'}}));assert.ok(!acceptsMovementKey({key:'ArrowLeft',ctrlKey:true}));});
 test('global keyboard invokes on-screen action exactly once and highlights the button',()=>{const events={},win={},pressed=new Set();let clicks=0,prevented=0;const b={dataset:{step:'0,1'},classList:{add(x){pressed.add(x)},remove(x){pressed.delete(x)}},click(){clicks++}};attachMovementKeys({addEventListener(k,f){events[k]=f}},{addEventListener(k,f){win[k]=f}},[b]);const e={key:'ArrowUp',target:{tagName:'BODY'},preventDefault(){prevented++}};events.keydown(e);events.keydown({...e,repeat:true});assert.equal(clicks,1);assert.equal(prevented,2);assert.ok(pressed.has('key-active'));events.keyup(e);assert.equal(pressed.size,0);events.keydown(e);win.blur();assert.equal(pressed.size,0);});
 test('sand is deterministic, varied and anchored in court world coordinates',()=>{const a=sandTexturePixels(16),b=sandTexturePixels(16);assert.equal(a.length,1024);assert.deepEqual(a,b);assert.ok(new Set(a.filter((_,i)=>i%4===0)).size>10);const g=sandGrains(100);assert.deepEqual(g,sandGrains(100));assert.ok(g.every(x=>Math.abs(x.x)<=13&&Math.abs(x.z)<=18&&x.diameter>0));});
+
+import {readFileSync} from 'node:fs';
+import {URL} from 'node:url';
+test('movement toolbar has four icon-only accessible arrow buttons',()=>{
+ const html=readFileSync(new URL('../images/training/court.html',import.meta.url),'utf8');
+ const buttons=[...html.matchAll(/<button([^>]*data-step="[^"]+"[^>]*)>(.*?)<\/button>/gs)];
+ assert.equal(buttons.length,4);
+ const expected=['0,1','-1,0','0,-1','1,0'];
+ assert.deepEqual(buttons.map(b=>b[1].match(/data-step="([^"]+)"/)[1]),expected);
+ for(const [,attrs,body] of buttons){
+  assert.match(attrs,/aria-label="[^"]+"/);assert.match(attrs,/aria-keyshortcuts="Arrow[^"]+"/);
+  assert.match(body,/^<svg[^>]*aria-hidden="true"[^>]*><path[^>]*\/><\/svg>$/);
+ }
+ assert.match(html,/class="row movement-controls" role="group"/);
+ assert.ok(html.includes('grid-template-areas:". up ." "left down right"'));
+ for(const [step,area] of [['0,1','up'],['-1,0','left'],['0,-1','down'],['1,0','right']]){
+  assert.ok(html.includes('.movement-controls [data-step="'+step+'"]{grid-area:'+area+'}'));
+ }
+});
