@@ -2,6 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "git": {
     "deploymentEnabled": {
+      "training/court002-visual-controls": false,
       "training/court001-cpu-fallback": false,
       "training/court001": false,
       "training/ball001-physics": false,
