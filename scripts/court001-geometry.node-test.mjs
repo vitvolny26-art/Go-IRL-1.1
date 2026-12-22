@@ -65,3 +65,21 @@ test('beach environment is world-fixed, east of free zone; sky is deterministic'
  assert.equal(a.length,64*32*4);assert.ok(new Set(a.filter((_,i)=>i%4===0)).size>30);
  assert.equal(courtPrimitives(geometry(),COURT).sea.length,sea.length);
 });
+
+import {SAND_FILES,sandUV,sandRayRow,sandPixelIndex} from '../images/training/court/sand-material.mjs';
+test('photographic sand has three real 1K WebP maps and source license',()=>{
+ for(const name of Object.values(SAND_FILES)){
+  const b=readFileSync(new URL('../images/training/court/textures/'+name,import.meta.url));
+  assert.equal(b.subarray(0,4).toString(),'RIFF');assert.equal(b.subarray(8,12).toString(),'WEBP');assert.ok(b.length>1000);
+ }
+ assert.match(readFileSync(new URL('../images/training/court/textures/SAND03-LICENSE.txt',import.meta.url),'utf8'),/CC0 1.0/);
+});
+test('photo material UVs agree across terrain/free zone at world coordinates',()=>{
+ const a=sandUV(137,240,-51.5,0),b=sandUV(18,26,0,0);
+ assert.equal(a.offset[0]+(0+120)/137*a.repeat[0],b.offset[0]+.5*b.repeat[0]);
+ assert.equal(a.offset[1]+.5*a.repeat[1],b.offset[1]+.5*b.repeat[1]);
+ assert.equal(sandPixelIndex(.7,-.8,512),sandPixelIndex(2.7,1.2,512));
+ const s={x:0,y:1.7,z:-9,yaw:0,pitch:0};
+ assert.equal(sandRayRow(s,100,800,600,66),null);
+ const row=sandRayRow(s,500,800,600,66);assert.ok(row&&row.dx>0&&row.z>-9);
+});
