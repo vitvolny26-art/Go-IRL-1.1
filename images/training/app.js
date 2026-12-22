@@ -78,7 +78,7 @@ function placeAim(x,z){
   updateAim();
 }
 scene.addEventListener('pointerdown',event=>{
-  if(flight||seriesComplete||event.button!==0||event.target.closest('button,input,label,.bottom-ui,.topbar'))return;
+  if(flight||seriesComplete||event.button!==0||event.target.closest('a,button,input,label,.bottom-ui,.topbar'))return;
   const rect=court.getBoundingClientRect();
   if(!rect.width||!rect.height)return;
   const view=views[selected];
