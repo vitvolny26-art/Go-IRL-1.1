@@ -3,6 +3,7 @@
   "git": {
     "deploymentEnabled": {
       "training/court002-arrow-icons": false,
+    "training/court003-clean-hud": false,
       "training/court002-visual-controls": false,
       "training/court001-cpu-fallback": false,
       "training/court001": false,

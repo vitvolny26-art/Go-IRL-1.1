@@ -4,7 +4,7 @@ import {COURT,geometry} from './geometry.mjs';
 import {cameraPreset,cameraState,moveCamera,renderPose} from './camera.mjs';
 import {createSoftwareRenderer} from './software-renderer.mjs';
 import {attachMovementKeys} from './controls.mjs';
-import {sandTexturePixels} from './visual-style.mjs';
+import {sandTexturePixels,skyTexturePixels,beachPlanes} from './visual-style.mjs';
 let canvas=document.querySelector('canvas');
 const status=document.querySelector('#status');
 let renderer=null,software=null;
@@ -29,13 +29,8 @@ scene.background=new T.Color('#b9dbe9');
 scene.fog=new T.FogExp2('#c4dce4',.011);
 if(renderer){
  // Built-in sphere material avoids custom shader compatibility issues.
- const pixels=new Uint8Array(256*4);
- for(let i=0;i<256;i++){const t=Math.max(0,(i/255-.45)/.55),k=t*t*(3-2*t);
-  for(let n=0;n<3;n++)pixels[i*4+n]=Math.round([217,232,234][n]*(1-k)+[113,180,221][n]*k);
-  pixels[i*4+3]=255;
- }
- const skyTex=new T.DataTexture(pixels,1,256,T.RGBAFormat);
- skyTex.colorSpace=T.SRGBColorSpace;skyTex.magFilter=skyTex.minFilter=T.LinearFilter;skyTex.needsUpdate=true;
+ const skyTex=new T.DataTexture(skyTexturePixels(),512,256,T.RGBAFormat);
+ skyTex.colorSpace=T.SRGBColorSpace;skyTex.wrapS=T.RepeatWrapping;skyTex.magFilter=skyTex.minFilter=T.LinearFilter;skyTex.needsUpdate=true;
  const sky=new T.Mesh(new T.SphereGeometry(280,24,16),new T.MeshBasicMaterial({map:skyTex,side:T.BackSide,depthWrite:false,fog:false,toneMapped:false}));
  sky.renderOrder=-10;scene.add(sky);
 }
@@ -49,10 +44,10 @@ function sandMat(w,l,color){
  tex.colorSpace=T.SRGBColorSpace;tex.wrapS=tex.wrapT=T.RepeatWrapping;
  tex.repeat.set(w/2,l/2);tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;tex.generateMipmaps=true;
  tex.anisotropy=renderer?Math.min(8,renderer.capabilities.getMaxAnisotropy()):1;tex.needsUpdate=true;
- return new T.MeshStandardMaterial({color,map:tex,bumpMap:tex,bumpScale:.012,roughness:.98});
+ return new T.MeshStandardMaterial({color,map:tex,bumpMap:tex,bumpScale:.017,roughness:.98});
 }
 let groundMaterials=null;
-function ground(g,w,l,y,m){const o=new T.Mesh(new T.PlaneGeometry(w,l),m);o.rotation.x=-Math.PI/2;o.position.y=y;o.receiveShadow=true;g.add(o);return o;}
+function ground(g,w,l,y,m,x=0,z=0){const o=new T.Mesh(new T.PlaneGeometry(w,l),m);o.rotation.x=-Math.PI/2;o.position.set(x,y,-z);o.receiveShadow=true;g.add(o);return o;}
 let courtGroup;
 function box(g,w,h,l,x,y,z,m,shadow=true){const o=new T.Mesh(new T.BoxGeometry(w,h,l),m);o.position.set(x,y,z);o.castShadow=shadow;o.receiveShadow=true;g.add(o);return o;}
 function cylinder(g,r,h,x,y,z,m,axis='y'){const o=new T.Mesh(new T.CylinderGeometry(r,r,h,12),m);if(axis==='x')o.rotation.z=Math.PI/2;o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;g.add(o);return o;}
@@ -62,8 +57,12 @@ function rebuild(category){
  const d=geometry(category), c=COURT,n=d.net;
  if(software){software.setGeometry(d);document.querySelector('#netValue').textContent=n.top.toFixed(2)+' м';drawSoftware();return;}
  // The surrounding terrain is visual only, the metric free zone is unchanged.
- if(!groundMaterials)groundMaterials=[sandMat(240,240,'#e7e2d7'),sandMat(d.ground.width,d.ground.length,'#ffffff')];
- ground(courtGroup,240,240,-.006,groundMaterials[0]);
+ if(!groundMaterials){
+  groundMaterials=[sandMat(137,240,'#e7e2d7'),sandMat(d.ground.width,d.ground.length,'#ffffff')];
+  const environment=new T.Group();scene.add(environment);
+  ground(environment,137,240,-.009,groundMaterials[0],-51.5);
+  for(const b of beachPlanes())ground(environment,b.w,b.l,b.y,new T.MeshBasicMaterial({color:b.color,toneMapped:false}),b.x,b.z);
+ }
  ground(courtGroup,d.ground.width,d.ground.length,0,groundMaterials[1]);
  for(const a of d.lines)box(courtGroup,a.width,.004,a.length,a.x,.002,a.z,lineMat,false);
  for(const p of d.posts){
