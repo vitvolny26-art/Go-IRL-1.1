@@ -1,0 +1,67 @@
+/** Software perspective renderer for browsers without GPU WebGL support.
+ * Uses the same world coordinates in metres, not a pre-rendered picture.
+ */
+export const NEAR=.08;
+export function cameraPoint(p,s){
+ const dx=p[0]-s.x,dy=p[1]-s.y,dz=p[2]-s.z;
+ const sy=Math.sin(s.yaw),cy=Math.cos(s.yaw),sp=Math.sin(s.pitch),cp=Math.cos(s.pitch);
+ return [dx*cy-dz*sy,-dx*sy*sp+dy*cp-dz*cy*sp,dx*sy*cp+dy*sp+dz*cy*cp];
+}
+export function clipNear(poly,near=NEAR){
+ if(!poly.length)return [];
+ const out=[];
+ for(let i=0;i<poly.length;i++){
+  const a=poly[(i+poly.length-1)%poly.length],b=poly[i],ai=a[2]>=near,bi=b[2]>=near;
+  if(ai!==bi){const t=(near-a[2])/(b[2]-a[2]);out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,near]);}
+  if(bi)out.push(b);
+ }
+ return out;
+}
+export function projectView(p,width,height,fov){
+ if(p[2]<NEAR-1e-10)return null;
+ const f=height/(2*Math.tan(fov*Math.PI/360));
+ return [width/2+p[0]*f/p[2],height/2-p[1]*f/p[2],f/p[2]];
+}
+const quad=(x,z,w,l,y=0)=>[[x-w/2,y,z-l/2],[x+w/2,y,z-l/2],[x+w/2,y,z+l/2],[x-w/2,y,z+l/2]];
+function box(x,y,z,w,h,l,color){
+ const v=[[x-w/2,y-h/2,z-l/2],[x+w/2,y-h/2,z-l/2],[x+w/2,y+h/2,z-l/2],[x-w/2,y+h/2,z-l/2],[x-w/2,y-h/2,z+l/2],[x+w/2,y-h/2,z+l/2],[x+w/2,y+h/2,z+l/2],[x-w/2,y+h/2,z+l/2]];
+ return [[0,1,2,3],[4,7,6,5],[0,4,5,1],[3,2,6,7],[0,3,7,4],[1,5,6,2]].map(f=>({vertices:f.map(i=>v[i]),color}));
+}
+export function courtPrimitives(d,c){
+ const floor=[{vertices:quad(0,0,80,80,-.004),color:'#caa873'},{vertices:quad(0,0,d.ground.width,d.ground.length,0),color:'#e4c28a'},...d.lines.map(a=>({vertices:quad(a.x,a.z,a.width,a.length,.002),color:'#175580'}))];
+ const solids=[],wires=[],n=d.net;
+ for(const p of d.posts){
+  solids.push(...box(p.x,p.height/2,0,.09,p.height,.09,'#46546a'),...box(p.x,.875,0,.22,1.75,.22,'#1b577b'));
+  for(const y of [n.top,n.bottom])wires.push({a:[Math.sign(p.x)*c.netLength/2,y,0],b:[p.x,y,0],color:'#edf0ed',size:.012});
+ }
+ for(const y of [n.top-c.tape/2,n.bottom+c.tape/2])solids.push(...box(0,y,0,c.netLength,c.tape,.012,'#1b4179'));
+ for(const x of [-4+c.line/2,4-c.line/2])solids.push(...box(x,n.bottom+.5,0,c.line,c.netDepth,.015,'#f3efe3'));
+ for(let i=0;i<=Math.round(c.netLength/c.mesh);i++){const x=n.minX+i*c.mesh;wires.push({a:[x,n.bottom,0],b:[x,n.top,0],color:'#62636a',size:.004});}
+ for(let i=0;i<=Math.round(c.netDepth/c.mesh);i++){const y=n.bottom+i*c.mesh;wires.push({a:[n.minX,y,0],b:[n.maxX,y,0],color:'#62636a',size:.004});}
+ for(const a of d.antennas){wires.push({a:[a.x,a.bottom,0],b:[a.x,n.top,0],color:'#f5f0e2',size:c.antennaDiameter});for(let i=0;i<8;i++)wires.push({a:[a.x,n.top+i*.1,0],b:[a.x,n.top+(i+1)*.1,0],color:i%2?'#f5f0e2':'#df332f',size:c.antennaDiameter});}
+ return {floor,solids,wires};
+}
+function clippedSegment(a,b){
+ if(a[2]<NEAR&&b[2]<NEAR)return null;
+ if(a[2]<NEAR){const t=(NEAR-a[2])/(b[2]-a[2]);a=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,NEAR];}
+ if(b[2]<NEAR){const t=(NEAR-b[2])/(a[2]-b[2]);b=[b[0]+(a[0]-b[0])*t,b[1]+(a[1]-b[1])*t,NEAR];}
+ return [a,b];
+}
+export function createSoftwareRenderer(canvas,c){
+ const ctx=canvas.getContext('2d',{alpha:false});if(!ctx)throw new Error('Canvas 2D unavailable');
+ let model=null;
+ return {setGeometry(d){model=courtPrimitives(d,c);},draw(s,w,h,fov,dpr=1){
+  if(!model||w<=0||h<=0)return;
+  const bw=Math.round(w*dpr),bh=Math.round(h*dpr);if(canvas.width!==bw||canvas.height!==bh){canvas.width=bw;canvas.height=bh;}
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.fillStyle='#bedce8';ctx.fillRect(0,0,w,h);
+  const pr=p=>projectView(p,w,h,fov),view=p=>cameraPoint(p,s);
+  const polygon=item=>{const points=clipNear(item.vertices.map(view));if(points.length<3)return null;return {points:points.map(pr),color:item.color,depth:points.reduce((a,p)=>a+p[2],0)/points.length};};
+  const paint=p=>{ctx.beginPath();p.points.forEach((v,i)=>{if(i===0)ctx.moveTo(v[0],v[1]);else ctx.lineTo(v[0],v[1]);});ctx.closePath();ctx.fillStyle=p.color;ctx.fill();};
+  for(const item of model.floor){const p=polygon(item);if(p)paint(p);}
+  const queue=model.solids.map(polygon).filter(Boolean).map(p=>({...p,kind:'poly'}));
+  for(const e of model.wires){const seg=clippedSegment(view(e.a),view(e.b));if(!seg)continue;const [a,b]=seg.map(pr);queue.push({kind:'wire',a,b,color:e.color,width:Math.max(.35,Math.min(5,e.size*(a[2]+b[2])/2)),depth:(seg[0][2]+seg[1][2])/2});}
+  queue.sort((a,b)=>b.depth-a.depth);
+  for(const p of queue){if(p.kind==='poly')paint(p);else{ctx.beginPath();ctx.moveTo(p.a[0],p.a[1]);ctx.lineTo(p.b[0],p.b[1]);ctx.strokeStyle=p.color;ctx.lineWidth=p.width;ctx.stroke();}}
+ }};
+}

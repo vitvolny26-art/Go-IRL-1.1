@@ -1,0 +1,2 @@
+# COURT001 — software renderer
+Production 798dbb3 has verified HTTP 200 and old Ball001 serve; Cloud Browser reports GPU GL_VENDOR=Disabled, so WebGL renders no court. Add Canvas2D fallback with identical metric geometry, camera transform, perspective projection and near-plane clipping. GPU still used where available. No additional dependencies or route changes. Test geometry and software render, verify visible runtime and movement in restricted browser. Rollback: revert this corrective PR.
