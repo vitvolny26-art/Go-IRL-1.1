@@ -1,4 +1,0 @@
-Kloofendal 48d Partly Cloudy (Pure Sky) — Greg Zaal (original), Jarod Guest (sky edits), Poly Haven.
-Source: https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
-CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
-Official tone-mapped 8192x4096 JPEG (MD5 3f2b19fa9c14943b34e5d4f480ba13ba) downloaded via Poly Haven API. Downsampled to 4096x2048, wrapped horizontally by -1886 px to align sun azimuth with existing light, WebP quality 87. No generated sky. Used as photographic background, not full HDR environment lighting.
