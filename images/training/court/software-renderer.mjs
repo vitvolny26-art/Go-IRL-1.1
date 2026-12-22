@@ -1,6 +1,7 @@
 /* global document */
 import {sandGrains,beachPlanes} from './visual-style.mjs';
 import {sandRayRow,sandPixelIndex} from './sand-material.mjs';
+import {skyUV} from './sky-material.mjs';
 /** Software perspective renderer for browsers without GPU WebGL support.
  * Uses the same world coordinates in metres, not a pre-rendered picture.
  */
@@ -54,7 +55,30 @@ function clippedSegment(a,b){
 }
 export function createSoftwareRenderer(canvas,c){
  const ctx=canvas.getContext('2d',{alpha:false});if(!ctx)throw new Error('Canvas 2D unavailable');
- let model=null,photo=null,raster=null;
+ let model=null,photo=null,raster=null,skyPhoto=null,skyRaster=null,skyCacheKey=null;
+ function drawSkyPhoto(s,w,h,fov){
+  const scale=Math.min(1,960/w,720/h),rw=Math.max(1,Math.round(w*scale)),rh=Math.max(1,Math.round(h*scale));
+  if(!skyRaster)skyRaster=document.createElement('canvas');
+  const key=[rw,rh,s.yaw,s.pitch,fov].join(':');
+  if(skyCacheKey!==key){
+   if(skyRaster.width!==rw||skyRaster.height!==rh){skyRaster.width=rw;skyRaster.height=rh;}
+   const rc=skyRaster.getContext('2d'),frame=rc.createImageData(rw,rh),out=frame.data;
+   const f=rh/(2*Math.tan(fov*Math.PI/360)),sp=Math.sin(s.pitch),cp=Math.cos(s.pitch),sn=Math.sin(s.yaw),cs=Math.cos(s.yaw);
+   const dx=cs/f,dz=sn/f,sx=(.5-rw/2)/f;
+   for(let y=0;y<rh;y++){
+    const sy=(rh/2-y-.5)/f,forward=cp-sy*sp,dy=sy*cp+sp;
+    let vx=sx*cs+sn*forward,vz=sx*sn-cs*forward;
+    for(let x=0;x<rw;x++,vx+=dx,vz+=dz){
+     const [u,v]=skyUV(vx,dy,vz);
+     const i=4*(Math.min(skyPhoto.h-1,Math.floor(v*skyPhoto.h))*skyPhoto.w+Math.floor(u*skyPhoto.w)),j=4*(y*rw+x);
+     out[j]=skyPhoto.pixels[i];out[j+1]=skyPhoto.pixels[i+1];out[j+2]=skyPhoto.pixels[i+2];out[j+3]=255;
+    }
+   }
+   rc.putImageData(frame,0,0);skyCacheKey=key;
+  }
+  ctx.drawImage(skyRaster,0,0,w,h);
+ }
+
  function drawPhoto(s,w,h,fov){
   const scale=Math.min(1,960/w,720/h),rw=Math.max(1,Math.round(w*scale)),rh=Math.max(1,Math.round(h*scale));
   if(!raster)raster=document.createElement('canvas');
@@ -72,7 +96,11 @@ export function createSoftwareRenderer(canvas,c){
   }
   rc.putImageData(frame,0,0);ctx.drawImage(raster,0,0,w,h);
  }
- return {setSandImage(img){
+ return {setSkyImage(img){
+  const c=document.createElement('canvas');c.width=2048;c.height=1024;
+  const r=c.getContext('2d',{willReadFrequently:true});r.drawImage(img,0,0,c.width,c.height);
+  skyPhoto={w:c.width,h:c.height,pixels:r.getImageData(0,0,c.width,c.height).data};skyCacheKey=null;
+ },setSandImage(img){
   const c=document.createElement('canvas');c.width=c.height=512;
   const r=c.getContext('2d',{willReadFrequently:true});r.drawImage(img,0,0,512,512);
   const pixels=r.getImageData(0,0,512,512).data,mean=[0,0,0];
@@ -84,6 +112,7 @@ export function createSoftwareRenderer(canvas,c){
   const bw=Math.round(w*dpr),bh=Math.round(h*dpr);if(canvas.width!==bw||canvas.height!==bh){canvas.width=bw;canvas.height=bh;}
   ctx.setTransform(dpr,0,0,dpr,0,0);
   const sky=ctx.createLinearGradient(0,0,0,h);sky.addColorStop(0,'#5a9ed0');sky.addColorStop(.60,'#d7e8eb');sky.addColorStop(1,'#e5e9e3');ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
+  if(skyPhoto)drawSkyPhoto(s,w,h,fov);
   const pr=p=>projectView(p,w,h,fov),view=p=>cameraPoint(p,s);
   const polygon=item=>{const points=clipNear(item.vertices.map(view));if(points.length<3)return null;return {points:points.map(pr),color:item.color,depth:points.reduce((a,p)=>a+p[2],0)/points.length};};
   const paint=p=>{ctx.beginPath();p.points.forEach((v,i)=>{if(i===0)ctx.moveTo(v[0],v[1]);else ctx.lineTo(v[0],v[1]);});ctx.closePath();ctx.fillStyle=p.color;ctx.fill();};

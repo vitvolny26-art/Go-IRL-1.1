@@ -83,3 +83,20 @@ test('photo material UVs agree across terrain/free zone at world coordinates',()
  assert.equal(sandRayRow(s,100,800,600,66),null);
  const row=sandRayRow(s,500,800,600,66);assert.ok(row&&row.dx>0&&row.z>-9);
 });
+
+import {SKY_FILE,skyUV,skyRay} from '../images/training/court/sky-material.mjs';
+test('sky is real 4K equirect WebP with CC0 provenance',()=>{
+ const b=readFileSync(new URL('../images/training/court/textures/'+SKY_FILE,import.meta.url));
+ assert.equal(b.subarray(0,4).toString(),'RIFF');assert.equal(b.subarray(8,12).toString(),'WEBP');assert.ok(b.length>100000);
+ assert.match(readFileSync(new URL('../images/training/court/textures/SKY-LICENSE.txt',import.meta.url),'utf8'),/CC0 1.0/);
+});
+test('sky direction is independent of translation and tracks yaw, pitch and view',()=>{
+ const s={x:0,y:1.7,z:-9,yaw:0,pitch:0},a=skyUV(...skyRay(s,400,300,800,600,66));
+ assert.deepEqual(a,[.25,.5]);
+ assert.deepEqual(skyUV(...skyRay({...s,x:9,z:5},400,300,800,600,66)),a);
+ const right=skyUV(...skyRay({...s,yaw:Math.PI/2},400,300,800,600,66));
+ assert.ok(Math.abs(right[0]-.5)<1e-10);
+ assert.ok(skyUV(...skyRay({...s,pitch:.4},400,300,800,600,66))[1]<.5);
+ assert.ok(skyUV(...skyRay(s,400,100,800,600,66))[1]<.5);
+ assert.throws(()=>skyUV(0,0,0));
+});

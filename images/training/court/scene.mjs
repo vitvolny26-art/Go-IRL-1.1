@@ -6,6 +6,7 @@ import {createSoftwareRenderer} from './software-renderer.mjs';
 import {attachMovementKeys} from './controls.mjs';
 import {sandTexturePixels,skyTexturePixels,beachPlanes} from './visual-style.mjs';
 import {SAND_FILES,sandUV} from './sand-material.mjs';
+import {SKY_FILE} from './sky-material.mjs';
 let canvas=document.querySelector('canvas');
 const status=document.querySelector('#status');
 let renderer=null,software=null;
@@ -28,12 +29,26 @@ if(renderer){
 const scene=new T.Scene();
 scene.background=new T.Color('#b9dbe9');
 scene.fog=new T.FogExp2('#c4dce4',.011);
+let skyDome=null;
+const skyAsset=new URL('./court/textures/'+SKY_FILE,document.baseURI).href;
 if(renderer){
  // Built-in sphere material avoids custom shader compatibility issues.
  const skyTex=new T.DataTexture(skyTexturePixels(),512,256,T.RGBAFormat);
  skyTex.colorSpace=T.SRGBColorSpace;skyTex.wrapS=T.RepeatWrapping;skyTex.magFilter=skyTex.minFilter=T.LinearFilter;skyTex.needsUpdate=true;
- const sky=new T.Mesh(new T.SphereGeometry(280,24,16),new T.MeshBasicMaterial({map:skyTex,side:T.BackSide,depthWrite:false,fog:false,toneMapped:false}));
- sky.renderOrder=-10;scene.add(sky);
+ skyDome=new T.Mesh(new T.SphereGeometry(280,48,32),new T.MeshBasicMaterial({map:skyTex,side:T.BackSide,depthWrite:false,fog:false,toneMapped:false}));
+ skyDome.renderOrder=-10;skyDome.frustumCulled=false;scene.add(skyDome);
+ new T.TextureLoader().load(skyAsset,tex=>{
+  tex.colorSpace=T.SRGBColorSpace;tex.wrapS=T.RepeatWrapping;tex.wrapT=T.ClampToEdgeWrapping;tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;tex.needsUpdate=true;
+  const previous=skyDome.material;
+  skyDome.material=new T.ShaderMaterial({uniforms:{panorama:{value:tex}},side:T.BackSide,depthWrite:false,fog:false,toneMapped:false,
+   vertexShader:`varying vec3 worldDirection;
+    void main(){worldDirection=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+   fragmentShader:`uniform sampler2D panorama;varying vec3 worldDirection;
+    void main(){vec3 d=normalize(worldDirection);float u=fract(atan(d.z,d.x)/6.28318530718+0.5);float v=asin(clamp(d.y,-1.0,1.0))/3.14159265359+0.5;gl_FragColor=texture2D(panorama,vec2(u,v));
+    #include <colorspace_fragment>
+    }`});
+  previous.dispose();skyTex.dispose();canvas.dataset.skyMaterial='photo-webgl';
+ },undefined,()=>{canvas.dataset.skyMaterial='gradient-fallback';});
 }
 scene.add(new T.HemisphereLight('#e5f4ff','#ad977a',1.7));
 const sun=new T.DirectionalLight('#fff5de',2.25);sun.position.set(-10,20,-12);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.00015;sun.shadow.normalBias=.018;Object.assign(sun.shadow.camera,{left:-16,right:16,top:18,bottom:-18,near:1,far:55});scene.add(sun);
@@ -116,6 +131,7 @@ function setCamera(next){
  // The court model uses +Z forward; the renderer uses -Z forward.
  const pose=renderPose(state);
  camera.position.set(...pose.position);
+ if(skyDome)skyDome.position.copy(camera.position);
  camera.lookAt(...pose.lookAt);
  status.textContent='Камера: X '+state.x.toFixed(1)+' · Y '+state.y.toFixed(1)+' · Z '+state.z.toFixed(1)+' м';
  drawSoftware();
@@ -135,5 +151,9 @@ function drawSoftware(){if(software)software.draw(state,canvas.clientWidth,canva
 function resize(){const {clientWidth:w,clientHeight:h}=canvas;if(w&&h){if(renderer)renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();drawSoftware();}}
 new ResizeObserver(resize).observe(canvas);
 rebuild('men');reset('overview');resize();
-if(software)loadSoftwareSand();
+if(software){
+ loadSoftwareSand();
+ const photo=new Image();photo.onload=()=>{try{software.setSkyImage(photo);canvas.dataset.skyMaterial='photo-cpu';drawSoftware();}catch{canvas.dataset.skyMaterial='gradient-fallback';}};
+ photo.onerror=()=>{canvas.dataset.skyMaterial='gradient-fallback';};photo.src=skyAsset;
+}
 if(renderer)renderer.setAnimationLoop(()=>renderer.render(scene,camera));
