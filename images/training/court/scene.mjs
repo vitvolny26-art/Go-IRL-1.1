@@ -2,12 +2,25 @@
 import * as T from 'three';
 import {COURT,geometry} from './geometry.mjs';
 import {cameraPreset,cameraState,moveCamera,renderPose} from './camera.mjs';
-const canvas=document.querySelector('canvas');
+import {createSoftwareRenderer} from './software-renderer.mjs';
+let canvas=document.querySelector('canvas');
 const status=document.querySelector('#status');
-let renderer;
-try {renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false});} catch { document.querySelector('#error').textContent='3D недоступно: браузер не поддерживает WebGL 2.'; document.querySelector('#error').style.display='block'; throw new Error('COURT_WGL_UNAVAILABLE'); }
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;
-renderer.shadowMap.type=T.PCFSoftShadowMap;
+let renderer=null,software=null;
+const probe=canvas.getContext('webgl2');
+if(probe){
+ try{renderer=new T.WebGLRenderer({canvas,context:probe,antialias:true,alpha:false});}
+ catch {renderer=null;}
+}
+if(renderer){
+ renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+ renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+ document.querySelector('#rendererMode').textContent='WebGL 3D';
+}else{
+ // A failed WebGL initialization may have claimed this canvas; use a clean one.
+ const replacement=canvas.cloneNode(false);canvas.replaceWith(replacement);canvas=replacement;
+ software=createSoftwareRenderer(canvas,COURT);
+ document.querySelector('#rendererMode').textContent='3D · программный рендер';
+}
 const scene=new T.Scene();
 scene.background=new T.Color('#bedce8');
 scene.add(new T.HemisphereLight('#fff5df','#b6a18a',2.1));
@@ -22,6 +35,7 @@ function rebuild(category){
  if(courtGroup){scene.remove(courtGroup);courtGroup.traverse(o=>o.geometry?.dispose());}
  courtGroup=new T.Group();scene.add(courtGroup);
  const d=geometry(category), c=COURT,n=d.net;
+ if(software){software.setGeometry(d);document.querySelector('#netValue').textContent=n.top.toFixed(2)+' м';drawSoftware();return;}
  box(courtGroup,80,.2,80,0,-.15,0,sandMat,false);
  // Actual playing/free surface, 18 × 26 m. Outline is not a game line.
  box(courtGroup,d.ground.width,.04,d.ground.length,0,-.02,0,sandMat,false);
@@ -55,19 +69,21 @@ function setCamera(next){
  camera.position.set(...pose.position);
  camera.lookAt(...pose.lookAt);
  status.textContent='Камера: X '+state.x.toFixed(1)+' · Y '+state.y.toFixed(1)+' · Z '+state.z.toFixed(1)+' м';
+ drawSoftware();
 }
 function reset(pos='center'){setCamera(cameraPreset(pos));}
 function move(side,forward){setCamera(moveCamera(state,side,forward));}
 for(const b of document.querySelectorAll('[data-camera]'))b.addEventListener('click',()=>reset(b.dataset.camera));
 for(const b of document.querySelectorAll('[data-step]'))b.addEventListener('click',()=>{const [a,bv]=b.dataset.step.split(',').map(Number);move(a,bv);});
 document.querySelector('#category').addEventListener('change',e=>rebuild(e.target.value));
-document.querySelector('#fov').addEventListener('input',e=>{camera.fov=+e.target.value;camera.updateProjectionMatrix();document.querySelector('#fovVal').textContent=e.target.value+'°';});
+document.querySelector('#fov').addEventListener('input',e=>{camera.fov=+e.target.value;camera.updateProjectionMatrix();document.querySelector('#fovVal').textContent=e.target.value+'°';drawSoftware();});
 let last=null;
 canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);last=[e.clientX,e.clientY];canvas.focus();});
 canvas.addEventListener('pointermove',e=>{if(!last)return;setCamera({yaw:state.yaw-(e.clientX-last[0])*.005,pitch:state.pitch-(e.clientY-last[1])*.004});last=[e.clientX,e.clientY];});
 for(const ev of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(ev,()=>last=null);
 canvas.addEventListener('keydown',e=>{const map={w:[0,1],s:[0,-1],a:[-1,0],d:[1,0],ArrowUp:[0,1],ArrowDown:[0,-1],ArrowLeft:[-1,0],ArrowRight:[1,0]};const m=map[e.key];if(m){e.preventDefault();move(...m);}});
-function resize(){const {clientWidth:w,clientHeight:h}=canvas;if(w&&h){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}}
+function drawSoftware(){if(software)software.draw(state,canvas.clientWidth,canvas.clientHeight,camera.fov,Math.min(devicePixelRatio,2));}
+function resize(){const {clientWidth:w,clientHeight:h}=canvas;if(w&&h){if(renderer)renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();drawSoftware();}}
 new ResizeObserver(resize).observe(canvas);
 rebuild('men');reset('overview');resize();
-renderer.setAnimationLoop(()=>renderer.render(scene,camera));
+if(renderer)renderer.setAnimationLoop(()=>renderer.render(scene,camera));
