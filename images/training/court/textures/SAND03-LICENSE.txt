@@ -1,0 +1,4 @@
+Sand 03 — Charlotte Baglioni / Poly Haven
+Source: https://polyhaven.com/a/sand_03
+CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
+1K diffuse, normal GL and roughness maps from official API https://api.polyhaven.com/files/sand_03. Original JPEG MD5 verified; converted to WebP. Diffuse gamma grade 0.74; normal and roughness ungraded. No generated content. Original tile covers 2 metres.

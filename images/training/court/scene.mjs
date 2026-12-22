@@ -1,10 +1,11 @@
-/* global document, window, devicePixelRatio, ResizeObserver */
+/* global document, window, devicePixelRatio, ResizeObserver, Image, URL */
 import * as T from 'three';
 import {COURT,geometry} from './geometry.mjs';
 import {cameraPreset,cameraState,moveCamera,renderPose} from './camera.mjs';
 import {createSoftwareRenderer} from './software-renderer.mjs';
 import {attachMovementKeys} from './controls.mjs';
 import {sandTexturePixels,skyTexturePixels,beachPlanes} from './visual-style.mjs';
+import {SAND_FILES,sandUV} from './sand-material.mjs';
 let canvas=document.querySelector('canvas');
 const status=document.querySelector('#status');
 let renderer=null,software=null;
@@ -47,6 +48,27 @@ function sandMat(w,l,color){
  return new T.MeshStandardMaterial({color,map:tex,bumpMap:tex,bumpScale:.017,roughness:.98});
 }
 let groundMaterials=null;
+const sandAsset=name=>new URL('./court/textures/'+name,document.baseURI).href;
+function loadPhotographicSand(materials,descriptors){
+ const loader=new T.TextureLoader();
+ Promise.all(Object.values(SAND_FILES).map(name=>loader.loadAsync(sandAsset(name)))).then(([diffuse,normal,rough])=>{
+  diffuse.colorSpace=T.SRGBColorSpace;
+  for(let i=0;i<materials.length;i++){
+   const m=materials[i],uv=sandUV(...descriptors[i]);
+   const configure=(source)=>{const tex=source.clone();tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.repeat.set(...uv.repeat);tex.offset.set(...uv.offset);tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());tex.needsUpdate=true;return tex;};
+   const old=m.map;
+   m.map=configure(diffuse);m.normalMap=configure(normal);m.roughnessMap=configure(rough);
+   m.color.set('#ffffff');m.bumpMap=null;m.normalScale.set(.85,.85);m.roughness=1;m.needsUpdate=true;
+   old?.dispose();
+  }
+  document.querySelector('canvas').dataset.sandMaterial='pbr';
+ }).catch(()=>{document.querySelector('canvas').dataset.sandMaterial='procedural-fallback';});
+}
+function loadSoftwareSand(){
+ const img=new Image();img.onload=()=>{try{software.setSandImage(img);canvas.dataset.sandMaterial='photo-cpu';drawSoftware();}catch{canvas.dataset.sandMaterial='procedural-fallback';}};
+ img.onerror=()=>{canvas.dataset.sandMaterial='procedural-fallback';};img.src=sandAsset(SAND_FILES.diffuse);
+}
+
 function ground(g,w,l,y,m,x=0,z=0){const o=new T.Mesh(new T.PlaneGeometry(w,l),m);o.rotation.x=-Math.PI/2;o.position.set(x,y,-z);o.receiveShadow=true;g.add(o);return o;}
 let courtGroup;
 function box(g,w,h,l,x,y,z,m,shadow=true){const o=new T.Mesh(new T.BoxGeometry(w,h,l),m);o.position.set(x,y,z);o.castShadow=shadow;o.receiveShadow=true;g.add(o);return o;}
@@ -59,6 +81,7 @@ function rebuild(category){
  // The surrounding terrain is visual only, the metric free zone is unchanged.
  if(!groundMaterials){
   groundMaterials=[sandMat(137,240,'#e7e2d7'),sandMat(d.ground.width,d.ground.length,'#ffffff')];
+  loadPhotographicSand(groundMaterials,[[137,240,-51.5,0],[d.ground.width,d.ground.length,0,0]]);
   const environment=new T.Group();scene.add(environment);
   ground(environment,137,240,-.009,groundMaterials[0],-51.5);
   for(const b of beachPlanes())ground(environment,b.w,b.l,b.y,new T.MeshBasicMaterial({color:b.color,toneMapped:false}),b.x,b.z);
@@ -112,4 +135,5 @@ function drawSoftware(){if(software)software.draw(state,canvas.clientWidth,canva
 function resize(){const {clientWidth:w,clientHeight:h}=canvas;if(w&&h){if(renderer)renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();drawSoftware();}}
 new ResizeObserver(resize).observe(canvas);
 rebuild('men');reset('overview');resize();
+if(software)loadSoftwareSand();
 if(renderer)renderer.setAnimationLoop(()=>renderer.render(scene,camera));

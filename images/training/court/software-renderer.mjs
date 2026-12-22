@@ -1,4 +1,6 @@
+/* global document */
 import {sandGrains,beachPlanes} from './visual-style.mjs';
+import {sandRayRow,sandPixelIndex} from './sand-material.mjs';
 /** Software perspective renderer for browsers without GPU WebGL support.
  * Uses the same world coordinates in metres, not a pre-rendered picture.
  */
@@ -52,8 +54,32 @@ function clippedSegment(a,b){
 }
 export function createSoftwareRenderer(canvas,c){
  const ctx=canvas.getContext('2d',{alpha:false});if(!ctx)throw new Error('Canvas 2D unavailable');
- let model=null;
- return {setGeometry(d){model=courtPrimitives(d,c);},draw(s,w,h,fov,dpr=1){
+ let model=null,photo=null,raster=null;
+ function drawPhoto(s,w,h,fov){
+  const scale=Math.min(1,960/w,720/h),rw=Math.max(1,Math.round(w*scale)),rh=Math.max(1,Math.round(h*scale));
+  if(!raster)raster=document.createElement('canvas');
+  if(raster.width!==rw||raster.height!==rh){raster.width=rw;raster.height=rh;}
+  const rc=raster.getContext('2d'),frame=rc.createImageData(rw,rh),out=frame.data;
+  for(let y=0;y<rh;y++){
+   const row=sandRayRow(s,y+.5,rw,rh,fov);if(!row)continue;
+   let x=row.x,z=row.z;const fade=Math.min(.92,Math.max(0,(row.t-16)/95));
+   for(let col=0;col<rw;col++,x+=row.dx,z+=row.dz){
+    if(x<-120||x>17||Math.abs(z)>120)continue;
+    const i=sandPixelIndex(x,z,photo.size),j=4*(y*rw+col);
+    for(let c=0;c<3;c++)out[j+c]=Math.min(255,Math.round((photo.pixels[i+c]*(1-fade)+photo.mean[c]*fade)*1.28));
+    out[j+3]=255;
+   }
+  }
+  rc.putImageData(frame,0,0);ctx.drawImage(raster,0,0,w,h);
+ }
+ return {setSandImage(img){
+  const c=document.createElement('canvas');c.width=c.height=512;
+  const r=c.getContext('2d',{willReadFrequently:true});r.drawImage(img,0,0,512,512);
+  const pixels=r.getImageData(0,0,512,512).data,mean=[0,0,0];
+  for(let i=0;i<pixels.length;i+=4)for(let j=0;j<3;j++)mean[j]+=pixels[i+j];
+  for(let j=0;j<3;j++)mean[j]/=512*512;
+  photo={pixels,size:512,mean};
+ },setGeometry(d){model=courtPrimitives(d,c);},draw(s,w,h,fov,dpr=1){
   if(!model||w<=0||h<=0)return;
   const bw=Math.round(w*dpr),bh=Math.round(h*dpr);if(canvas.width!==bw||canvas.height!==bh){canvas.width=bw;canvas.height=bh;}
   ctx.setTransform(dpr,0,0,dpr,0,0);
@@ -61,7 +87,9 @@ export function createSoftwareRenderer(canvas,c){
   const pr=p=>projectView(p,w,h,fov),view=p=>cameraPoint(p,s);
   const polygon=item=>{const points=clipNear(item.vertices.map(view));if(points.length<3)return null;return {points:points.map(pr),color:item.color,depth:points.reduce((a,p)=>a+p[2],0)/points.length};};
   const paint=p=>{ctx.beginPath();p.points.forEach((v,i)=>{if(i===0)ctx.moveTo(v[0],v[1]);else ctx.lineTo(v[0],v[1]);});ctx.closePath();ctx.fillStyle=p.color;ctx.fill();};
-  for(const item of [model.floor[0],...model.sea,model.floor[1]]){const p=polygon(item);if(p)paint(p);}
+  const land=polygon(model.floor[0]);if(land)paint(land);
+  if(photo)drawPhoto(s,w,h,fov);
+  for(const item of [...model.sea,...(photo?[]:[model.floor[1]])]){const p=polygon(item);if(p)paint(p);}
   // World-anchored grains change size and location with camera perspective.
   for(const light of [false,true]){ctx.beginPath();
    for(const g of model.grains){if(g.light!==light)continue;const p=pr(view([g.x,.001,g.z]));if(!p||p[0]<0||p[0]>w||p[1]<0||p[1]>h)continue;const size=Math.min(3,g.diameter*p[2]);if(size<.35)continue;ctx.rect(p[0],p[1],size,size*.65);}
