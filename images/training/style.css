@@ -24,3 +24,4 @@
 .landing-marker{z-index:2}
 @media(max-width:420px){.bottom-ui{padding:8px 10px;gap:5px 8px}.bottom-ui .serve-button{width:48px;height:48px}.training-help{font-size:10px}}
 @media(prefers-reduced-motion:reduce){#scene{transition:none}}
+.court-link{position:absolute;top:88px;left:24px;padding:8px 12px;border-radius:14px;color:#fff;text-decoration:none;background:rgba(0,0,0,.60);z-index:5;font-size:14px}.court-link:focus-visible{outline:2px solid #fff}@media(max-width:650px){.court-link{top:68px;left:12px;font-size:12px}}
