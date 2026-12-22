@@ -1,0 +1,2 @@
+# COURT002 — four arrow icons
+Source COURT000 403c4cc; production aa22f0f. Replace text on movement controls with four compact arrow icons in a keyboard-style inverted-T layout: up centered above left/down/right. Preserve accessible names, keyboard bindings, highlight state, one-metre movement and all other controls. No dependency, renderer, geometry or route changes. Verify exact CI, Vercel and real browser. Rollback: revert this PR.
