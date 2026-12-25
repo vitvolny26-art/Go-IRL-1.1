@@ -1,5 +1,5 @@
 import type { Language } from "../types";
-import { barberArtwork, manicureArtwork, type ServiceArtwork } from "../services/serviceArtwork";
+import { barberArtwork, manicureArtwork, massageArtwork, type ServiceArtwork } from "../services/serviceArtwork";
 import {
   createBeautyService,
   primaryBeautySpecialization,
@@ -17,7 +17,7 @@ type BeautyProfessionServicePreset = {
 
 type BeautyProfessionDefinition = {
   id: BeautyServiceSpecialization;
-  publicLabel: "Nails" | "Barbering";
+  publicLabel: "Nails" | "Barbering" | "Massage";
   workspaceTitle: Record<Language, string>;
   defaultArtwork: string;
   defaultIcon: string;
