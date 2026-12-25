@@ -192,3 +192,26 @@ describe("telegramEventSupergroup city publication proxy diagnostics", () => {
     expect(publishBlock).toContain('error: "city_activity_publish_unavailable"');
   });
 });
+
+describe("Activ002 selected private Telegram group", () => {
+  it("tries to create an invite only when the picker has no usable link, before saving", () => {
+    const source = readWebhookSource();
+    const start = source.indexOf("if (sharedChat && senderTelegramId");
+    const end = source.indexOf("const token = parseBindingToken", start);
+    const block = source.slice(start, end);
+    const fallback = block.indexOf("if (!chatUrl)");
+    const invite = block.indexOf('telegramApi<{ invite_link: string }>(botToken, "createChatInviteLink"');
+    const reject = block.indexOf('rejected: "selected_chat_access_required"');
+    const save = block.indexOf('.upsert({');
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    expect(fallback).toBeGreaterThan(-1);
+    expect(invite).toBeGreaterThan(fallback);
+    expect(reject).toBeGreaterThan(invite);
+    expect(save).toBeGreaterThan(reject);
+    expect(block).toContain("chat_id: selectedChatId");
+    expect(block).toContain("chatUrl = normalizeTelegramChatUrl(invite.invite_link)");
+    expect(block).toContain("activity_id: binding.activity_id");
+    expect(block).toContain('onConflict: "activity_id"');
+  });
+});

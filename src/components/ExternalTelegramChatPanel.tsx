@@ -111,6 +111,32 @@ const topicErrorMessage = (error: unknown) => {
     : "Не удалось создать тему события в Telegram";
 };
 
+const safePickerErrorCodes = new Set([
+  "activity_id_required",
+  "trusted_auth_required",
+  "access_denied",
+  "organizer_required",
+  "telegram_prepare_chat_picker_failed",
+  "event_chat_picker_prepare_failed",
+  "invalid_event_chat_picker_response",
+  "prepared_chat_picker_id_required",
+  "supergroup_handshake_failed",
+  "server_configuration_missing",
+]);
+
+const pickerErrorMessage = (error: unknown) => {
+  const code = error instanceof Error ? error.message : "";
+  if (code === "telegram_chat_picker_unsupported") {
+    return "Выбор чата доступен только в актуальном Telegram Mini App.";
+  }
+  if (code === "organizer_required") {
+    return "Событие ещё не доступно на сервере или вы не его организатор. Откройте сохранённое событие и повторите выбор.";
+  }
+  return safePickerErrorCodes.has(code)
+    ? `Не удалось открыть выбор Telegram-чата (${code}).`
+    : "Не удалось открыть выбор Telegram-чата. Попробуйте ещё раз.";
+};
+
 export function ExternalTelegramChatPanel({
   activity,
   activityChatExists,
@@ -126,6 +152,11 @@ export function ExternalTelegramChatPanel({
   const [error, setError] = useState("");
   const [uiLanguage, setPanelUiLanguage] = useState<UiLanguage>(() => getStoredUiLanguage(appLanguage));
   const refreshInFlight = useRef(false);
+  const pickerGeneration = useRef(0);
+
+  useEffect(() => {
+    return () => { pickerGeneration.current += 1; };
+  }, [activity.id]);
 
   useEffect(() => {
     let active = true;
@@ -172,6 +203,7 @@ export function ExternalTelegramChatPanel({
   }, [activity.id]);
 
   useEffect(() => {
+    setSaving(false);
     setError("");
     void refresh(true);
   }, [refresh]);
@@ -224,16 +256,33 @@ export function ExternalTelegramChatPanel({
     if (!isOrganizer || busy) return;
     setSaving(true);
     setError("");
+    const generation = ++pickerGeneration.current;
+    const isCurrent = () => generation === pickerGeneration.current;
     try {
+      const previous = await loadSharedEventTelegramChatLink(activity.id);
+      if (!isCurrent()) return;
       const picker = await prepareEventChatPicker(activity.id);
+      if (!isCurrent()) return;
       const selected = await requestTelegramChat(picker.preparedButtonId);
-      if (selected) await refresh(false);
+      if (!selected || !isCurrent()) return;
+
+      // Telegram's picker callback confirms selection, not the webhook's database write.
+      for (let attempt = 0; attempt < 12; attempt += 1) {
+        if (attempt > 0) await new Promise<void>((resolve) => setTimeout(resolve, 750));
+        if (!isCurrent()) return;
+        const next = await loadSharedEventTelegramChatLink(activity.id);
+        if (!isCurrent()) return;
+        if (next?.verificationState === "verified" && next.boundAt
+          && next.boundAt !== previous?.boundAt) {
+          setLink(next);
+          return;
+        }
+      }
+      setError("Telegram-чат выбран, но сохранение пока не подтверждено. Проверьте сообщение от GO IRL bot и откройте событие снова.");
     } catch (error) {
-      setError(error instanceof Error && error.message === "telegram_chat_picker_unsupported"
-        ? "Выбор чата доступен только в актуальном Telegram Mini App."
-        : "Не удалось выбрать Telegram-чат. Проверьте доступ бота к группе.");
+      if (isCurrent()) setError(pickerErrorMessage(error));
     } finally {
-      setSaving(false);
+      if (isCurrent()) setSaving(false);
     }
   };
 
