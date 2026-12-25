@@ -1,0 +1,19 @@
+import {describe,it,expect,vi} from "vitest";
+import {makeMetaPilotCard,runMetaPilot,type MetaPilotDeps} from "./meta-omnichannel-pilot.js";
+import {runMetaExpiry,type ExpiryDeps,type ExpiryRow} from "./meta-omnichannel-expiry.js";
+const now=Date.parse("2026-12-25T21:00Z"),eventId="7fe44af4-a238-4e95-9abc-883d05cd5dff";
+const card=await makeMetaPilotCard({eventId,imageUrl:"https://go-irl.fun/img.jpg",storyUrl:"https://go-irl.fun/story.jpg",caption:"Volejbal",expiresAt:"2026-12-27T17:00:00Z"});
+function deps():MetaPilotDeps{return {loadCard:vi.fn().mockResolvedValue(card),preflight:vi.fn(),reconcileInstagram:vi.fn(),list:vi.fn().mockResolvedValue([]),claim:vi.fn().mockResolvedValue(true),upload:vi.fn(),publish:vi.fn().mockResolvedValue({providerId:"123456",uploadId:"123457"}),finish:vi.fn(),review:vi.fn().mockResolvedValue(undefined)};}
+describe("Meta pilot orchestration",()=>{
+ it("publishes Facebook before Instagram and requires exact fingerprint",async()=>{const d=deps();expect((await runMetaPilot("bad",d,false,now)).status).toBe(409);expect(d.claim).not.toHaveBeenCalled();expect((await runMetaPilot(card.fingerprint,d,false,now)).status).toBe(200);expect(vi.mocked(d.publish).mock.calls.map(x=>x[1])).toEqual(["facebook_feed","instagram_feed"]);});
+ it("does not retry or continue after ambiguous Facebook",async()=>{const d=deps();vi.mocked(d.publish).mockRejectedValueOnce(new Error("error"));expect((await runMetaPilot(card.fingerprint,d,false,now)).status).toBe(409);expect(d.publish).toHaveBeenCalledTimes(1);expect(d.review).toHaveBeenCalledWith("facebook_feed");});
+ it("resumes Instagram only when Facebook already published",async()=>{const d=deps();vi.mocked(d.list).mockResolvedValue([{placement:"facebook_feed",status:"published",provider_id:"123456",upload_id:"123457",expires_at:card.expiresAt}]);expect((await runMetaPilot(card.fingerprint,d,false,now)).status).toBe(200);expect(d.publish).toHaveBeenCalledTimes(1);expect(vi.mocked(d.publish).mock.calls[0][1]).toBe("instagram_feed");});
+ it("halts Instagram on reconciliation failure",async()=>{const d=deps();vi.mocked(d.reconcileInstagram).mockRejectedValue(new Error("duplicate"));const r=await runMetaPilot(card.fingerprint,d,false,now);expect(r.body.outcomes).toEqual({facebook_feed:"published",instagram_feed:"reconcile_required"});expect(d.publish).toHaveBeenCalledTimes(1);});
+ it("blocks Story until both feeds confirmed",async()=>{const d=deps();expect((await runMetaPilot(card.fingerprint,d,true,now)).status).toBe(409);expect(d.publish).not.toHaveBeenCalled();});
+});
+describe("Meta expiry",()=>{const row:ExpiryRow={event_id:eventId,placement:"instagram_feed",status:"published",provider_id:"123456",expires_at:card.expiresAt,published_at:"2026-12-25T21:00Z"};function ed():ExpiryDeps{return {list:vi.fn().mockResolvedValue([row]),claim:vi.fn().mockResolvedValue(true),remove:vi.fn(),verifyAbsent:vi.fn(),finish:vi.fn()};}
+ it("does not remove early",async()=>{const d=ed();expect(await runMetaExpiry(d,now)).toEqual({removed:0,expired:0,review:0});expect(d.claim).not.toHaveBeenCalled();});
+ it("requires provider readback before removed",async()=>{const d=ed();expect(await runMetaExpiry(d,Date.parse(card.expiresAt))).toEqual({removed:1,expired:0,review:0});expect(d.finish).toHaveBeenCalledWith(row,"removed");expect(d.verifyAbsent).toHaveBeenCalledWith(row);});
+ it("preserves needs_review if readback fails",async()=>{const d=ed();vi.mocked(d.verifyAbsent).mockRejectedValueOnce(new Error("visible"));expect((await runMetaExpiry(d,Date.parse(card.expiresAt))).review).toBe(1);expect(d.finish).toHaveBeenCalledWith(row,"needs_review");});
+ it("verifies natural story expiry without DELETE",async()=>{const d=ed();vi.mocked(d.list).mockResolvedValue([{...row,placement:"facebook_story"}]);expect((await runMetaExpiry(d,Date.parse(card.expiresAt))).expired).toBe(1);expect(d.remove).not.toHaveBeenCalled();});
+});

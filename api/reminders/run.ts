@@ -279,7 +279,12 @@ export async function handleReminderRun(request: Request) {
       "messaging_delivery_health",
       buildMessagingHealthAlert(health),
     );
-    return json(200, { reminders: summary, notifications });
+    let metaExpiry:unknown={disabled:true};
+    if (readEnv("META_PILOT_EXPIRY_ENABLED")==="true") {
+      try {const {runProductionMetaExpiry}=await import("../_shared/meta-omnichannel-expiry.js");metaExpiry=await runProductionMetaExpiry();}
+      catch {metaExpiry={error:"meta_expiry_failed"};console.warn("meta_expiry_worker_failed");}
+    }
+    return json(200, { reminders: summary, notifications, ...(readEnv("META_PILOT_EXPIRY_ENABLED")==="true" ? {metaExpiry} : {}) });
   } catch (error) {
     const code = error instanceof Error ? error.message.slice(0, 100) : "unknown";
     console.error("reminder_worker_failed", {

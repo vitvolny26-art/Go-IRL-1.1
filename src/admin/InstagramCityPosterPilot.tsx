@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { getTrustedAccessToken } from "../authSession";
 
-type Card = { eventId: string; caption: string; imageUrl: string; fingerprint: string };
+type Card = { eventId: string; caption: string; imageUrl: string; fingerprint: string; expiresAt: string };
 type PilotRecord = { status: string; media_id: string | null };
 type Preview = { card: Card; record: PilotRecord | null };
 const path = "/api/admin/session?probe=instagram-city-poster-pilot";

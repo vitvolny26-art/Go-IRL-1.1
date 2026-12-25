@@ -1,0 +1,104 @@
+import { readEnv, requireEnv } from "./env.js";
+export const PAGE_ID = "1140926245780489";
+export const IG_ID = "17841480191590968";
+export type Placement = "facebook_feed" | "instagram_feed" | "facebook_story" | "instagram_story";
+export type Credentials = { pageToken: string; userToken: string; version: string };
+export type Card = { caption: string; imageUrl: string; storyUrl?: string; expiresAt: string };
+export type Receipt = { providerId: string; uploadId?: string };
+const idPattern = /^\d{5,30}(?:_\d{5,30})?$/;
+const id = (v: unknown) => { if (typeof v !== "string" || !idPattern.test(v)) throw new Error("meta_invalid_id"); return v; };
+const mediaUrl = (v: string) => { const url = new URL(v); if (url.protocol !== "https:" || url.username || url.password || !["go-irl.fun", "tygfsvjkznypilfyyvdc.supabase.co"].includes(url.hostname)) throw new Error("meta_untrusted_media"); return url.href; };
+export function productionCredentials(): Credentials {
+  if (readEnv("VERCEL_ENV") !== "production" || requireEnv("FACEBOOK_PAGE_PUBLISH_ID") !== PAGE_ID || requireEnv("META_LINKED_INSTAGRAM_ID") !== IG_ID) throw new Error("meta_production_binding_required");
+  return {pageToken: requireEnv("FACEBOOK_PAGE_PUBLISH_ACCESS_TOKEN"), userToken: requireEnv("FACEBOOK_USER_CONTENT_ACCESS_TOKEN"), version: requireEnv("META_CONTENT_GRAPH_VERSION")};
+}
+function endpoint(c: Credentials, path: string) { if (!/^v\d{2}\.\d$/.test(c.version)) throw new Error("meta_invalid_version"); return `https://graph.facebook.com/${c.version}/${path}`; }
+type GraphResult = Record<string, unknown> & { error?: { code?: number; error_subcode?: number } };
+async function request(fetcher: typeof fetch, c: Credentials, path: string, token: string, step: string, method = "GET", body?: Record<string, string>) {
+  let response: Response;
+  try { response = await fetcher(endpoint(c,path), {method, headers:{authorization:`Bearer ${token}`, ...(body ? {"content-type":"application/x-www-form-urlencoded"}: {})}, ...(body ? {body:new URLSearchParams(body)} : {}), signal:AbortSignal.timeout(8000)}); }
+  catch { throw new Error(`meta_transport:${step}`); }
+  const data = await response.json().catch(() => null) as GraphResult | null;
+  if (!response.ok || !data || data.error) throw new Error(`meta_provider:${step}:${response.status}:${Number.isSafeInteger(data?.error?.code)?data?.error?.code:0}:${Number.isSafeInteger(data?.error?.error_subcode)?data?.error?.error_subcode:0}`);
+  return data;
+}
+export async function verifyMetaBindings(c: Credentials, fetcher: typeof fetch = fetch) {
+  const result = await request(fetcher,c,"me?fields=id,instagram_business_account%7Bid,username%7D",c.pageToken,"page_binding");
+  const linked = result.instagram_business_account as {id?: unknown;username?: unknown} | undefined;
+  if (result.id !== PAGE_ID || linked?.id !== IG_ID || linked.username !== "go_irl_olomouc") throw new Error("meta_binding_mismatch");
+  const result2 = await request(fetcher,c,"me/permissions",c.userToken,"permissions");
+  const permissions = Array.isArray(result2.data) ? result2.data as Array<{permission:string;status:string}> : [];
+  const required = ["pages_manage_posts","pages_read_engagement","pages_show_list","instagram_basic","instagram_content_publish","instagram_manage_contents"];
+  if (!required.every(p => permissions.some(x=>x.permission===p && x.status==="granted"))) throw new Error("meta_required_permission_missing");
+  return {pageId:PAGE_ID,instagramId:IG_ID,username:linked.username};
+}
+export async function publishMetaPlacement(c: Credentials, card: Card, placement: Placement, onUpload: (id: string)=>Promise<void>, fetcher: typeof fetch=fetch, now=Date.now()):Promise<Receipt> {
+  const expires = Date.parse(card.expiresAt);
+  if (!Number.isFinite(expires) || expires <= now) throw new Error("meta_event_expired");
+  const story = placement.endsWith("_story");
+  // No early Facebook Story deletion endpoint is documented. Avoid a Story
+  // that remains public after the event. Stories can safely expire naturally.
+  if (story && expires-now<86400000) throw new Error("meta_story_would_outlive_event");
+  if (story && !card.storyUrl) throw new Error("meta_story_asset_missing");
+  const image = mediaUrl(story ? card.storyUrl! : card.imageUrl);
+  if (placement==="facebook_feed") {
+    const result = await request(fetcher,c,`${PAGE_ID}/photos`,c.pageToken,"fb_feed","POST",{url:image,message:card.caption,published:"true"});
+    const photoId=id(result.id); await onUpload(photoId);
+    // Photo ID is distinct from Page post ID. A missing post ID is ambiguous;
+    // never report success until the published object can be reconciled.
+    return {providerId:id(result.post_id),uploadId:photoId};
+  }
+  if (placement==="facebook_story") {
+    const result=await request(fetcher,c,`${PAGE_ID}/photos`,c.pageToken,"fb_story_upload","POST",{url:image,published:"false"});
+    const photoId=id(result.id); await onUpload(photoId);
+    const receipt=await request(fetcher,c,`${PAGE_ID}/photo_stories`,c.pageToken,"fb_story_publish","POST",{photo_id:photoId});
+    if (receipt.success!==true) throw new Error("meta_story_receipt_invalid");
+    return {providerId:id(receipt.post_id),uploadId:photoId};
+  }
+  const container=await request(fetcher,c,`${IG_ID}/media`,c.pageToken,"ig_create","POST",story?{image_url:image,media_type:"STORIES"}:{image_url:image,caption:card.caption});
+  const containerId=id(container.id); await onUpload(containerId);
+  const status=await request(fetcher,c,`${containerId}?fields=status_code`,c.pageToken,"ig_status");
+  if (status.status_code!=="FINISHED") throw new Error("meta_ig_container_not_finished");
+  const receipt=await request(fetcher,c,`${IG_ID}/media_publish`,c.pageToken,"ig_publish","POST",{creation_id:containerId});
+  return {providerId:id(receipt.id),uploadId:containerId};
+}
+export function dueAt(placement: Placement, publishedAt: string, expiresAt: string) {
+  const publication=Date.parse(publishedAt), expiry=Date.parse(expiresAt);
+  if (!Number.isFinite(publication)||!Number.isFinite(expiry)) throw new Error("meta_invalid_expiry");
+  return new Date(placement.endsWith("_story") ? Math.min(publication+86400000, expiry) : expiry).toISOString();
+}
+export async function removeMetaFeed(c:Credentials, placement:"facebook_feed"|"instagram_feed", receipt:Receipt, expiresAt:string, fetcher:typeof fetch=fetch, now=Date.now()) {
+  if (!Number.isFinite(Date.parse(expiresAt)) || Date.parse(expiresAt)>now) throw new Error("meta_not_expired");
+  const target=id(receipt.providerId);
+  await verifyMetaBindings(c,fetcher);
+  if (placement==="facebook_feed") {
+    const meta=await request(fetcher,c,`${target}?fields=id,from%7Bid%7D`,c.pageToken,"fb_delete_guard");
+    if (meta.id!==target || (meta.from as {id?:unknown}|undefined)?.id!==PAGE_ID) throw new Error("meta_delete_owner_mismatch");
+    const result=await request(fetcher,c,target,c.pageToken,"fb_delete","DELETE");
+    if (result.success!==true) throw new Error("meta_delete_receipt_invalid");
+  } else {
+    const meta=await request(fetcher,c,`${target}?fields=id,owner%7Bid%7D`,c.userToken,"ig_delete_guard");
+    if (meta.id!==target || (meta.owner as {id?:unknown}|undefined)?.id!==IG_ID) throw new Error("meta_delete_owner_mismatch");
+    const result=await request(fetcher,c,target,c.userToken,"ig_delete","DELETE");
+    if (result.success!==true || result.deleted_id!==target) throw new Error("meta_delete_receipt_invalid");
+  }
+  return {providerId:target, deletionAcknowledged:true as const};
+}
+
+export async function assertNoMatchingInstagramPost(c:Credentials,caption:string,fetcher:typeof fetch=fetch){
+ const result=await request(fetcher,c,`${IG_ID}/media?fields=id,caption,timestamp&limit=100`,c.pageToken,"ig_reconcile");
+ const rows=result.data; const pagination=result.paging as {next?:unknown}|undefined;
+ if(!Array.isArray(rows)||pagination?.next)throw new Error("meta_reconcile_incomplete");
+ const title=caption.split("\n")[0].trim().toLowerCase();
+ if(!title||rows.some(row=>typeof row?.caption!=="string"||row.caption.toLowerCase().includes(title)))throw new Error("meta_reconcile_possible_duplicate");
+ return true;
+}
+
+export async function verifyPlacementAbsent(c:Credentials,placement:Placement,providerId:string,fetcher:typeof fetch=fetch){
+ const target=id(providerId); const path=placement==="facebook_feed"?`${PAGE_ID}/feed?fields=id&limit=100`:placement==="instagram_feed"?`${IG_ID}/media?fields=id&limit=100`:placement==="facebook_story"?`${PAGE_ID}/stories?status=PUBLISHED&limit=100`:`${IG_ID}/stories?fields=id&limit=100`;
+ const result=await request(fetcher,c,path,c.pageToken,"expiry_readback");
+ const rows=result.data; const pagination=result.paging as {next?:unknown}|undefined;
+ if(!Array.isArray(rows)||pagination?.next)throw new Error("meta_expiry_readback_incomplete");
+ if(rows.some(r=>r.id===target||r.post_id===target))throw new Error("meta_expiry_still_visible");
+ return true;
+}

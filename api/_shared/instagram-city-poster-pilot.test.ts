@@ -11,6 +11,7 @@ const now = Date.parse("2026-12-25T20:00:00Z");
 describe("Instagram one-card pilot", () => {
   it("uses only approved catalogue content and stable fingerprint", async () => {
     const first = await makePilotCard(valid, origin, now);
+    expect(first.expiresAt).toBe("2027-03-21T23:00:00.000Z");
     expect(first.fingerprint).toMatch(/^[a-f0-9]{64}$/);
     expect(first.caption).toContain(valid.title);
     expect(await makePilotCard(valid, origin, now)).toEqual(first);
@@ -59,6 +60,7 @@ describe("Instagram public Activity pilot", () => {
   it("uses the existing public event JPEG, no new media asset", async () => {
     const card = await makeActivityPilotCard(validActivity, now);
     expect(card.imageUrl).toContain(PILOT_ACTIVITY_ID);
+    expect(card.expiresAt).toBe("2026-12-27T17:00:00.000Z");
     expect(card.caption).toContain("150 Kč");
     expect(card.caption).toContain("18:00");
     expect((await makeActivityPilotCard({...validActivity,updatedAt:"new"},now)).fingerprint).not.toEqual(card.fingerprint);

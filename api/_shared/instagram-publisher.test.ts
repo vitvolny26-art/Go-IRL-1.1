@@ -155,4 +155,26 @@ describe("Instagram feed publisher", () => {
     })).rejects.toThrow("instagram_publish_transport_failed:create:ECONNRESET");
     expect(fetchMock).toHaveBeenCalledOnce();
   });
+  it("journals the container before status check and publishes only FINISHED", async () => {
+    configurePublisher();
+    const journal = vi.fn().mockResolvedValue(undefined);
+    const fetchMock = vi.fn().mockResolvedValueOnce(jsonResponse({ id: "container-123" }))
+      .mockImplementationOnce(async () => { expect(journal).toHaveBeenCalledWith("container-123"); return jsonResponse({ status_code: "FINISHED" }); })
+      .mockResolvedValueOnce(jsonResponse({ id: "media-456" }));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(publishInstagramFeedImage({ imageUrl: "https://go-irl.fun/social/feed-square.jpg", onContainerCreated: journal })).resolves.toEqual({ containerId: "container-123", mediaId: "media-456" });
+    expect(fetchMock.mock.calls[1]?.[0]).toBe("https://graph.instagram.com/v23.0/container-123?fields=status_code");
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+  it("does not publish an error-status container or when receipt write fails", async () => {
+    configurePublisher();
+    const fetchMock = vi.fn().mockResolvedValueOnce(jsonResponse({ id: "container-123" })).mockResolvedValueOnce(jsonResponse({ status_code: "ERROR" }));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(publishInstagramFeedImage({ imageUrl: "https://go-irl.fun/social/feed-square.jpg", onContainerCreated: vi.fn().mockResolvedValue(undefined) })).rejects.toThrow("instagram_publish_container_not_ready:ERROR");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    fetchMock.mockReset().mockResolvedValueOnce(jsonResponse({ id: "container-456" }));
+    await expect(publishInstagramFeedImage({ imageUrl: "https://go-irl.fun/social/feed-square.jpg", onContainerCreated: vi.fn().mockRejectedValue(new Error("ledger unavailable")) })).rejects.toThrow("ledger unavailable");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
 });

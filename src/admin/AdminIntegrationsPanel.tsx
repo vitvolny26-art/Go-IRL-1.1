@@ -1,3 +1,4 @@
+import { MetaOmnichannelPilot } from "./MetaOmnichannelPilot";
 import { useState } from "react";
 import { InstagramCityPosterPilot } from "./InstagramCityPosterPilot";
 import {
@@ -168,6 +169,7 @@ export function AdminIntegrationsPanel({
         </div>
       </article>
       <InstagramCityPosterPilot authorized={authorized} />
+      <MetaOmnichannelPilot authorized={authorized} />
     </section>
   );
 }

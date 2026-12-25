@@ -67,6 +67,26 @@ async function handleInstagramPublisherReadiness(request: Request) {
 export async function handleAdminSession(request: Request) {
   const probe = new URL(request.url).searchParams.get("probe");
   if (probe === OFFERS_PROBE) return handleOffers(request);
+  if (probe === "meta-omnichannel-pilot") {
+    if (request.method !== "GET" && request.method !== "POST") return json(405,{error:"method_not_allowed"});
+    const auth = await authorizeAdminRequest(request, productionAdminAuthorizationDependencies());
+    if ("status" in auth) return json(auth.status,{error:auth.error});
+    if (auth.role !== "superadmin") return json(403,{error:"access_denied"});
+    if (process.env.VERCEL_ENV !== "production") return json(403,{error:"meta_pilot_production_only"});
+    try {
+      const { productionMetaPilotDeps,runMetaPilot }=await import("../_shared/meta-omnichannel-pilot.js");
+      const eventId=new URL(request.url).searchParams.get("eventId")||"";
+      const deps=productionMetaPilotDeps(eventId);
+      if(request.method==="GET") {
+        const [card,records]=await Promise.all([deps.loadCard(),deps.list()]);
+        let ready=false;try{await deps.preflight();ready=true;}catch{/* no credentials or provider error exposed */}
+        return json(200,{card,records,ready});
+      }
+      const body=await request.json().catch(()=>null) as Record<string,unknown>|null;
+      if(body?.confirm!==true||typeof body.fingerprint!=="string"||!/^[a-f0-9]{64}$/.test(body.fingerprint)||!(body.mode==="feeds"||body.mode==="stories"))return json(400,{error:"meta_pilot_confirmation_required"});
+      const result=await runMetaPilot(body.fingerprint,deps,body.mode==="stories");return json(result.status,result.body);
+    } catch {return json(503,{error:"meta_pilot_unavailable"});}
+  }
   if (probe === "instagram-city-poster-pilot") {
     if (request.method !== "GET" && request.method !== "POST") {
       return new Response(null, { status: 405, headers: { Allow: "GET, POST" } });

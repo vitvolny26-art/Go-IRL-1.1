@@ -4,6 +4,7 @@ import { assertPreviewExternalActionAllowed } from "./preview-external-action-gu
 export type InstagramFeedImageInput = {
   imageUrl: string;
   caption?: string;
+  onContainerCreated?: (containerId: string) => Promise<void>;
 };
 
 export type InstagramFeedImageResult = {
@@ -120,6 +121,7 @@ const postForm = async (
 export async function publishInstagramFeedImage({
   imageUrl,
   caption,
+  onContainerCreated,
 }: InstagramFeedImageInput): Promise<InstagramFeedImageResult> {
   assertPreviewExternalActionAllowed("instagram_publish");
   const publicImageUrl = requireHttpsImageUrl(imageUrl);
@@ -137,6 +139,23 @@ export async function publishInstagramFeedImage({
     createPayload,
     "create",
   );
+
+  if (onContainerCreated) {
+    await onContainerCreated(containerId);
+    // Meta can acknowledge creation before fetching/processing JPEG. Never send
+    // a publish request for an unready or unverified container.
+    let ready = false;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const statusUrl = `https://graph.instagram.com/${encodeURIComponent(version)}/${encodeURIComponent(containerId)}?fields=status_code`;
+      const response = await fetch(statusUrl, { headers: { authorization: `Bearer ${accessToken}` }, signal: AbortSignal.timeout(4000) });
+      if (!response.ok) throw new Error(`instagram_publish_provider_failed:status:${response.status}:${await readProviderCode(response)}`);
+      const payload = await readJson(response) as { status_code?: unknown } | null;
+      if (payload?.status_code === "FINISHED") { ready = true; break; }
+      if (payload?.status_code !== "IN_PROGRESS") throw new Error("instagram_publish_container_not_ready:" + safeProviderCode(payload?.status_code));
+      if (attempt < 3) await new Promise(resolve => setTimeout(resolve, 1000));
+    }
+    if (!ready) throw new Error("instagram_publish_container_timeout");
+  }
 
   const mediaId = await postForm(
     `${baseUrl}/media_publish`,
