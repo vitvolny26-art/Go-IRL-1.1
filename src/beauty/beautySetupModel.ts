@@ -38,9 +38,9 @@ export type BeautyValidationCode =
   | "availability_break_order_invalid"
   | "availability_break_outside_working_hours";
 
-export const beautyServiceSpecializations = ["nails", "barber"] as const;
+export const beautyServiceSpecializations = ["nails", "barber", "massage"] as const;
 export type BeautyServiceSpecialization = (typeof beautyServiceSpecializations)[number];
-export const normalizeBeautyServiceSpecialization = (value: unknown): BeautyServiceSpecialization => value === "barber" ? "barber" : "nails";
+export const normalizeBeautyServiceSpecialization = (value: unknown): BeautyServiceSpecialization => value === "barber" || value === "massage" ? value : "nails";
 
 export type BeautyService = {
   id: string;
