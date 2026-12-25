@@ -84,3 +84,32 @@ describe("external Telegram chat UX", () => {
     expect(panelSource).toContain("openExternalTelegramChat(cityCommunityUrl)");
   });
 });
+
+describe("Activ002 existing Telegram chat confirmation", () => {
+  it("waits for a fresh verified server binding for the selected activity", () => {
+    const start = panelSource.indexOf("const chooseChat = async");
+    const end = panelSource.indexOf("const remove = async", start);
+    const block = panelSource.slice(start, end);
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    expect(block).toContain("const previous = await loadSharedEventTelegramChatLink(activity.id)");
+    expect(block).toContain("prepareEventChatPicker(activity.id)");
+    expect(block).toContain("if (!selected || !isCurrent()) return");
+    expect(block).toContain("attempt < 12");
+    expect(block).toContain("const next = await loadSharedEventTelegramChatLink(activity.id)");
+    expect(block).toContain('next?.verificationState === "verified"');
+    expect(block).toContain("next.boundAt !== previous?.boundAt");
+    expect(block).toContain("setLink(next)");
+    expect(block).toContain("сохранение пока не подтверждено");
+    expect(block).not.toContain("setLink(null)");
+    expect(block).not.toContain("removeSharedEventTelegramChatLink");
+  });
+
+  it("reports allowlisted picker errors without exposing raw server text", () => {
+    expect(panelSource).toContain("safePickerErrorCodes.has(code)");
+    expect(panelSource).toContain('code === "organizer_required"');
+    expect(panelSource).toContain('code === "telegram_chat_picker_unsupported"');
+    expect(panelSource).toContain("pickerErrorMessage(error)");
+    expect(panelSource).toContain("pickerGeneration.current += 1");
+  });
+});
