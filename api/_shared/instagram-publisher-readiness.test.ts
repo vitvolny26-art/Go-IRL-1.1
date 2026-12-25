@@ -30,7 +30,8 @@ describe("Instagram publisher readiness", () => {
   it("verifies the token-account binding without publishing", async () => {
     configureReadiness();
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse({
-      id: "17841480191590968",
+      id: "27550485131314357",
+      user_id: "17841480191590968",
       username: "go_irl_olomouc",
     }));
     vi.stubGlobal("fetch", fetchMock);
@@ -45,7 +46,7 @@ describe("Instagram publisher readiness", () => {
 
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(fetchMock.mock.calls[0]?.[0]).toBe(
-      "https://graph.instagram.com/v23.0/me?fields=id%2Cusername",
+      "https://graph.instagram.com/v23.0/me?fields=user_id%2Cusername",
     );
     const init = fetchMock.mock.calls[0]?.[1] as RequestInit;
     expect(init.method).toBe("GET");
@@ -75,13 +76,39 @@ describe("Instagram publisher readiness", () => {
   it("rejects a token bound to a different Instagram account", async () => {
     configureReadiness();
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse({
-      id: "different-account",
+      id: "17841480191590968",
+      user_id: "different-account",
       username: "other_account",
     }));
     vi.stubGlobal("fetch", fetchMock);
 
     await expect(checkInstagramPublisherReadiness()).rejects.toThrow(
       "instagram_readiness_account_mismatch",
+    );
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it("accepts Meta's documented single-result data envelope", async () => {
+    configureReadiness();
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({
+      data: [{ user_id: "17841480191590968", username: "go_irl_olomouc" }],
+    }));
+    await expect(checkInstagramPublisherReadiness(fetchMock)).resolves.toMatchObject({
+      accountId: "17841480191590968", accountVerified: true, username: "go_irl_olomouc",
+    });
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    { id: "17841480191590968", username: "go_irl_olomouc" },
+    { data: [] },
+    { data: [{ user_id: "17841480191590968", username: "go_irl_olomouc" }, { user_id: "other" }] },
+    { user_id: 17841480191590968, username: "go_irl_olomouc" },
+  ])("fails closed for missing, ambiguous or imprecise professional ID %#", async (response) => {
+    configureReadiness();
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(response));
+    await expect(checkInstagramPublisherReadiness(fetchMock)).rejects.toThrow(
+      "instagram_readiness_response_invalid",
     );
     expect(fetchMock).toHaveBeenCalledOnce();
   });
