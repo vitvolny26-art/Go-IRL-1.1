@@ -67,6 +67,29 @@ async function handleInstagramPublisherReadiness(request: Request) {
 export async function handleAdminSession(request: Request) {
   const probe = new URL(request.url).searchParams.get("probe");
   if (probe === OFFERS_PROBE) return handleOffers(request);
+  if (probe === "instagram-city-poster-pilot") {
+    if (request.method !== "GET" && request.method !== "POST") {
+      return new Response(null, { status: 405, headers: { Allow: "GET, POST" } });
+    }
+    const auth = await authorizeAdminRequest(request, productionAdminAuthorizationDependencies());
+    if ("status" in auth) return json(auth.status, { error: auth.error });
+    if (auth.role !== "superadmin") return json(403, { error: "access_denied" });
+    try {
+      const { productionPilotDependencies, runInstagramPilot, PILOT_ACTIVITY_ID, PILOT_EVENT_ID } = await import("../_shared/instagram-city-poster-pilot.js");
+      const eventId = new URL(request.url).searchParams.get("eventId") || PILOT_EVENT_ID;
+      if (eventId !== PILOT_EVENT_ID && eventId !== PILOT_ACTIVITY_ID) return json(400, { error: "instagram_pilot_unknown_event" });
+      const deps = productionPilotDependencies(eventId);
+      if (request.method === "GET") return json(200, { card: await deps.loadCard(), record: await deps.readRecord() });
+      const body = await request.json().catch(() => null) as Record<string, unknown> | null;
+      if (body?.confirm !== true || typeof body.fingerprint !== "string" || !/^[a-f0-9]{64}$/.test(body.fingerprint)) {
+        return json(400, { error: "instagram_pilot_confirmation_required" });
+      }
+      const result = await runInstagramPilot(body.fingerprint, deps);
+      return json(result.status, result.body);
+    } catch {
+      return json(503, { error: "instagram_pilot_unavailable" });
+    }
+  }
   if (probe === SOCIAL_PUBLISH_PROBE) {
     if (request.method !== "POST") return new Response(null, { status: 405, headers: { Allow: "POST" } });
     const raw = await request.json().catch(() => null) as Record<string, unknown> | null;
