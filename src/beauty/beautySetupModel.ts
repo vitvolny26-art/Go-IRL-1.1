@@ -19,7 +19,7 @@ export type BeautySetupStep =
   | "pro_public_preview"
   | "pro_workspace";
 
-export type BeautyWeekday = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";\nexport type BeautyBookingMode = "call_only" | "semi_automatic" | "automatic";\nexport type BeautyCalendarSync = {\n  provider: "google";\n  connected: boolean;\n  verified: boolean;\n  syncMode: "manual" | "interval" | "realtime";\n  lastSyncedAt: string;\n};
+export type BeautyWeekday = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";\nexport type BeautyBookingMode = "call_only" | "semi_automatic" | "automatic";\nexport type BeautyCalendarSync = {\n  provider: "google";\n  connected: boolean;\n  verified: boolean;\n  syncMode: "manual" | "interval" | "realtime";\n  syncIntervalMinutes: number;\n  lastSyncedAt: string;\n};
 
 export type BeautyValidationCode =
   | "profile_display_name_required"
