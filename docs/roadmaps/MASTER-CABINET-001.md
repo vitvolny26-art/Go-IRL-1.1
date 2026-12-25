@@ -1,7 +1,7 @@
 ---
 title: GO IRL Master Cabinet Roadmap
 owner: Product and Engineering
-status: Active
+status: Active\ncurrent_block: Branch B2/F1 — Booking Modes + Google Calendar Gate
 work_id: MASTER-CABINET-001
 vertical_first: Massage
 source_of_truth: true
@@ -317,7 +317,7 @@ Final acceptance:
 - all channel publications are traceable;
 - the massage cabinet is ready for real clients.
 
-## Current implementation state
+## Current implementation state\n\n### Active implementation block — B2/F1\n\nThe active block combines booking mode enforcement with the existing Google Calendar integration. The intended runtime contract is:\n\n1. A master chooses call-only, semi-automatic, or automatic.\n2. Automatic mode requires verified Google Calendar access.\n3. A background sync refreshes busy time every 60 minutes.\n4. A pre-booking check refreshes or validates the calendar immediately before automatic confirmation.\n5. Calendar failure blocks automatic confirmation and does not delete existing appointments.\n6. Semi-automatic intake remains available when automatic sync is unavailable.\n\n
 
 - A: partial — shared Beauty workspace already exists; Massage specialization added.
 - B: partial — booking mode model and UI selector added; server-side/persistence enforcement remains.
@@ -332,7 +332,7 @@ Final acceptance:
 
 ## Immediate next sequence
 
-1. Add server-side validation for booking mode and automatic-mode guard.
+1. Complete the hourly scheduler against the existing Google Calendar backend.\n2. Add server-side validation for booking mode and automatic-mode guard.
 2. Add Google Calendar connection screen and OAuth callback.
 3. Add appointment tables and conflict-safe booking RPCs.
 4. Build public mode-aware booking flow.
