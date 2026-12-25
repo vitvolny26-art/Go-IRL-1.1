@@ -9,8 +9,9 @@ export type InstagramPublisherReadiness = {
 };
 
 type InstagramAccountResponse = {
-  id?: unknown;
+  user_id?: unknown;
   username?: unknown;
+  data?: unknown;
 };
 
 type InstagramProviderError = {
@@ -69,7 +70,7 @@ export async function checkInstagramPublisherReadiness(
   const version = requireEnv("META_GRAPH_VERSION");
   const configuredAccountId = requireEnv("INSTAGRAM_PUBLISH_ACCOUNT_ID");
   const accessToken = requireAccessToken();
-  const url = `https://graph.instagram.com/${encodeURIComponent(version)}/me?fields=id%2Cusername`;
+  const url = `https://graph.instagram.com/${encodeURIComponent(version)}/me?fields=user_id%2Cusername`;
 
   let response: Response;
   try {
@@ -94,10 +95,18 @@ export async function checkInstagramPublisherReadiness(
   }
 
   const payload = await readJson(response) as InstagramAccountResponse | null;
-  const providerAccountId = typeof payload?.id === "string" || typeof payload?.id === "number"
-    ? String(payload.id).trim()
+  // Instagram Login returns an app-scoped "id", not the professional account ID.
+  // Only user_id is valid for the same account used by /media and /media_publish.
+  // Meta documents a single entry in a data envelope; also accept a direct object.
+  const account = Array.isArray(payload?.data)
+    ? (payload.data.length === 1 ? payload.data[0] as InstagramAccountResponse : null)
+    : payload;
+  const providerAccountId = typeof account?.user_id === "string"
+    ? account.user_id.trim()
+    : typeof account?.user_id === "number" && Number.isSafeInteger(account.user_id)
+    ? String(account.user_id)
     : "";
-  const username = typeof payload?.username === "string" ? payload.username.trim() : "";
+  const username = typeof account?.username === "string" ? account.username.trim() : "";
 
   if (!providerAccountId || !username) throw new Error("instagram_readiness_response_invalid");
   if (providerAccountId !== configuredAccountId) throw new Error("instagram_readiness_account_mismatch");
