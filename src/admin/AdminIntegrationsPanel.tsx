@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { InstagramCityPosterPilot } from "./InstagramCityPosterPilot";
 import {
   requestInstagramPublisherReadiness,
   type InstagramPublisherReadinessResult,
@@ -166,6 +167,7 @@ export function AdminIntegrationsPanel({
           </button>
         </div>
       </article>
+      <InstagramCityPosterPilot authorized={authorized} />
     </section>
   );
 }
