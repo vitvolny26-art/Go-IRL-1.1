@@ -17,11 +17,11 @@ export const barberArtwork = {
 const isManicure = (serviceName: string) => /manicure|маникюр|манікюр|manik[uú]ra|strengthen(?:ing)? natural nails|укреплен.*натуральн.*ногт|зміцнен.*натуральн.*нігт|zpevněn.*přírodn.*neht|minimalist(?:ic)? design|минималистич.*дизайн|мінімалістич.*дизайн|minimalistick.*design/i.test(serviceName);
 const isBarber = (serviceName: string) => /barber|barbershop|haircut|fade|beard trim|мужск.*стриж|стрижк|барбер|бород|чоловіч.*стриж|střih/i.test(serviceName);
 
-export type ServiceArtworkProfession = "nails" | "barber";
+export type ServiceArtworkProfession = "nails" | "barber" | "massage";
 export type ServiceArtwork = { readonly card: string; readonly sheet: string; readonly share: string; readonly icon: string; readonly portfolio: string };
-export const serviceArtworkByProfession = { nails: manicureArtwork, barber: barberArtwork } satisfies Record<ServiceArtworkProfession, ServiceArtwork>;
+export const massageArtwork = {\n  card: "/services/cards-4x3/s-03-massage.webp",\n  sheet: "/services/sheets-9x16/s-03-massage.webp",\n  share: "/services/share-6x5/s-03-massage.webp",\n  icon: "/services/icons/s-03-massage.webp",\n  portfolio: "/services/cards-4x3/s-03-massage.webp",\n} as const;\n\nexport const serviceArtworkByProfession = { nails: manicureArtwork, barber: barberArtwork, massage: massageArtwork } satisfies Record<ServiceArtworkProfession, ServiceArtwork>;
 export const resolveServiceArtwork = (profession: string | undefined, serviceName: string) => {
-  if (profession === "nails" || profession === "barber") return serviceArtworkByProfession[profession];
+  if (profession === "nails" || profession === "barber" || profession === "massage") return serviceArtworkByProfession[profession];
   // Compatibility only for directory rows created before public RPC exposes service_specialization.
   return getServiceArtwork(serviceName);
 };
