@@ -5,7 +5,7 @@ import { publishInstagramFeedImage } from "./instagram-publisher.js";
 export const PILOT_EVENT_ID = "3bc82571-fad6-43eb-9420-c8ca4e76d903";
 export const PILOT_ACTIVITY_ID = "7fe44af4-a238-4e95-9abc-883d05cd5dff";
 export const PILOT_OCCURRENCE_ID = "40cf95d5-0c48-42ab-a6f2-76a5130bbf2a";
-export type PilotCard = { eventId: string; caption: string; imageUrl: string; fingerprint: string };
+export type PilotCard = { eventId: string; caption: string; imageUrl: string; fingerprint: string; expiresAt: string };
 export type PilotRecord = { status: "claimed" | "published" | "needs_review"; media_id: string | null };
 type PublisherResult = { containerId: string; mediaId: string };
 export type PilotDependencies = {
@@ -42,7 +42,7 @@ export async function makePilotCard(input: {
   const caption = [input.title, input.description, "Muzeum moderního umění, Denisova 47, Olomouc.", "Více: " + source.href, "go-irl.fun"].join("\n\n");
   if (caption.length > 2200) throw new Error("instagram_pilot_caption_too_long");
   const fingerprint = await sha256(JSON.stringify([input.eventId, image.href, caption, input.endsAt]));
-  return { eventId: input.eventId, caption, imageUrl: image.href, fingerprint };
+  return { eventId: input.eventId, caption, imageUrl: image.href, fingerprint, expiresAt: new Date(input.endsAt).toISOString() };
 }
 export async function makeActivityPilotCard(input: {
   eventId: string; cityId: string; categoryId: string; visibility: string; title: string;
@@ -60,7 +60,7 @@ export async function makeActivityPilotCard(input: {
   const caption = ["Volejbal v Olomouci", "Neděle 27. prosince 2026, 18:00", "PC Pískomil, Olomouc", "Cena: 150 Kč",
     "Přihlášení a podrobnosti: https://go-irl.fun/e/" + input.eventId].join("\n\n");
   const fingerprint = await sha256(JSON.stringify([input.eventId, image.href, caption, input.updatedAt]));
-  return { eventId: input.eventId, caption, imageUrl: image.href, fingerprint };
+  return { eventId: input.eventId, caption, imageUrl: image.href, fingerprint, expiresAt: "2026-12-27T17:00:00.000Z" };
 }
 export function productionPilotDependencies(eventId = PILOT_EVENT_ID): PilotDependencies {
   if (eventId !== PILOT_EVENT_ID && eventId !== PILOT_ACTIVITY_ID) throw new Error("instagram_pilot_unknown_event");
@@ -99,12 +99,17 @@ export function productionPilotDependencies(eventId = PILOT_EVENT_ID): PilotDepe
       return data as PilotRecord | null;
     },
     claim: async card => {
-      const { error } = await table().insert({ event_id: card.eventId, fingerprint: card.fingerprint, status: "claimed" });
+      const { error } = await table().insert({ event_id: card.eventId, fingerprint: card.fingerprint, expires_at: card.expiresAt, status: "claimed" });
       if (error?.code === "23505") return false;
       if (error) throw new Error("instagram_pilot_claim_failed");
       return true;
     },
-    publish: card => publishInstagramFeedImage({ imageUrl: card.imageUrl, caption: card.caption }),
+    publish: card => publishInstagramFeedImage({ imageUrl: card.imageUrl, caption: card.caption,
+      onContainerCreated: async containerId => {
+        const { data, error } = await table().update({ container_id: containerId }).eq("event_id", eventId).eq("status", "claimed").select("event_id").maybeSingle();
+        if (error || !data) throw new Error("instagram_pilot_container_save_failed");
+      },
+    }),
     finish: async result => {
       const { data, error } = await table().update({ status: "published", container_id: result.containerId, media_id: result.mediaId, published_at: new Date().toISOString() })
         .eq("event_id", eventId).eq("status", "claimed").select("event_id").maybeSingle();
@@ -124,7 +129,11 @@ export async function runInstagramPilot(fingerprint: string, deps: PilotDependen
     const result = await deps.publish(card);
     await deps.finish(result);
     return { status: 200, body: { status: "published", mediaId: result.mediaId } };
-  } catch {
+  } catch (error) {
+    // Only the controlled error classifier, never provider body or credentials.
+    const message = error instanceof Error ? error.message : "";
+    const safeReason = /^(instagram_(?:publish_(?:provider_failed:(?:create|publish|status):[0-9]{3}:[A-Za-z0-9_-]{1,40}|transport_failed:(?:create|publish):[A-Za-z0-9_-]{1,60}|response_invalid:(?:create|publish)|container_not_ready:[A-Za-z0-9_-]{1,40}|container_timeout|image_url_invalid|access_token_invalid)|pilot_(?:container_save_failed|receipt_save_failed)))$/.test(message) ? message : "unclassified";
+    console.warn("instagram_pilot_reconcile_required", { eventId: card.eventId, reason: safeReason });
     // Ambiguous provider failure or receipt persistence failure: never retry automatically.
     await deps.markReview().catch(() => undefined);
     return { status: 503, body: { error: "instagram_pilot_reconcile_required" } };

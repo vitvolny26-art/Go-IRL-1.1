@@ -2,6 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "git": {
     "deploymentEnabled": {
+      "feat/int009-meta-facebook-first-20261225": false,
       "fix/int009-instagram-city-poster-pilot-20261225": false,
       "fix/int009-instagram-professional-id-20261225": false,
       "training/court002-arrow-icons": false,
