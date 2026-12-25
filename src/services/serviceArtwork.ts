@@ -19,7 +19,7 @@ const isBarber = (serviceName: string) => /barber|barbershop|haircut|fade|beard 
 
 export type ServiceArtworkProfession = "nails" | "barber" | "massage";
 export type ServiceArtwork = { readonly card: string; readonly sheet: string; readonly share: string; readonly icon: string; readonly portfolio: string };
-export const massageArtwork = {\n  card: "/services/cards-4x3/s-03-massage.webp",\n  sheet: "/services/sheets-9x16/s-03-massage.webp",\n  share: "/services/share-6x5/s-03-massage.webp",\n  icon: "/services/icons/s-03-massage.webp",\n  portfolio: "/services/cards-4x3/s-03-massage.webp",\n} as const;\n\nexport const serviceArtworkByProfession = { nails: manicureArtwork, barber: barberArtwork, massage: massageArtwork } satisfies Record<ServiceArtworkProfession, ServiceArtwork>;
+export const massageArtwork = {\n  card: "/services/cards-4x3/s-03-massage.svg",\n  sheet: "/services/sheets-9x16/s-03-massage.svg",\n  share: "/services/share-6x5/s-03-massage.svg",\n  icon: "/services/icons/s-03-massage.svg",\n  portfolio: "/services/cards-4x3/s-03-massage.svg",\n} as const;\n\nexport const serviceArtworkByProfession = { nails: manicureArtwork, barber: barberArtwork, massage: massageArtwork } satisfies Record<ServiceArtworkProfession, ServiceArtwork>;
 export const resolveServiceArtwork = (profession: string | undefined, serviceName: string) => {
   if (profession === "nails" || profession === "barber" || profession === "massage") return serviceArtworkByProfession[profession];
   // Compatibility only for directory rows created before public RPC exposes service_specialization.
