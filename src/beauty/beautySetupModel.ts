@@ -500,7 +500,7 @@ export const getBeautyStepProgress = (step: BeautySetupStep) => {
   return index >= 0 ? { current: index + 1, total: beautySetupSteps.length } : null;
 };
 
-export const canEnableAutomaticBooking = (workspace: Pick<BeautyWorkspace, "calendarSync" | "profile" | "services" | "availability">) =>\n  workspace.calendarSync.provider === "google"\n  && workspace.calendarSync.connected\n  && workspace.calendarSync.verified\n  && workspace.services.some((service) => service.active && service.durationMinutes > 0)\n  && workspace.availability.weekdays.length > 0\n  && Boolean(workspace.profile.contact.trim());\n\nexport const buildBeautyPublicProfile = (
+export const resolveAllowedBookingMode = (requested: BeautyBookingMode, workspace: Pick<BeautyWorkspace, "calendarSync" | "profile" | "services" | "availability">): BeautyBookingMode => {\n  if (requested !== "automatic") return requested;\n  return canEnableAutomaticBooking(workspace) ? "automatic" : "semi_automatic";\n};\n\nexport const canEnableAutomaticBooking = (workspace: Pick<BeautyWorkspace, "calendarSync" | "profile" | "services" | "availability">) =>\n  workspace.calendarSync.provider === "google"\n  && workspace.calendarSync.connected\n  && workspace.calendarSync.verified\n  && workspace.services.some((service) => service.active && service.durationMinutes > 0)\n  && workspace.availability.weekdays.length > 0\n  && Boolean(workspace.profile.contact.trim());\n\nexport const buildBeautyPublicProfile = (
   workspace: BeautyWorkspace,
   language: Language = "en",
 ): BeautyPublicProfile => {
