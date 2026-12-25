@@ -19,7 +19,7 @@ export type BeautySetupStep =
   | "pro_public_preview"
   | "pro_workspace";
 
-export type BeautyWeekday = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
+export type BeautyWeekday = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";\nexport type BeautyBookingMode = "call_only" | "semi_automatic" | "automatic";
 
 export type BeautyValidationCode =
   | "profile_display_name_required"
