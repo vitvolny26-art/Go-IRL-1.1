@@ -173,4 +173,3 @@ begin
 end;$$;
 revoke all on function public.int009_social_008_reconcile_master() from public,anon,authenticated;
 grant execute on function public.int009_social_008_reconcile_master() to service_role;
-
