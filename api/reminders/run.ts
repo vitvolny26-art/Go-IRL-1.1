@@ -280,11 +280,18 @@ export async function handleReminderRun(request: Request) {
       buildMessagingHealthAlert(health),
     );
     let metaExpiry:unknown={disabled:true};
+    let metaPending:unknown={disabled:true};
+    let metaSocialRelay:unknown={disabled:true};
     if (readEnv("META_PILOT_EXPIRY_ENABLED")==="true") {
       try {const {runProductionMetaExpiry}=await import("../_shared/meta-omnichannel-expiry.js");metaExpiry=await runProductionMetaExpiry();}
       catch {metaExpiry={error:"meta_expiry_failed"};console.warn("meta_expiry_worker_failed");}
+      try {const {runProductionMetaPending}=await import("../_shared/meta-omnichannel-pending.js");metaPending=await runProductionMetaPending();}
+      catch {metaPending={error:"meta_pending_failed"};console.warn("meta_pending_worker_failed");}
+      try {const {runProductionMetaSocialRelay}=await import("../_shared/meta-social-relay.js");metaSocialRelay=await runProductionMetaSocialRelay();}
+      catch {metaSocialRelay={error:"meta_social_relay_failed"};console.warn("meta_social_relay_worker_failed");}
+
     }
-    return json(200, { reminders: summary, notifications, ...(readEnv("META_PILOT_EXPIRY_ENABLED")==="true" ? {metaExpiry} : {}) });
+    return json(200, { reminders: summary, notifications, ...(readEnv("META_PILOT_EXPIRY_ENABLED")==="true" ? {metaExpiry,metaPending,metaSocialRelay} : {}) });
   } catch (error) {
     const code = error instanceof Error ? error.message.slice(0, 100) : "unknown";
     console.error("reminder_worker_failed", {
