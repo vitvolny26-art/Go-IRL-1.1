@@ -51,6 +51,35 @@ describe("beauty profession registry", () => {
     expect(applyBeautyProfession(actual, "hairdresser", "ru")).toBe(actual);
     expect(createHairdresserTemplate("cs").services[0].name).toBe("Dámský střih");
   });
+  it("never pre-fills a new massage master with Viktor identity", () => {
+    const workspace = createDefaultBeautyWorkspace("ru");
+    const next = applyBeautyProfession(workspace, "massage");
+    expect(next.profile.displayName).toBe(workspace.profile.displayName);
+    expect(Object.values(next.profile.descriptionByLanguage).join(" ")).not.toMatch(/Виктор|Віктор|Viktor/i);
+    expect(next.profile.description).not.toMatch(/Виктор|Віктор|Viktor/i);
+  });
+
+  it("preserves partially entered profile, prices, media and calendar when selecting massage", () => {
+    const workspace = createDefaultBeautyWorkspace("ru");
+    workspace.profile.displayName = "Другой мастер";
+    workspace.profile.description = "Моё собственное описание";
+    workspace.profile.descriptionByLanguage.ru = "Моё собственное описание";
+    workspace.profile.contact = "+420 000 000 000";
+    workspace.services[0].priceCzk = 850;
+    workspace.shareCard.logoImageDataUrl = "data:image/png;base64,custom";
+    workspace.bookingMode = "semi_automatic";
+    workspace.calendarSync.connected = true;
+    const next = applyBeautyProfession(workspace, "massage");
+    expect(next.profile.displayName).toBe(workspace.profile.displayName);
+    expect(next.profile.contact).toBe(workspace.profile.contact);
+    expect(next.profile.description).toBe(workspace.profile.description);
+    expect(next.profile.descriptionByLanguage.ru).toBe(workspace.profile.descriptionByLanguage.ru);
+    expect(next.services[0].priceCzk).toBe(850);
+    expect(next.shareCard.logoImageDataUrl).toBe(workspace.shareCard.logoImageDataUrl);
+    expect(next.bookingMode).toBe("semi_automatic");
+    expect(next.calendarSync).toEqual(workspace.calendarSync);
+  });
+
   it("creates profession-specific service defaults and suggestions", () => {
     const service = createBeautyProfessionService("ru", "barber", 0);
     expect(service.specialization).toBe("barber");
