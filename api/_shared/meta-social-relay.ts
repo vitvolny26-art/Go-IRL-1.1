@@ -45,13 +45,21 @@ export async function verifyRelayImage(placement:Placement,fetcher:typeof fetch=
 
 // Owner-approved replacement, not a blind repost. Only queued or journaled exact
 // containers may advance. The original pilot rows remain untouched for expiry.
-export async function runSocialRelay(d:RelayDeps,now=Date.now(),spec:RelaySpec=LEGACY_SPEC){
+export async function runSocialRelay(d:RelayDeps,now=Date.now(),spec:RelaySpec=LEGACY_SPEC,maxSteps=Infinity){
  const rows=await d.list();const result:Record<string,string>={};
  if(!rows.length)return result;
  if(rows.length!==4||!RELAY_ORDER.every(p=>rows.filter(r=>r.placement===p&&exact(r,spec)).length===1))throw new Error("meta_relay_scope_invalid");
+ let steps=0;
  for(const placement of RELAY_ORDER){
   const r=rows.find(x=>x.placement===placement)!;
+  if(maxSteps!==Infinity&&((r.status==="published"&&!/^\d{5,30}(?:_\d{5,30})?$/.test(r.provider_id??""))||
+    ["removed","expired_verified"].includes(r.status))){result[placement]="invalid_or_retired_receipt";break;}
   if(r.status==="published"||r.status==="removed"||r.status==="expired_verified"){result[placement]=r.status;continue;}
+  // In fast mode one unfinished placement per request, so a provider or DB
+  // timeout cannot keep a single invocation open across the whole packet.
+  if(maxSteps!==Infinity&&r.status==="cancelled"){result[placement]=r.status;if(r.provider_id)break;continue;}
+  if(steps>=maxSteps)break;
+  steps++;
   if(r.status==="published_pending_verification"){
    if(r.provider_id){try{if(await d.verifyPresent(placement,r.provider_id)&&await d.update(r,r.status,{status:"published"})){result[placement]="published";continue;}}catch(error){diagnostic(error,placement,"readback");/* no repeat POST */}}
    result[placement]="published_pending_verification";break;
@@ -133,7 +141,50 @@ export async function verifyApprovedActivityAsset(spec:RelaySpec,m:ApprovedManif
  if(hash!==expected)throw Error("meta_relay_asset_changed");
 }
 
-export async function runProductionMetaSocialRelay(){
+export type FastRelayTarget={eventId:string;revision:string;reviewKey:string};
+export type ApprovedRelayRow=RelayRow&{approval_manifest:ApprovedManifest};
+export function parseFastRelayTarget(value:unknown):FastRelayTarget|null{
+ if(!value||typeof value!=="object"||Array.isArray(value))return null;
+ const v=value as Record<string,unknown>;
+ if(Object.keys(v).length!==3||typeof v.eventId!=="string"||!uuid.test(v.eventId)||
+  typeof v.revision!=="string"||!/^social-003-[a-z0-9-]{8,48}$/.test(v.revision)||
+  typeof v.reviewKey!=="string"||!/^s0review-[0-9]{1,20}$/.test(v.reviewKey))return null;
+ return {eventId:v.eventId,revision:v.revision,reviewKey:v.reviewKey};
+}
+export function assertFastRelayScope(rows:ApprovedRelayRow[],target:FastRelayTarget){
+ const first=rows[0];
+ if(!first?.approval_manifest||first.approval_manifest.reviewKey!==target.reviewKey||
+  rows.length!==4||!RELAY_ORDER.every(p=>rows.filter(r=>r.placement===p).length===1)||
+  rows.some(r=>r.event_id!==target.eventId||r.revision!==target.revision||
+   r.event_expires_at!==first.event_expires_at||JSON.stringify(r.approval_manifest)!==JSON.stringify(first.approval_manifest)))
+  throw Error("meta_relay_fast_scope_invalid");
+ return first;
+}
+export function summarizeFastRelay(rows:ApprovedRelayRow[],target:FastRelayTarget,results:Record<string,string>){
+ assertFastRelayScope(rows,target);
+ const exactPublished=(r:RelayRow)=>r.status==="published"&&typeof r.provider_id==="string"&&/^\d{5,30}(?:_\d{5,30})?$/.test(r.provider_id);
+ const cancelled=(r:RelayRow)=>r.status==="cancelled"&&!r.provider_id;
+ const published=rows.filter(exactPublished).length;
+ const terminal=published===4||rows.some(r=>r.status==="needs_review")||rows.every(cancelled)||
+  rows.filter(r=>!story(r.placement)).every(exactPublished)&&rows.filter(r=>story(r.placement)).every(cancelled);
+ const next=RELAY_ORDER.map(p=>rows.find(r=>r.placement===p)!).find(r=>!exactPublished(r)&&!cancelled(r));
+ // Fail closed: no fast loop on prerequisites, removed/invalid receipts,
+ // unknown states or incomplete mixed cancellation. The durable scheduler
+ // handles deferred jobs independently; only verified terminal rows can report.
+ let state:"terminal"|"continue"|"deferred"="deferred",retryAfterSeconds=0;
+ if(terminal)state="terminal";
+ else if(next&&["queued","uploaded","claimed","published_pending_verification"].includes(next.status)&&
+  !Object.values(results).includes("prerequisite_pending")){
+  state="continue";
+  // Immediately advance a verified placement; poll provider readiness at a
+  // conservative interval. A concurrent claim/readback is also read-only wait.
+  retryAfterSeconds=next.status==="queued"&&!Object.values(results).includes("already_claimed")?0:15;
+ }
+ return {fast:true as const,...target,state,published,retryAfterSeconds};
+}
+
+export async function runProductionMetaSocialRelay(target?:FastRelayTarget){
+ if(target&&!parseFastRelayTarget(target))throw Error("meta_relay_fast_scope_invalid");
  if(readEnv("VERCEL_ENV")!=="production"||readEnv("META_PILOT_EXPIRY_ENABLED")!=="true")return {disabled:true};
  const db=createClient(requireEnv("SUPABASE_URL"),requireEnv("SUPABASE_SERVICE_ROLE_KEY"),{auth:{persistSession:false,autoRefreshToken:false}});
  const table=()=>db.from("int009_meta_social_relay");
@@ -148,6 +199,50 @@ export async function runProductionMetaSocialRelay(){
   q=r.upload_id?q.eq("upload_id",r.upload_id):q.is("upload_id",null);
   const {data,error}=await q.select("event_id").maybeSingle();if(error)throw new Error("meta_relay_update_failed");return !!data;
  };
+ const loadGenericGroup=async(group:{event_id:string;revision:string},fastTarget?:FastRelayTarget)=>{
+  const query=()=>table().select("event_id,revision,placement,status,event_expires_at,expires_at,upload_id,provider_id,created_at,updated_at,approval_manifest").eq("event_id",group.event_id).eq("revision",group.revision);
+  const load=async()=>{const {data,error}=await query();if(error||!data)throw Error("meta_relay_generic_read_failed");return data as ApprovedRelayRow[];};
+  const rows=await load();
+  const first=fastTarget?assertFastRelayScope(rows,fastTarget):rows[0];if(!first||!first.approval_manifest||rows.length!==4)throw Error("meta_relay_generic_manifest_missing");
+  const spec:RelaySpec={eventId:first.event_id,revision:first.revision,expiresAt:first.event_expires_at};
+  const m=first.approval_manifest;
+  if(rows.some(row=>JSON.stringify(row.approval_manifest)!==JSON.stringify(m)||!exact(row,spec)))throw Error("meta_relay_generic_manifest_mismatch");
+  const card=approvedActivityCard(spec,m);
+  const key=spec.eventId+":"+spec.revision;
+  const checkedLoad=async()=>{
+   const fresh=await load();
+   if(fastTarget&&(assertFastRelayScope(fresh,fastTarget).approval_manifest.reviewKey!==m.reviewKey||
+    fresh.some(row=>JSON.stringify(row.approval_manifest)!==JSON.stringify(m)||!exact(row,spec))))
+    throw Error("meta_relay_fast_scope_invalid");
+   return fresh;
+  };
+  const deps:RelayDeps={
+   list:fastTarget?checkedLoad:load,
+   checkCanonical:async()=>{
+    if(m.sourceKind==="event"){
+     const {data,error}=await db.rpc("int009_social_006_exhibitions",{p_event_id:spec.eventId});
+     const source=data?.[0]?.card;
+     if(error||!Array.isArray(data)||data.length!==1||!source||source.id!==spec.eventId||source.legacyRetired!==true||
+       source.sourceFingerprint!==m.sourceFingerprint||source.sourceSlug!==m.sourceSlug||source.occurrenceId!==m.occurrenceId||
+       Date.parse(source.sourceUpdatedAt)!==Date.parse(m.sourceUpdatedAt)||Date.parse(source.expiresAt)!==Date.parse(spec.expiresAt))
+      throw Error("meta_relay_exhibition_source_changed");
+     return;
+    }
+    const {data,error}=await db.from("activities").select("id").eq("id",spec.eventId).eq("city_id","olomouc").eq("visibility","public").eq("updated_at",m.sourceUpdatedAt).maybeSingle();if(error||!data)throw Error("meta_relay_generic_source_changed");
+   },
+   checkAsset:p=>verifyApprovedActivityAsset(spec,m,p),preflight:()=>verifyMetaBindings(productionCredentials()),update,
+   begin:(p,journal)=>publishMetaPlacement(productionCredentials(),card,p,journal),poll:id=>instagramContainerStatus(productionCredentials(),id),
+   finishIg:id=>publishFinishedInstagramContainer(productionCredentials(),id),verifyPresent:(p,id)=>verifyMetaPlacementPresent(productionCredentials(),p,id,fetch,p==="facebook_feed"?card.facebookFeedLink:undefined)
+  };
+  return {spec,key,deps,load:fastTarget?checkedLoad:load};
+ };
+ if(target){
+  // Targeted invocation has no access to legacy, expiry or any other queue
+  // candidate. Only the previously enqueued, immutable approval may advance.
+  const group=await loadGenericGroup({event_id:target.eventId,revision:target.revision},target);
+  const results=await runSocialRelay(group.deps,Date.now(),group.spec,1);
+  return summarizeFastRelay(await group.load(),target,results);
+ }
  // Expiry runs before any new publication; separate revision protects old receipts.
  const expiry=await runMetaExpiry({
   list:async now=>{const {data,error}=await table().select("event_id,placement,status,provider_id,expires_at,published_at").eq("event_id",PILOT_ACTIVITY_ID).eq("revision",RELAY_REVISION).in("status",["published","published_pending_verification"]).lte("expires_at",now).limit(4);if(error?.code==="42P01"||error?.code==="PGRST205")return [];if(error)throw new Error("meta_relay_expiry_unavailable");return (data??[]).map(r=>({...r,status:"published"})) as ExpiryRow[];},
@@ -171,15 +266,7 @@ export async function runProductionMetaSocialRelay(){
  const genericResults:Record<string,unknown>={};
  // Due expirations are not starved by the next awaiting publication. One new group per tick.
  for(const group of groups){
-  const query=()=>table().select("event_id,revision,placement,status,event_expires_at,expires_at,upload_id,provider_id,created_at,updated_at,approval_manifest").eq("event_id",group.event_id).eq("revision",group.revision);
-  const load=async()=>{const {data,error}=await query();if(error||!data)throw Error("meta_relay_generic_read_failed");return data as (RelayRow&{approval_manifest:ApprovedManifest})[];};
-  const rows=await load();
-  const first=rows[0];if(!first||!first.approval_manifest||rows.length!==4)throw Error("meta_relay_generic_manifest_missing");
-  const spec:RelaySpec={eventId:first.event_id,revision:first.revision,expiresAt:first.event_expires_at};
-  const m=first.approval_manifest;
-  if(rows.some(row=>JSON.stringify(row.approval_manifest)!==JSON.stringify(m)||!exact(row,spec)))throw Error("meta_relay_generic_manifest_mismatch");
-  const card=approvedActivityCard(spec,m);
-  const key=spec.eventId+":"+spec.revision;
+  const {spec,key,deps}=await loadGenericGroup(group);
   const genericExpiry=await runMetaExpiry({
    list:async now=>{const {data,error}=await table().select("event_id,placement,status,provider_id,expires_at,published_at").eq("event_id",spec.eventId).eq("revision",spec.revision).in("status",["published","published_pending_verification"]).lte("expires_at",now);if(error)throw Error("meta_relay_generic_expiry_read");return (data??[]).map(r=>({...r,status:"published"})) as ExpiryRow[];},
    claim:async r=>{const {data,error}=await table().update({status:"removing",updated_at:new Date().toISOString()}).eq("event_id",spec.eventId).eq("revision",spec.revision).eq("placement",r.placement).in("status",["published","published_pending_verification"]).eq("provider_id",r.provider_id).eq("expires_at",r.expires_at).select("event_id").maybeSingle();if(error)throw Error("meta_relay_generic_expiry_claim");return !!data;},
@@ -188,24 +275,7 @@ export async function runProductionMetaSocialRelay(){
    finish:async(r,status)=>{const {data,error}=await table().update({status,updated_at:new Date().toISOString(),...(status==="needs_review"?{}:{removed_at:new Date().toISOString()})}).eq("event_id",spec.eventId).eq("revision",spec.revision).eq("placement",r.placement).eq("status","removing").eq("provider_id",r.provider_id).select("event_id").maybeSingle();if(error||!data)throw Error("meta_relay_generic_expiry_finish");}
   });
   const shouldPublish=generic.data?.[0]?.event_id===spec.eventId&&generic.data?.[0]?.revision===spec.revision;
-  const genericPublish=shouldPublish?await runSocialRelay({
-   list:load,
-   checkCanonical:async()=>{
-    if(m.sourceKind==="event"){
-     const {data,error}=await db.rpc("int009_social_006_exhibitions",{p_event_id:spec.eventId});
-     const source=data?.[0]?.card;
-     if(error||!Array.isArray(data)||data.length!==1||!source||source.id!==spec.eventId||source.legacyRetired!==true||
-       source.sourceFingerprint!==m.sourceFingerprint||source.sourceSlug!==m.sourceSlug||source.occurrenceId!==m.occurrenceId||
-       Date.parse(source.sourceUpdatedAt)!==Date.parse(m.sourceUpdatedAt)||Date.parse(source.expiresAt)!==Date.parse(spec.expiresAt))
-      throw Error("meta_relay_exhibition_source_changed");
-     return;
-    }
-    const {data,error}=await db.from("activities").select("id").eq("id",spec.eventId).eq("city_id","olomouc").eq("visibility","public").eq("updated_at",m.sourceUpdatedAt).maybeSingle();if(error||!data)throw Error("meta_relay_generic_source_changed");
-   },
-   checkAsset:p=>verifyApprovedActivityAsset(spec,m,p),preflight:()=>verifyMetaBindings(productionCredentials()),update,
-   begin:(p,journal)=>publishMetaPlacement(productionCredentials(),card,p,journal),poll:id=>instagramContainerStatus(productionCredentials(),id),
-   finishIg:id=>publishFinishedInstagramContainer(productionCredentials(),id),verifyPresent:(p,id)=>verifyMetaPlacementPresent(productionCredentials(),p,id,fetch,p==="facebook_feed"?card.facebookFeedLink:undefined)
-  },Date.now(),spec):{};
+  const genericPublish=shouldPublish?await runSocialRelay(deps,Date.now(),spec):{};
   genericResults[key]={results:genericPublish,expiry:genericExpiry};
  }
  return {results,expiry,genericResults};
