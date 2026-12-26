@@ -14,17 +14,25 @@ const socialEventLink = (v: string) => {
   const url = new URL(v);
   const activity=/^\/e\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/(?:ru|uk|cs|en|pl|sk)$/i.test(url.pathname);
   const exhibition=url.pathname==="/city-posters"&&/^[a-z0-9][a-z0-9-]{1,119}$/.test(url.searchParams.get("detail")??"");
+  const offer=url.pathname==="/offers"&&/^[a-z0-9][a-z0-9-]{1,119}$/.test(url.searchParams.get("event")??"")&&url.searchParams.get("city")==="olomouc";
+  const movie=url.pathname==="/city-posters"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(url.searchParams.get("movie")??"")&&url.searchParams.get("city")==="olomouc";
+  const master=/^\/beauty\/[a-z0-9][a-z0-9-]{1,119}$/.test(url.pathname);
   const keys=Array.from(url.searchParams.keys());
-  const expected=exhibition?["detail","source","medium"]:["source","medium"];
+  const expected=exhibition?["detail","source","medium"]:offer?["event","city","source","medium"]:movie?["movie","city","source","medium"]:["source","medium"];
   if (url.origin !== "https://go-irl.fun" || url.username || url.password || url.hash ||
-      (!activity&&!exhibition) || url.searchParams.get("source") !== "facebook" || url.searchParams.get("medium") !== "post" ||
+      (!activity&&!exhibition&&!offer&&!movie&&!master) || url.searchParams.get("source") !== "facebook" || url.searchParams.get("medium") !== "post" ||
       keys.length !== expected.length || !expected.every(key=>keys.filter(k=>k===key).length===1)) throw new Error("meta_untrusted_event_link");
+  if(movie) return `https://go-irl.fun/city-posters?movie=${url.searchParams.get("movie")}&city=olomouc&source=facebook&medium=post`;
+  if(offer) return `https://go-irl.fun/offers?event=${url.searchParams.get("event")}&city=olomouc&source=facebook&medium=post`;
   if(exhibition) return `https://go-irl.fun/city-posters?detail=${url.searchParams.get("detail")}&source=facebook&medium=post`;
   return url.href;
 };
 function approvedCaptionLink(v:string) {
   const validated=new URL(socialEventLink(v));
+  if(validated.pathname==="/offers")return validated.origin+validated.pathname+"?event="+validated.searchParams.get("event")+"&city=olomouc";
+  if(validated.pathname==="/city-posters"&&validated.searchParams.has("movie"))return validated.origin+validated.pathname+"?movie="+validated.searchParams.get("movie")+"&city=olomouc";
   if(validated.pathname==="/city-posters")return validated.origin+validated.pathname+"?detail="+validated.searchParams.get("detail");
+  if(validated.pathname.startsWith("/beauty/"))return validated.origin+validated.pathname;
   return validated.origin+validated.pathname.replace(/\/(?:ru|uk|cs|en|pl|sk)$/,"");
 }
 export function productionCredentials(): Credentials {

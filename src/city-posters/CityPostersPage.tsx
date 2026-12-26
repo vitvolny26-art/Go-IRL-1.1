@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft, CalendarDays, CircleUserRound, Compass, Film, Home, Landmark, Music, PartyPopper, Sparkles, Trophy } from "lucide-react";
 import { AppHeader } from "../components/AppHeader";
-import { getCity } from "../config/cities";
+import { cities, getCity } from "../config/cities";
 import { getTranslation } from "../i18n";
 import { enterCanonicalProfile } from "../profile/profileEntry";
 import { useAppStore } from "../store";
 import { expandMiniApp, readyMiniApp, showBackButton } from "../telegram";
 import type { Language } from "../types";
 import { CinemaPostersCatalog } from "./cinema/CinemaPostersCatalog";
+import { cinemaSocialMovieTarget } from "./cinema/cinemaSocialLink";
 import { loadCityPostersCinema } from "./cinema/cinemaRepository";
 import { CityPostersPlanned } from "./CityPostersPlannedView";
 import { CityPostersEventCatalog } from "./events/CityPostersEventCatalog";
@@ -96,6 +97,8 @@ export function CityPostersPage() {
   const [categoryCounts, setCategoryCounts] = useState<Partial<Record<CityPostersCategory, number>>>({});
   const [focusedEventSlug, setFocusedEventSlug] = useState(() => new URLSearchParams(window.location.search).get("event")?.trim() || null);
   const [detailEventSlug, setDetailEventSlug] = useState(() => new URLSearchParams(window.location.search).get("detail")?.trim() || null);
+  const [focusedMovie, setFocusedMovie] = useState(() => cinemaSocialMovieTarget(window.location.search, cities.map((city) => city.id)));
+  const clearFocusedMovie = () => { setFocusedMovie(null); window.history.replaceState(null, "", "/city-posters"); };
   const t = copy[language];
   const cityName = getCity(selectedCityId).name[language];
 
@@ -105,6 +108,7 @@ export function CityPostersPage() {
   }, []);
 
   useEffect(() => {
+    if (focusedMovie) return showBackButton(() => { setFocusedMovie(null); window.history.replaceState(null, "", "/city-posters"); });
     if (detailEventSlug) {
       return showBackButton(() => {
         setDetailEventSlug(null);
@@ -113,7 +117,9 @@ export function CityPostersPage() {
     }
     if (!selectedCategory) return undefined;
     return showBackButton(() => setSelectedCategory(null));
-  }, [detailEventSlug, selectedCategory]);
+  }, [detailEventSlug, focusedMovie, selectedCategory]);
+
+  useEffect(() => { if (focusedMovie) setSelectedCity(focusedMovie.cityId); }, [focusedMovie, setSelectedCity]);
 
   useEffect(() => {
     if (!focusedEventSlug) return;
@@ -275,6 +281,7 @@ export function CityPostersPage() {
   };
 
   const navigateFromBottomNav = (id: CityPostersPrimaryView | "profile") => {
+    if (focusedMovie) clearFocusedMovie();
     if (id === "profile") {
       setSelectedCategory(null);
       openProfile();
@@ -317,6 +324,7 @@ export function CityPostersPage() {
         )}
         onBrandClick={() => window.location.assign("/")}
         onCityChange={(cityId) => {
+          setFocusedMovie(null);
           setFocusedEventSlug(null);
           setDetailEventSlug(null);
           window.history.replaceState(null, "", "/city-posters");
@@ -325,7 +333,7 @@ export function CityPostersPage() {
         onLanguageChange={setLanguage}
       />
       <main className="main-content city-posters-content">
-        {focusedEvent || (selectedCategory ? renderCategory(selectedCategory) : renderPrimaryView())}
+        {focusedMovie ? <section className="page-section city-posters-page"><CinemaPostersCatalog cityId={focusedMovie.cityId} language={language} variant="catalog" focusedMovieId={focusedMovie.movieId} /></section> : focusedEvent || (selectedCategory ? renderCategory(selectedCategory) : renderPrimaryView())}
       </main>
       <nav className="bottom-nav" aria-label={`${t.homeTitle} navigation`}>
         {navItems.map((item) => (

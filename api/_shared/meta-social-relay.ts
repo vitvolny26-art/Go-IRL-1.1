@@ -110,7 +110,7 @@ export async function runSocialRelay(d:RelayDeps,now=Date.now(),spec:RelaySpec=L
 }
 
 
-export type ApprovedManifest={reviewKey:string;locale:string;caption:string;sourceUpdatedAt:string;feedSha256:string;storySha256:string;approvedAt:string;sourceKind?:'activity'|'event';sourceSlug?:string;occurrenceId?:string;sourceFingerprint?:string};
+export type ApprovedManifest={reviewKey:string;locale:string;caption:string;sourceUpdatedAt:string;feedSha256:string;storySha256:string;approvedAt:string;sourceKind?:'activity'|'event'|'offer'|'afisha'|'master'|'movie';sourceSlug?:string;occurrenceId?:string;sourceFingerprint?:string};
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const digest=/^[a-f0-9]{64}$/;
 export function approvedActivityCard(spec:RelaySpec,m:ApprovedManifest){
@@ -119,13 +119,15 @@ export function approvedActivityCard(spec:RelaySpec,m:ApprovedManifest){
  !m.caption||m.caption.length>2200||!digest.test(m.feedSha256)||!digest.test(m.storySha256)||
  !Number.isFinite(Date.parse(m.sourceUpdatedAt))||!Number.isFinite(Date.parse(m.approvedAt))||
  !Number.isFinite(Date.parse(spec.expiresAt))||Date.parse(m.approvedAt)>=Date.parse(spec.expiresAt))throw Error("meta_relay_manifest_invalid");
- const isEvent=m.sourceKind==="event";
- if(m.sourceKind!==undefined&&m.sourceKind!=="activity"&&!isEvent)throw Error("meta_relay_invalid_source_kind");
- if(isEvent&&(!/^[a-z0-9][a-z0-9-]{1,119}$/.test(m.sourceSlug??"")||!uuid.test(m.occurrenceId??"")||!digest.test(m.sourceFingerprint??"")))throw Error("meta_relay_exhibition_manifest_invalid");
- const canonical=isEvent?"https://go-irl.fun/city-posters?detail="+m.sourceSlug:"https://go-irl.fun/e/"+spec.eventId;
+ const isEvent=m.sourceKind==="event"||m.sourceKind==="afisha";
+ const isOffer=m.sourceKind==="offer",isMaster=m.sourceKind==="master",isMovie=m.sourceKind==="movie";
+ if(m.sourceKind!==undefined&&m.sourceKind!=="activity"&&!isEvent&&!isOffer&&!isMaster&&!isMovie)throw Error("meta_relay_invalid_source_kind");
+ if((isEvent||isOffer||isMaster||isMovie)&&(!/^[a-z0-9][a-z0-9-]{1,119}$/.test(m.sourceSlug??"")||!uuid.test(m.occurrenceId??"")||!digest.test(m.sourceFingerprint??"")))throw Error("meta_relay_exhibition_manifest_invalid");
+ if(isMovie&&!uuid.test(m.sourceSlug??""))throw Error("meta_relay_movie_manifest_invalid");
+ const canonical=isMaster?"https://go-irl.fun/beauty/"+m.sourceSlug:isMovie?"https://go-irl.fun/city-posters?movie="+m.sourceSlug+"&city=olomouc":isOffer?"https://go-irl.fun/offers?event="+m.sourceSlug+"&city=olomouc":isEvent?"https://go-irl.fun/city-posters?detail="+m.sourceSlug:"https://go-irl.fun/e/"+spec.eventId;
  if(!m.caption.split(/\s+/).includes(canonical))throw Error("meta_relay_caption_link_invalid");
  const base="https://tygfsvjkznypilfyyvdc.supabase.co/storage/v1/object/public/city-posters-media/meta-social/olomouc/"+spec.eventId+"/"+spec.revision+"/";
- return {caption:m.caption,imageUrl:base+"feed.jpg",storyUrl:base+"story.jpg",expiresAt:spec.expiresAt,facebookFeedLink:isEvent?canonical+"&source=facebook&medium=post":canonical+"/"+m.locale+"?source=facebook&medium=post"};
+ return {caption:m.caption,imageUrl:base+"feed.jpg",storyUrl:base+"story.jpg",expiresAt:spec.expiresAt,facebookFeedLink:isMaster?canonical+"?source=facebook&medium=post":(isEvent||isOffer||isMovie)?canonical+"&source=facebook&medium=post":canonical+"/"+m.locale+"?source=facebook&medium=post"};
 }
 export async function verifyApprovedActivityAsset(spec:RelaySpec,m:ApprovedManifest,p:Placement,fetcher:typeof fetch=fetch){
  const card=approvedActivityCard(spec,m),portrait=story(p),url=portrait?card.storyUrl:card.imageUrl;
@@ -219,10 +221,10 @@ export async function runProductionMetaSocialRelay(target?:FastRelayTarget){
   const deps:RelayDeps={
    list:fastTarget?checkedLoad:load,
    checkCanonical:async()=>{
-    if(m.sourceKind==="event"){
-     const {data,error}=await db.rpc("int009_social_006_exhibitions",{p_event_id:spec.eventId});
+    if(m.sourceKind==="event"||m.sourceKind==="afisha"||m.sourceKind==="offer"||m.sourceKind==="movie"||m.sourceKind==="master"){
+     const {data,error}=m.sourceKind==="event"?await db.rpc("int009_social_006_exhibitions",{p_event_id:spec.eventId}):m.sourceKind==="master"?await db.rpc("int009_social_008_masters",{p_event_id:spec.eventId}):m.sourceKind==="movie"?await db.rpc("int009_social_008_cinema",{p_event_id:spec.eventId}):await db.rpc("int009_social_007_city_posters",{p_kind:m.sourceKind,p_event_id:spec.eventId});
      const source=data?.[0]?.card;
-     if(error||!Array.isArray(data)||data.length!==1||!source||source.id!==spec.eventId||source.legacyRetired!==true||
+     if(error||!Array.isArray(data)||data.length!==1||!source||source.id!==spec.eventId||source.kind!==m.sourceKind||source.legacyRetired!==true||
        source.sourceFingerprint!==m.sourceFingerprint||source.sourceSlug!==m.sourceSlug||source.occurrenceId!==m.occurrenceId||
        Date.parse(source.sourceUpdatedAt)!==Date.parse(m.sourceUpdatedAt)||Date.parse(source.expiresAt)!==Date.parse(spec.expiresAt))
       throw Error("meta_relay_exhibition_source_changed");
@@ -253,6 +255,10 @@ export async function runProductionMetaSocialRelay(target?:FastRelayTarget){
  });
  const results=await runSocialRelay({list,checkCanonical:async()=>{const card=await productionPilotDependencies(PILOT_ACTIVITY_ID).loadCard();if(Date.parse(card.expiresAt)!==Date.parse(RELAY_EXPIRY))throw new Error("meta_relay_source_changed");},checkAsset:verifyRelayImage,preflight:()=>verifyMetaBindings(productionCredentials()),update,begin:(p,journal)=>publishMetaPlacement(productionCredentials(),RELAY_CARD,p,journal),poll:id=>instagramContainerStatus(productionCredentials(),id),finishIg:id=>publishFinishedInstagramContainer(productionCredentials(),id),verifyPresent:(p,id)=>verifyMetaPlacementPresent(productionCredentials(),p,id)});
 
+ // Revocation/source changes of an explicitly opted-in master campaign may make existing feeds due.
+ // Only scheduled invocation reconciles campaign scope; fast exact target returns above.
+ const masterReconcile=await db.rpc("int009_social_008_reconcile_master");
+ if(masterReconcile.error&&!(["42883","PGRST202"].includes(masterReconcile.error.code)))throw Error("meta_relay_master_reconcile_failed");
  // Generic approved activity revisions share the same ledger and runtime. Legacy
  // processing above is deliberately unchanged. No manifest = no new Graph POST.
  const due=await table().select("event_id,revision").not("approval_manifest","is",null)
