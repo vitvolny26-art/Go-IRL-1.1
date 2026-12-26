@@ -12,6 +12,7 @@ import type { Language } from "../types";
 import { BeautyPilotWorkspace } from "./BeautyPilotWorkspace";
 import { BeautyGoogleCalendarLifecycle } from "./BeautyGoogleCalendarSync";
 import { BeautyWorkspaceContentEditor } from "./BeautyWorkspaceContentEditor";
+import { MasterSocialLaunchPanel } from "./MasterSocialLaunchPanel";
 import { BeautyWorkspaceSettingsDialog } from "./BeautyWorkspaceSettingsDialog";
 import { createDefaultBeautyWorkspace, type BeautyServiceSpecialization, type BeautyWorkspace } from "./beautySetupModel";
 import { applyBeautyProfession, beautyProfessionIds, beautyProfessionRegistry, resolveBeautyProfessionId } from "./beautyProfessionRegistry";
@@ -271,7 +272,7 @@ function BeautyMasterWorkspaceContent({ scope }: { scope: BeautyWorkspaceScope }
           publicationActionLabel={publicationBusy
             ? (workspace.published ? publicationCopy[language].unpublishing : publicationCopy[language].publishing)
             : (workspace.published ? publicationCopy[language].unpublish : publicationCopy[language].publish)}
-          pageEditor={<BeautyWorkspaceContentEditor workspace={workspace} language={language} onChange={changeWorkspace} />}
+          pageEditor={<><MasterSocialLaunchPanel workspace={workspace} scope={scope} language={language} disabled={saveBusy||publicationBusy||shareCardRenderPending} /><BeautyWorkspaceContentEditor workspace={workspace} language={language} onChange={changeWorkspace} /></>}
           businessCardEditor={
             <Suspense fallback={<div className="beauty-loading">{loadingCopy[language]}</div>}>
               <BeautyShareCardEditor
