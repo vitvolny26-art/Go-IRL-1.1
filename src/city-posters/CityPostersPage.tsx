@@ -8,6 +8,7 @@ import { useAppStore } from "../store";
 import { expandMiniApp, readyMiniApp, showBackButton } from "../telegram";
 import type { Language } from "../types";
 import { CinemaPostersCatalog } from "./cinema/CinemaPostersCatalog";
+import { parseCinemaMovieShareLink } from "./cinema/cinemaShare";
 import { loadCityPostersCinema } from "./cinema/cinemaRepository";
 import { CityPostersPlanned } from "./CityPostersPlannedView";
 import { CityPostersEventCatalog } from "./events/CityPostersEventCatalog";
@@ -94,15 +95,31 @@ export function CityPostersPage() {
   const [selectedCategory, setSelectedCategory] = useState<CityPostersCategory | null>(null);
   const [categoryView, setCategoryView] = useState<CityPostersCategoryView>("catalog");
   const [categoryCounts, setCategoryCounts] = useState<Partial<Record<CityPostersCategory, number>>>({});
+  const [focusedMovieLink, setFocusedMovieLink] = useState(() => parseCinemaMovieShareLink(window.location.search));
   const [focusedEventSlug, setFocusedEventSlug] = useState(() => new URLSearchParams(window.location.search).get("event")?.trim() || null);
   const [detailEventSlug, setDetailEventSlug] = useState(() => new URLSearchParams(window.location.search).get("detail")?.trim() || null);
   const t = copy[language];
   const cityName = getCity(selectedCityId).name[language];
 
+  const clearFocusedMovieLink = () => {
+    setFocusedMovieLink(null);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("city");
+    url.searchParams.delete("movie");
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+  };
+
   useEffect(() => {
     readyMiniApp();
     expandMiniApp();
   }, []);
+
+  useEffect(() => {
+    if (!focusedMovieLink) return;
+    if (selectedCityId !== focusedMovieLink.cityId) setSelectedCity(focusedMovieLink.cityId);
+    setSelectedCategory("cinema");
+    setCategoryView("catalog");
+  }, [focusedMovieLink, selectedCityId, setSelectedCity]);
 
   useEffect(() => {
     if (detailEventSlug) {
@@ -111,9 +128,10 @@ export function CityPostersPage() {
         window.history.replaceState(null, "", "/city-posters");
       });
     }
+    if (focusedMovieLink) return showBackButton(clearFocusedMovieLink);
     if (!selectedCategory) return undefined;
     return showBackButton(() => setSelectedCategory(null));
-  }, [detailEventSlug, selectedCategory]);
+  }, [detailEventSlug, focusedMovieLink, selectedCategory]);
 
   useEffect(() => {
     if (!focusedEventSlug) return;
@@ -185,6 +203,7 @@ export function CityPostersPage() {
   };
 
   const openCategory = (category: CityPostersCategory, view: CityPostersCategoryView = "catalog") => {
+    if (focusedMovieLink) clearFocusedMovieLink();
     setCategoryView(view);
     setSelectedCategory(category);
   };
@@ -223,7 +242,7 @@ export function CityPostersPage() {
   const renderCategory = (category: CityPostersCategory) => {
     const label = categoryLabel[category];
     const body = category === "cinema"
-      ? <CinemaPostersCatalog cityId={selectedCityId} language={language} variant={categoryView} />
+      ? <CinemaPostersCatalog cityId={selectedCityId} language={language} variant={categoryView} focusedMovieId={focusedMovieLink?.cityId === selectedCityId ? focusedMovieLink.movieId : undefined} onExitFocusedMovie={clearFocusedMovieLink} />
       : categoryView === "for-you"
         ? category === "sport" || category === "festivals" || category === "concerts" || category === "culture" || category === "events"
           ? <CityPostersEventCatalog cityId={selectedCityId} category={category} language={language} timeFilter="upcoming" variant="for-you" focusedSlug={focusedEventSlug} />
@@ -275,6 +294,7 @@ export function CityPostersPage() {
   };
 
   const navigateFromBottomNav = (id: CityPostersPrimaryView | "profile") => {
+    if (focusedMovieLink) clearFocusedMovieLink();
     if (id === "profile") {
       setSelectedCategory(null);
       openProfile();
@@ -319,6 +339,7 @@ export function CityPostersPage() {
         onCityChange={(cityId) => {
           setFocusedEventSlug(null);
           setDetailEventSlug(null);
+          setFocusedMovieLink(null);
           window.history.replaceState(null, "", "/city-posters");
           setSelectedCity(cityId);
         }}
