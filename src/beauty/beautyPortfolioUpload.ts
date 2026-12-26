@@ -1,4 +1,8 @@
-import { readProfileAvatarAsDataUrl, shouldStoreProfileAvatarLocally } from "../profileAvatar";
+import { readProfileAvatarAsDataUrl } from "../profileAvatar";
+import { captureBeautyWorkspaceScope, assertBeautyWorkspaceScope } from "./beautyWorkspaceAccountSession";
+import type { BeautyWorkspaceScope } from "./beautyWorkspaceAccountScope";
+import { beautyWorkspaceSupabase } from "./beautyWorkspaceSupabase";
+import type { BeautyPortfolioItem } from "./beautySetupModel";
 
 export const beautyPortfolioMaxBytes = 8 * 1024 * 1024;
 export const beautyPortfolioAcceptedTypes = ["image/jpeg", "image/png", "image/webp"] as const;
@@ -60,25 +64,74 @@ const normalizeBeautyPortfolioPhoto = async (file: File): Promise<File> => {
   }
 };
 
-export async function uploadBeautyPortfolioPhoto(file: File) {
+// A previously local demo draft can contain image bytes instead of a server URL.
+// Only bounded, supported, base64 images are accepted; no network URL is fetched.
+export function decodeLocalBeautyPortfolioPhoto(value: string): File {
+  const match = /^data:(image\/(?:jpeg|png|webp));base64,([a-zA-Z0-9+/]+={0,2})$/.exec(value);
+  if (!match) throw new Error("beauty_portfolio_invalid_local_image");
+  if (match[2].length > Math.ceil(beautyPortfolioMaxBytes / 3) * 4) {
+    throw new Error("beauty_portfolio_file_too_large");
+  }
+  const decoded = atob(match[2]);
+  const bytes = Uint8Array.from(decoded, (char) => char.charCodeAt(0));
+  const file = new File([bytes], "portfolio-import", { type: match[1] });
+  validateBeautyPortfolioFile(file);
+  return file;
+}
+
+async function uploadTrustedBeautyPortfolioPhoto(file: File, scope: BeautyWorkspaceScope) {
+  assertBeautyWorkspaceScope(scope);
+  if (!scope.key.startsWith("trusted:")) throw new Error("beauty_trusted_auth_required");
+  const userKey = decodeURIComponent(scope.key.slice("trusted:".length));
+  if (!userKey) throw new Error("beauty_scope_missing");
+  // Deterministic owner-scoped content address makes recovery retry safe.
+  const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+  const id = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  assertBeautyWorkspaceScope(scope);
+  const path = buildBeautyPortfolioPath(userKey, file, id);
+  const storage = beautyWorkspaceSupabase(scope).storage.from(beautyPortfolioBucket);
+  const { error } = await storage.upload(path, file, {
+    cacheControl: "3600",
+    contentType: beautyPortfolioStoredContentType,
+    upsert: true,
+  });
+  assertBeautyWorkspaceScope(scope);
+  if (error) throw error;
+  const url = storage.getPublicUrl(path).data.publicUrl;
+  if (!url.startsWith("https://")) throw new Error("beauty_portfolio_invalid_storage_url");
+  return url;
+}
+
+export async function uploadBeautyPortfolioPhoto(file: File, scope = captureBeautyWorkspaceScope()) {
+  assertBeautyWorkspaceScope(scope);
   validateBeautyPortfolioFile(file);
   const normalizedFile = await normalizeBeautyPortfolioPhoto(file);
+  validateBeautyPortfolioFile(normalizedFile);
+  assertBeautyWorkspaceScope(scope);
+  // Trusted owner storage wins over the legacy demo feature flag.
+  if (scope.key.startsWith("mock:")) return readProfileAvatarAsDataUrl(normalizedFile);
+  return uploadTrustedBeautyPortfolioPhoto(normalizedFile, scope);
+}
 
-  if (await shouldStoreProfileAvatarLocally()) {
-    return readProfileAvatarAsDataUrl(normalizedFile);
+export async function recoverLocalBeautyPortfolio(items: BeautyPortfolioItem[], scope: BeautyWorkspaceScope) {
+  assertBeautyWorkspaceScope(scope);
+  if (!scope.key.startsWith("trusted:")) throw new Error("beauty_trusted_auth_required");
+  // Prevalidate the whole pending batch before the first upload.
+  const localFiles = items.map(item => item.imageUrl.startsWith("data:")
+    ? decodeLocalBeautyPortfolioPhoto(item.imageUrl)
+    : null);
+  const recovered = [];
+  for (const [index, item] of items.entries()) {
+    assertBeautyWorkspaceScope(scope);
+    const file = localFiles[index];
+    if (!file) {
+      if (item.imageUrl && !item.imageUrl.startsWith("https://")) throw new Error("beauty_portfolio_invalid_storage_url");
+      recovered.push(item);
+      continue;
+    }
+    const imageUrl = await uploadBeautyPortfolioPhoto(file, scope);
+    assertBeautyWorkspaceScope(scope);
+    recovered.push({ ...item, imageUrl });
   }
-
-  const { getUserKey, supabase } = await import("../supabase");
-  const path = buildBeautyPortfolioPath(getUserKey(), normalizedFile);
-  const { error } = await supabase.storage
-    .from(beautyPortfolioBucket)
-    .upload(path, normalizedFile, {
-      cacheControl: "3600",
-      contentType: beautyPortfolioStoredContentType,
-      upsert: false,
-    });
-
-  if (error) throw error;
-
-  return supabase.storage.from(beautyPortfolioBucket).getPublicUrl(path).data.publicUrl;
+  return recovered;
 }

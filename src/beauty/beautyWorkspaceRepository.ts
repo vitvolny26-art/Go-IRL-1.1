@@ -337,6 +337,10 @@ export const saveBeautyWorkspace = async (workspace: BeautyWorkspace, scope = ca
     assertBeautyWorkspaceScope(scope);
     if (capability.error || capability.data !== 1) throw new Error("beauty_price_kind_contract_unavailable");
   }
+  const recoveredPortfolio = workspace.portfolio.some(item => item.imageUrl.startsWith("data:"))
+    ? await (await import("./beautyPortfolioUpload")).recoverLocalBeautyPortfolio(workspace.portfolio, scope)
+    : workspace.portfolio;
+  assertBeautyWorkspaceScope(scope);
   const expandedParams = {
     p_display_name: workspace.profile.displayName,
     p_public_location: workspace.profile.publicLocation,
@@ -351,7 +355,7 @@ export const saveBeautyWorkspace = async (workspace: BeautyWorkspace, scope = ca
     p_spoken_languages_i18n: workspace.profile.spokenLanguagesByLanguage,
     p_certificates_i18n: workspace.profile.certificatesByLanguage,
     p_booking_notes_i18n: workspace.profile.bookingNotesByLanguage,
-    p_portfolio: workspace.portfolio.map((item, index) => ({
+    p_portfolio: recoveredPortfolio.map((item, index) => ({
       id: item.id,
       image_url: item.imageUrl,
       alt_i18n: item.altByLanguage,
@@ -382,6 +386,7 @@ export const saveBeautyWorkspace = async (workspace: BeautyWorkspace, scope = ca
   let result = expandedResult;
   if (expandedResult.error && isMissingRpc(expandedResult.error)) {
     if (hasQualifiedPrice) throw new Error("beauty_price_kind_contract_unavailable");
+    if (recoveredPortfolio !== workspace.portfolio) throw new Error("beauty_portfolio_contract_unavailable");
     const localizedResult = await saveLocalizedBeautyWorkspace(workspace, scope);
     assertBeautyWorkspaceScope(scope);
     result = localizedResult.error && isMissingRpc(localizedResult.error)
