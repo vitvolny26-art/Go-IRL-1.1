@@ -58,6 +58,7 @@ export type BeautyService = {
   nameByLanguage: BeautyLocalizedText;
   durationMinutes: number;
   priceCzk: number;
+  priceKind?: "fixed" | "from";
   bufferMinutes: number;
   active: boolean;
   sortOrder: number;
@@ -173,8 +174,11 @@ export type BeautyPublicService = {
   name: string;
   durationMinutes: number;
   priceCzk: number;
+  priceKind?: "fixed" | "from";
   bufferMinutes: number;
 };
+
+export const formatBeautyDraftPrice = (service: Pick<BeautyService, "priceCzk" | "priceKind">, language: Language) => `${service.priceKind === "from" ? ({ru:"от",uk:"від",cs:"od",en:"from",pl:"od",sk:"od"})[language]+" " : ""}${service.priceCzk} Kč`;
 
 export type BeautyPublicProfile = {
   displayName: string;
@@ -388,6 +392,7 @@ const normalizeService = (
     nameByLanguage,
     durationMinutes: Number.isFinite(value?.durationMinutes) ? Number(value?.durationMinutes) : fallback.durationMinutes,
     priceCzk: Number.isFinite(value?.priceCzk) ? Number(value?.priceCzk) : fallback.priceCzk,
+    priceKind: value?.priceKind === "fixed" || value?.priceKind === "from" ? value.priceKind : undefined,
     bufferMinutes: Number.isFinite(value?.bufferMinutes) ? Number(value?.bufferMinutes) : fallback.bufferMinutes,
     active: value?.active !== false,
     sortOrder: Number.isFinite(value?.sortOrder) ? Number(value?.sortOrder) : index,
@@ -541,6 +546,7 @@ export const buildBeautyPublicProfile = (
       name: resolveBeautyLocalizedText(item.nameByLanguage, language, item.name),
       durationMinutes: item.durationMinutes,
       priceCzk: item.priceCzk,
+      ...(item.priceKind === undefined ? {} : { priceKind: item.priceKind }),
       bufferMinutes: item.bufferMinutes,
     }));
   const primary = services[0] || {

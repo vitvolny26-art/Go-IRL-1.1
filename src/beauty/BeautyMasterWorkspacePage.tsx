@@ -187,6 +187,10 @@ function BeautyMasterWorkspaceContent({ scope }: { scope: BeautyWorkspaceScope }
   const togglePublication = async () => {
     if (shareCardRenderPending || persistenceActionRef.current) return;
     const nextPublished = !workspace.published;
+    if (nextPublished && workspace.services.some(item => item.active && item.priceKind === "from")) {
+      setPublicationError(({ru:"Цены «от» сохранены в черновике. Публикация доступна после поддержки окончательной стоимости записи.",uk:"Ціни «від» збережено у чернетці. Публікація після підтримки остаточної вартості.",cs:"Ceny od jsou uložené v konceptu. Zveřejnění vyžaduje podporu konečné ceny.",en:"Starting prices are saved in the draft. Publishing requires final booking-price support.",pl:"Ceny od zapisano w szkicu. Publikacja wymaga obsługi ceny końcowej.",sk:"Ceny od sú uložené v koncepte. Zverejnenie vyžaduje podporu konečnej ceny."})[language]);
+      return;
+    }
     if (nextPublished && professionId === "hairdresser" && (validateBeautyStep(workspace, "pro_setup_profile").length > 0 || validateBeautyStep(workspace, "pro_setup_service").length > 0 || (workspace.bookingMode !== "call_only" && validateBeautyStep(workspace, "pro_setup_availability").length > 0))) {
       setPublicationError(({ru:"Заполните реальные данные, длительности, услуги и цены перед публикацией.",uk:"Заповніть реальні дані, тривалість, послуги та ціни перед публікацією.",cs:"Před zveřejněním doplňte skutečné údaje, délky služeb a ceny.",en:"Enter real details, durations, services and prices before publishing.",pl:"Przed publikacją uzupełnij prawdziwe dane, czasy usług i ceny.",sk:"Pred zverejnením doplňte skutočné údaje, dĺžky služieb a ceny."})[language]);
       return;
