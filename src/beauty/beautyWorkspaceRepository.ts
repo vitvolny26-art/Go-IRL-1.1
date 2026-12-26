@@ -266,8 +266,25 @@ export const loadBeautyWorkspace = async (language: Language = "en", scope = cap
   if (result.error) throw result.error;
   const row = (Array.isArray(result.data) ? result.data[0] : result.data) as BeautyProfileRow | undefined;
   if (!row) {
-    setRevision(scope, localDraft?.dirty ? localDraft.baseUpdatedAt : null);
-    return localDraft?.dirty ? local : { ...local, published: false };
+    // Successful canonical read: this account has no server cabinet. A recovered
+    // local draft can keep its content, but cannot keep a stale published state
+    // or base revision from a profile that no longer exists.
+    const staleRegistration = local.published || localDraft?.baseUpdatedAt != null;
+    const recovered: BeautyWorkspace = {
+      ...local,
+      published: false,
+      ...(staleRegistration ? {
+        currentStep: "pro_setup_profile" as const,
+        publicLink: "",
+        shareCard: { ...local.shareCard, generatedImageDataUrl: "", generatedAt: "", sourceFingerprint: "", errorMessage: "", status: "updating" as const },
+      } : {}),
+    };
+    setRevision(scope, null);
+    if (localDraft?.dirty) await rebaseLocalBeautyWorkspaceDraft(null, scope);
+    assertBeautyWorkspaceScope(scope);
+    if (staleRegistration) await saveLocalBeautyWorkspace(recovered, scope);
+    assertBeautyWorkspaceScope(scope);
+    return recovered;
   }
 
   if (localDraft?.dirty) {
