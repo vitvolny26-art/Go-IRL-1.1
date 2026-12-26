@@ -1,4 +1,4 @@
-import { isValidMasterPublicSlug, parseBeautyStartParam } from "../beauty/beautyPublicSlug";
+import { parseBeautyStartParam } from "../beauty/beautyPublicSlug";
 
 let consumedBeautyFocusKey = "";
 
