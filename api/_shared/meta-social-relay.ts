@@ -96,7 +96,7 @@ export async function runSocialRelay(d:RelayDeps,now=Date.now(),spec:RelaySpec=L
 }
 
 
-export type ApprovedManifest={reviewKey:string;locale:string;caption:string;sourceUpdatedAt:string;feedSha256:string;storySha256:string;approvedAt:string};
+export type ApprovedManifest={reviewKey:string;locale:string;caption:string;sourceUpdatedAt:string;feedSha256:string;storySha256:string;approvedAt:string;sourceKind?:'activity'|'event';sourceSlug?:string;occurrenceId?:string;sourceFingerprint?:string};
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const digest=/^[a-f0-9]{64}$/;
 export function approvedActivityCard(spec:RelaySpec,m:ApprovedManifest){
@@ -105,10 +105,13 @@ export function approvedActivityCard(spec:RelaySpec,m:ApprovedManifest){
  !m.caption||m.caption.length>2200||!digest.test(m.feedSha256)||!digest.test(m.storySha256)||
  !Number.isFinite(Date.parse(m.sourceUpdatedAt))||!Number.isFinite(Date.parse(m.approvedAt))||
  !Number.isFinite(Date.parse(spec.expiresAt))||Date.parse(m.approvedAt)>=Date.parse(spec.expiresAt))throw Error("meta_relay_manifest_invalid");
- const canonical="https://go-irl.fun/e/"+spec.eventId;
+ const isEvent=m.sourceKind==="event";
+ if(m.sourceKind!==undefined&&m.sourceKind!=="activity"&&!isEvent)throw Error("meta_relay_invalid_source_kind");
+ if(isEvent&&(!/^[a-z0-9][a-z0-9-]{1,119}$/.test(m.sourceSlug??"")||!uuid.test(m.occurrenceId??"")||!digest.test(m.sourceFingerprint??"")))throw Error("meta_relay_exhibition_manifest_invalid");
+ const canonical=isEvent?"https://go-irl.fun/city-posters?detail="+m.sourceSlug:"https://go-irl.fun/e/"+spec.eventId;
  if(!m.caption.split(/\s+/).includes(canonical))throw Error("meta_relay_caption_link_invalid");
  const base="https://tygfsvjkznypilfyyvdc.supabase.co/storage/v1/object/public/city-posters-media/meta-social/olomouc/"+spec.eventId+"/"+spec.revision+"/";
- return {caption:m.caption,imageUrl:base+"feed.jpg",storyUrl:base+"story.jpg",expiresAt:spec.expiresAt,facebookFeedLink:canonical+"/"+m.locale+"?source=facebook&medium=post"};
+ return {caption:m.caption,imageUrl:base+"feed.jpg",storyUrl:base+"story.jpg",expiresAt:spec.expiresAt,facebookFeedLink:isEvent?canonical+"&source=facebook&medium=post":canonical+"/"+m.locale+"?source=facebook&medium=post"};
 }
 export async function verifyApprovedActivityAsset(spec:RelaySpec,m:ApprovedManifest,p:Placement,fetcher:typeof fetch=fetch){
  const card=approvedActivityCard(spec,m),portrait=story(p),url=portrait?card.storyUrl:card.imageUrl;
@@ -181,7 +184,18 @@ export async function runProductionMetaSocialRelay(){
   const shouldPublish=generic.data?.[0]?.event_id===spec.eventId&&generic.data?.[0]?.revision===spec.revision;
   const genericPublish=shouldPublish?await runSocialRelay({
    list:load,
-   checkCanonical:async()=>{const {data,error}=await db.from("activities").select("id").eq("id",spec.eventId).eq("city_id","olomouc").eq("visibility","public").eq("updated_at",m.sourceUpdatedAt).maybeSingle();if(error||!data)throw Error("meta_relay_generic_source_changed");},
+   checkCanonical:async()=>{
+    if(m.sourceKind==="event"){
+     const {data,error}=await db.rpc("int009_social_006_exhibitions",{p_event_id:spec.eventId});
+     const source=data?.[0]?.card;
+     if(error||!Array.isArray(data)||data.length!==1||!source||source.id!==spec.eventId||source.legacyRetired!==true||
+       source.sourceFingerprint!==m.sourceFingerprint||source.sourceSlug!==m.sourceSlug||source.occurrenceId!==m.occurrenceId||
+       Date.parse(source.sourceUpdatedAt)!==Date.parse(m.sourceUpdatedAt)||Date.parse(source.expiresAt)!==Date.parse(spec.expiresAt))
+      throw Error("meta_relay_exhibition_source_changed");
+     return;
+    }
+    const {data,error}=await db.from("activities").select("id").eq("id",spec.eventId).eq("city_id","olomouc").eq("visibility","public").eq("updated_at",m.sourceUpdatedAt).maybeSingle();if(error||!data)throw Error("meta_relay_generic_source_changed");
+   },
    checkAsset:p=>verifyApprovedActivityAsset(spec,m,p),preflight:()=>verifyMetaBindings(productionCredentials()),update,
    begin:(p,journal)=>publishMetaPlacement(productionCredentials(),card,p,journal),poll:id=>instagramContainerStatus(productionCredentials(),id),
    finishIg:id=>publishFinishedInstagramContainer(productionCredentials(),id),verifyPresent:(p,id)=>verifyMetaPlacementPresent(productionCredentials(),p,id,fetch,p==="facebook_feed"?card.facebookFeedLink:undefined)

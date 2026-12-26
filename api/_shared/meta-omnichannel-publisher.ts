@@ -12,10 +12,14 @@ const mediaUrl = (v: string) => { const url = new URL(v); if (url.protocol !== "
 // Only our documented event landing routes; no user-supplied arbitrary URLs.
 const socialEventLink = (v: string) => {
   const url = new URL(v);
+  const activity=/^\/e\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/(?:ru|uk|cs|en|pl|sk)$/i.test(url.pathname);
+  const exhibition=url.pathname==="/city-posters"&&/^[a-z0-9][a-z0-9-]{1,119}$/.test(url.searchParams.get("detail")??"");
+  const keys=Array.from(url.searchParams.keys());
+  const expected=exhibition?["detail","source","medium"]:["source","medium"];
   if (url.origin !== "https://go-irl.fun" || url.username || url.password || url.hash ||
-      !/^\/e\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/(?:ru|uk|cs|en|pl|sk)$/i.test(url.pathname) ||
-      url.searchParams.get("source") !== "facebook" || url.searchParams.get("medium") !== "post" ||
-      Array.from(url.searchParams.keys()).length !== 2) throw new Error("meta_untrusted_event_link");
+      (!activity&&!exhibition) || url.searchParams.get("source") !== "facebook" || url.searchParams.get("medium") !== "post" ||
+      keys.length !== expected.length || !expected.every(key=>keys.filter(k=>k===key).length===1)) throw new Error("meta_untrusted_event_link");
+  if(exhibition) return `https://go-irl.fun/city-posters?detail=${url.searchParams.get("detail")}&source=facebook&medium=post`;
   return url.href;
 };
 export function productionCredentials(): Credentials {
