@@ -55,3 +55,12 @@ it("generates the owner-transfer claim route recognized by the existing page", (
   expect(adminApiSource).toContain("/beauty/claim?owner_transfer=${encodeURIComponent(token)}");
   expect(claimPage).toContain('searchParams.get("owner_transfer")');
 });
+
+it("does not falsely promise Superadmin approval for a pre-authorized platform handoff", () => {
+  const page = readFileSync(new URL("../beauty/BeautyWorkspaceOwnerTransferClaimPage.tsx", import.meta.url), "utf8");
+  expect(page).not.toContain("Waiting for superadmin approval");
+  expect(page).not.toContain("Ожидаем решения суперадминистратора");
+  expect(page).not.toContain("Čekáme na rozhodnutí superadmina");
+  expect(page).toContain("A superadmin-invited handoff completes after account verification");
+  expect(page).toContain("other transfers may require approval");
+});
