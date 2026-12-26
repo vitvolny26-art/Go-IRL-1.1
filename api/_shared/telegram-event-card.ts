@@ -32,7 +32,7 @@ export type TelegramEventCardInput = {
     wind: number;
   };
   language: TelegramEventLanguage;
-  beautyServices?: Array<{ name: string; priceCzk: number }>;
+  beautyServices?: Array<{ name: string; priceCzk: number; priceKind?: "fixed" | "from" }>;
   publicProfileUrl?: string;
   description?: string;
 };

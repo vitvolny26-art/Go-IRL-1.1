@@ -7,7 +7,7 @@ const migration = readFileSync(new URL("../../supabase/migrations/20260821131500
 
 describe("BARBER001 service specialization contract", () => {
   it("supports exactly Nails and Barber interfaces", () => {
-    expect(beautyServiceSpecializations).toEqual(["nails", "barber", "massage"]);
+    expect(beautyServiceSpecializations).toEqual(["nails", "barber", "massage", "hairdresser"]);
     expect(createBeautyService("en").specialization).toBe("nails");
     expect(normalizeBeautyServiceSpecialization("barber")).toBe("barber");
     expect(normalizeBeautyServiceSpecialization("beauty")).toBe("nails");

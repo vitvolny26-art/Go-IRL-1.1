@@ -1,7 +1,8 @@
 import type { Language } from "../types";
-import { barberArtwork, manicureArtwork, massageArtwork, type ServiceArtwork } from "../services/serviceArtwork";
+import { barberArtwork, manicureArtwork, massageArtwork, hairdresserArtwork, type ServiceArtwork } from "../services/serviceArtwork";
 import {
   createBeautyService,
+  createDefaultBeautyWorkspace,
   primaryBeautySpecialization,
   withBeautyServices,
   type BeautyContentLanguage,
@@ -17,7 +18,7 @@ type BeautyProfessionServicePreset = {
 
 type BeautyProfessionDefinition = {
   id: BeautyServiceSpecialization;
-  publicLabel: "Nails" | "Barbering" | "Massage";
+  publicLabel: "Nails" | "Barbering" | "Massage" | "Hairdresser";
   workspaceTitle: Record<Language, string>;
   defaultArtwork: string;
   defaultIcon: string;
@@ -25,7 +26,7 @@ type BeautyProfessionDefinition = {
   servicePresets: readonly BeautyProfessionServicePreset[];
 };
 
-const localized = (ru: string, uk: string, cs: string, en: string): BeautyLocalizedText => ({ ru, uk, cs, en, pl: "", sk: "" });
+const localized = (ru: string, uk: string, cs: string, en: string, pl = "", sk = ""): BeautyLocalizedText => ({ ru, uk, cs, en, pl, sk });
 
 const defaultProfileDescriptions = {
   nails: localized(
@@ -45,6 +46,14 @@ const defaultProfileDescriptions = {
     "Віктор — масажист і мануальний терапевт із 20-річним досвідом. Спортивний, відновлювальний і розслаблювальний масаж.",
     "Viktor — masér a manuální terapeut s 20 lety praxe. Sportovní, regenerační a relaxační masáže.",
     "Viktor is a massage therapist and manual therapist with 20 years of experience. Sports, restorative and relaxing massage.",
+  ),
+  hairdresser: localized(
+    "Женские стрижки, окрашивание, укладка и уход за волосами.",
+    "Жіночі стрижки, фарбування, укладання та догляд за волоссям.",
+    "Dámské střihy, barvení, styling a péče o vlasy.",
+    "Women's haircuts, hair colouring, styling and hair care.",
+    "Strzyżenie damskie, koloryzacja, stylizacja i pielęgnacja włosów.",
+    "Dámske strihy, farbenie, styling a starostlivosť o vlasy.",
   ),
 } satisfies Record<BeautyServiceSpecialization, BeautyLocalizedText>;
 
@@ -132,6 +141,20 @@ export const beautyProfessionRegistry = {
       { names: localized("Мануальная терапия", "Мануальна терапія", "Manuální terapie", "Manual therapy"), durationMinutes: 60 },
     ],
   },
+  hairdresser: {
+    id: "hairdresser",
+    publicLabel: "Hairdresser",
+    workspaceTitle: { ru: "Кабинет парикмахера", uk: "Кабінет перукаря", cs: "Kadeřnictví", en: "Hairdresser workspace", pl: "Gabinet fryzjerski", sk: "Kaderníctvo" },
+    defaultArtwork: hairdresserArtwork.share,
+    defaultIcon: hairdresserArtwork.icon,
+    artwork: hairdresserArtwork,
+    servicePresets: [
+      { names: localized("Женская стрижка", "Жіноча стрижка", "Dámský střih", "Women's haircut", "Strzyżenie damskie", "Dámsky strih"), durationMinutes: 60 },
+      { names: localized("Окрашивание волос", "Фарбування волосся", "Barvení vlasů", "Hair colouring", "Koloryzacja włosów", "Farbenie vlasov"), durationMinutes: 120 },
+      { names: localized("Укладка волос", "Укладання волосся", "Foukaná a styling vlasů", "Hair styling", "Stylizacja włosów", "Fúkaná a styling vlasov"), durationMinutes: 45 },
+      { names: localized("Уход за волосами", "Догляд за волоссям", "Péče o vlasy", "Hair care", "Pielęgnacja włosów", "Starostlivosť o vlasy"), durationMinutes: 60 },
+    ],
+  },
 } satisfies Record<BeautyServiceSpecialization, BeautyProfessionDefinition>;
 
 export const beautyProfessionIds = Object.keys(beautyProfessionRegistry) as BeautyServiceSpecialization[];
@@ -163,10 +186,46 @@ export const createBeautyProfessionService = (
   };
 };
 
+// Only a pristine, unpublished local template may be seeded. A real or edited
+// workspace has its own profile/services and must never be replaced by a preset.
+export const isPristineBeautyTemplate = (workspace: BeautyWorkspace, language: Language) => {
+  const seed = createDefaultBeautyWorkspace(language);
+  return !workspace.published && workspace.publicLink === seed.publicLink
+    && JSON.stringify(workspace.profile) === JSON.stringify(seed.profile)
+    && JSON.stringify(workspace.services) === JSON.stringify(seed.services)
+    && JSON.stringify(workspace.portfolio) === JSON.stringify(seed.portfolio)
+    && JSON.stringify(workspace.availability) === JSON.stringify(seed.availability)
+    && JSON.stringify(workspace.calendarSync) === JSON.stringify(seed.calendarSync)
+    && workspace.bookingMode === seed.bookingMode
+    && workspace.shareCard.enabled === seed.shareCard.enabled
+    && workspace.shareCard.backgroundImageDataUrl === seed.shareCard.backgroundImageDataUrl
+    && workspace.shareCard.logoImageDataUrl === seed.shareCard.logoImageDataUrl
+    && workspace.shareCard.backgroundPositionY === seed.shareCard.backgroundPositionY
+    && JSON.stringify(workspace.shareCard.serviceIds) === JSON.stringify(seed.shareCard.serviceIds);
+};
+
+export const createHairdresserTemplate = (language: Language): BeautyWorkspace => {
+  const seed = createDefaultBeautyWorkspace(language);
+  const services = beautyProfessionRegistry.hairdresser.servicePresets.map((_, i) => ({
+    ...createBeautyProfessionService(language, "hairdresser", i),
+    id: `local-hairdresser-service-${i+1}`,
+  }));
+  return withBeautyServices({
+    ...seed,
+    publicLink: "",
+    availability: {weekdays:[],startTime:"",endTime:"",breakEnabled:false,breakStart:"",breakEnd:""},
+    profile: { ...seed.profile, displayName: "", city: "", publicLocation: "", contact: "", exactAddress: "", description: defaultProfileDescriptions.hairdresser[language], descriptionByLanguage: { ...defaultProfileDescriptions.hairdresser } },
+    shareCard: { ...seed.shareCard, serviceIds: services.slice(0, 3).map(s => s.id), status: "updating" },
+  }, services);
+};
+
 export const applyBeautyProfession = (
   workspace: BeautyWorkspace,
   profession: BeautyServiceSpecialization,
+  language?: Language,
 ): BeautyWorkspace => {
+  if (profession === "hairdresser" && language && isPristineBeautyTemplate(workspace, language)) return createHairdresserTemplate(language);
+  if (profession === "hairdresser" && workspace.published && primaryBeautySpecialization(workspace) !== profession) return workspace;
   const source = workspace.services.length ? workspace.services : [workspace.service];
   const services = source.map((service) => ({ ...service, specialization: profession }));
   const profile = replaceUntouchedProfessionDescription(workspace, profession);

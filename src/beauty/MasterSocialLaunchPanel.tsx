@@ -21,7 +21,7 @@ type Campaign={intent_id:string;campaign_id:string|null;expires_at:string;verifi
 type Choice={serviceKey:string;mediaKind:"photo"|"cover";photoUrl:string|null;binding:string};
 export function masterLaunchChoice(workspace:BeautyWorkspace,serviceKey:string,mediaKind:"photo"|"cover"):Choice|null{
  const s=workspace.services.find(x=>x.id===serviceKey&&x.active&&x.priceCzk>0&&x.durationMinutes>0);
- if(!s)return null;
+ if(!s || s.specialization === "hairdresser")return null;
  const photoUrl=getBeautyProfessionalPhoto(workspace.portfolio)?.imageUrl??"";
  const ownedPhoto=/^https:\/\/tygfsvjkznypilfyyvdc\.supabase\.co\/storage\/v1\/object\/public\/beauty-share-cards\/[A-Za-z0-9:_-]+\/beauty-portfolio\/[a-f0-9-]{36}\.jpg$/i.test(photoUrl);
  if(mediaKind==="photo"&&!ownedPhoto)return null;

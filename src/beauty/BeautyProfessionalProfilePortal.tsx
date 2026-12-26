@@ -19,7 +19,7 @@ import {
   Ticket,
   X,
 } from "lucide-react";
-import { barberArtwork, massageArtwork, resolveServiceArtwork } from "../services/serviceArtwork";
+import { barberArtwork, massageArtwork, hairdresserArtwork, resolveServiceArtwork } from "../services/serviceArtwork";
 import { loadProfessionalDirectory, type ServicesProfessional } from "../services/servicesProfessionalDirectory";
 import { useAppStore } from "../store";
 import type { Language } from "../types";
@@ -391,7 +391,7 @@ export function BeautyProfessionalProfileContent({
   const text = copy[language];
   const { professional, services, priceFrom, durationFrom, durationTo } = summary;
   const artwork = resolveServiceArtwork(professional.profession, professional.serviceName);
-  const profileProfession = professional.profession || (artwork === barberArtwork ? "barber" : artwork === massageArtwork ? "massage" : artwork ? "nails" : "");
+  const profileProfession = professional.profession || (artwork === barberArtwork ? "barber" : artwork === massageArtwork ? "massage" : artwork === hairdresserArtwork ? "hairdresser" : artwork ? "nails" : "");
   const profileClassName = profileProfession
     ? `beauty-pro-profile-shell beauty-pro-profile-shell--${profileProfession}`
     : "beauty-pro-profile-shell";
