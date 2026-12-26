@@ -19,7 +19,16 @@ export type BeautySetupStep =
   | "pro_public_preview"
   | "pro_workspace";
 
-export type BeautyWeekday = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";\nexport type BeautyBookingMode = "call_only" | "semi_automatic" | "automatic";\nexport type BeautyCalendarSync = {\n  provider: "google";\n  connected: boolean;\n  verified: boolean;\n  syncMode: "manual" | "interval" | "realtime";\n  syncIntervalMinutes: number;\n  lastSyncedAt: string;\n};
+export type BeautyWeekday = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
+export type BeautyBookingMode = "call_only" | "semi_automatic" | "automatic";
+export type BeautyCalendarSync = {
+  provider: "google";
+  connected: boolean;
+  verified: boolean;
+  syncMode: "manual" | "interval" | "realtime";
+  syncIntervalMinutes: number;
+  lastSyncedAt: string;
+};
 
 export type BeautyValidationCode =
   | "profile_display_name_required"
@@ -500,7 +509,20 @@ export const getBeautyStepProgress = (step: BeautySetupStep) => {
   return index >= 0 ? { current: index + 1, total: beautySetupSteps.length } : null;
 };
 
-export const resolveAllowedBookingMode = (requested: BeautyBookingMode, workspace: Pick<BeautyWorkspace, "calendarSync" | "profile" | "services" | "availability">): BeautyBookingMode => {\n  if (requested !== "automatic") return requested;\n  return canEnableAutomaticBooking(workspace) ? "automatic" : "semi_automatic";\n};\n\nexport const canEnableAutomaticBooking = (workspace: Pick<BeautyWorkspace, "calendarSync" | "profile" | "services" | "availability">) =>\n  workspace.calendarSync.provider === "google"\n  && workspace.calendarSync.connected\n  && workspace.calendarSync.verified\n  && workspace.services.some((service) => service.active && service.durationMinutes > 0)\n  && workspace.availability.weekdays.length > 0\n  && Boolean(workspace.profile.contact.trim());\n\nexport const buildBeautyPublicProfile = (
+export const resolveAllowedBookingMode = (requested: BeautyBookingMode, workspace: Pick<BeautyWorkspace, "calendarSync" | "profile" | "services" | "availability">): BeautyBookingMode => {
+  if (requested !== "automatic") return requested;
+  return canEnableAutomaticBooking(workspace) ? "automatic" : "semi_automatic";
+};
+
+export const canEnableAutomaticBooking = (workspace: Pick<BeautyWorkspace, "calendarSync" | "profile" | "services" | "availability">) =>
+  workspace.calendarSync.provider === "google"
+  && workspace.calendarSync.connected
+  && workspace.calendarSync.verified
+  && workspace.services.some((service) => service.active && service.durationMinutes > 0)
+  && workspace.availability.weekdays.length > 0
+  && Boolean(workspace.profile.contact.trim());
+
+export const buildBeautyPublicProfile = (
   workspace: BeautyWorkspace,
   language: Language = "en",
 ): BeautyPublicProfile => {
