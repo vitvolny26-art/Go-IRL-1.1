@@ -22,6 +22,11 @@ const socialEventLink = (v: string) => {
   if(exhibition) return `https://go-irl.fun/city-posters?detail=${url.searchParams.get("detail")}&source=facebook&medium=post`;
   return url.href;
 };
+function approvedCaptionLink(v:string) {
+  const validated=new URL(socialEventLink(v));
+  if(validated.pathname==="/city-posters")return validated.origin+validated.pathname+"?detail="+validated.searchParams.get("detail");
+  return validated.origin+validated.pathname.replace(/\/(?:ru|uk|cs|en|pl|sk)$/,"");
+}
 export function productionCredentials(): Credentials {
   if (readEnv("VERCEL_ENV") !== "production" || requireEnv("FACEBOOK_PAGE_PUBLISH_ID") !== PAGE_ID || requireEnv("META_LINKED_INSTAGRAM_ID") !== IG_ID) throw new Error("meta_production_binding_required");
   return {pageToken: requireEnv("FACEBOOK_PAGE_PUBLISH_ACCESS_TOKEN"), userToken: requireEnv("FACEBOOK_USER_CONTENT_ACCESS_TOKEN"), version: requireEnv("META_CONTENT_GRAPH_VERSION")};
@@ -56,25 +61,19 @@ export async function publishMetaPlacement(c: Credentials, card: Card, placement
   if (story && !card.storyUrl) throw new Error("meta_story_asset_missing");
   const image = mediaUrl(story ? card.storyUrl! : card.imageUrl);
   if (placement==="facebook_feed") {
+    // Preserve the exact approved photo and caption. Facebook link posts can
+    // replace or reject supplied artwork; use the proven single photo POST.
     if (card.facebookFeedLink) {
-      const link = socialEventLink(card.facebookFeedLink);
-      const result = await request(fetcher,c,`${PAGE_ID}/feed`,c.pageToken,"fb_link_post","POST",{
-        message:card.caption,link,picture:image,published:"true"
-      });
-      const providerId=id(result.id);
-      const prefix=PAGE_ID+"_";
-      if(!providerId.startsWith(prefix))throw new Error("meta_link_post_owner_mismatch");
-      // A link post has no uploaded photo. Journal the numeric post component
-      // in the existing upload_id slot for the same CAS/ambiguity guarantees.
-      const journalId=id(providerId.slice(prefix.length));
-      await onUpload(journalId);
-      return {providerId,uploadId:journalId};
+      const canonical=approvedCaptionLink(card.facebookFeedLink);
+      if(!card.caption.split(/\s+/).includes(canonical))throw new Error("meta_approved_caption_link_missing");
     }
     const result = await request(fetcher,c,`${PAGE_ID}/photos`,c.pageToken,"fb_feed","POST",{url:image,message:card.caption,published:"true"});
     const photoId=id(result.id); await onUpload(photoId);
     // Photo ID is distinct from Page post ID. A missing post ID is ambiguous;
     // never report success until the published object can be reconciled.
-    return {providerId:id(result.post_id),uploadId:photoId};
+    const providerId=id(result.post_id);
+    if(!providerId.startsWith(PAGE_ID+"_"))throw new Error("meta_photo_post_owner_mismatch");
+    return {providerId,uploadId:photoId};
   }
   if (placement==="facebook_story") {
     const result=await request(fetcher,c,`${PAGE_ID}/photos`,c.pageToken,"fb_story_upload","POST",{url:image,published:"false"});
@@ -141,16 +140,11 @@ export async function verifyPlacementAbsent(c:Credentials,placement:Placement,pr
 export async function verifyMetaPlacementPresent(c:Credentials,placement:Placement,providerId:string,fetcher:typeof fetch=fetch,expectedLink?:string){
  const target=id(providerId);
  if(placement==="facebook_feed"){
-  const fields=expectedLink?"id,from%7Bid%7D,attachments%7Burl,target%7Burl%7D%7D":"id,from%7Bid%7D";
+  const fields=expectedLink?"id,from%7Bid%7D,message":"id,from%7Bid%7D";
   const r=await request(fetcher,c,target+"?fields="+fields,c.pageToken,"fb_feed_readback");
   if(r.id!==target||(r.from as {id?:unknown}|undefined)?.id!==PAGE_ID)return false;
   if(!expectedLink)return true;
-  const link=socialEventLink(expectedLink);
-  const attachments=(r.attachments as {data?:Array<{url?:unknown;target?:{url?:unknown}}>}|undefined)?.data;
-  return Array.isArray(attachments)&&attachments.some(a=>[a.url,a.target?.url].some(value=>{
-    if(typeof value!=="string")return false;
-    try{return socialEventLink(value)===link}catch{return false}
-  }));
+  return typeof r.message==="string"&&r.message.split(/\s+/).includes(approvedCaptionLink(expectedLink));
  }
  if(placement==="instagram_feed"){
   const r=await request(fetcher,c,target+"?fields=id,owner%7Bid%7D",c.userToken,"ig_feed_readback");
