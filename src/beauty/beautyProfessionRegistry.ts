@@ -40,6 +40,12 @@ const defaultProfileDescriptions = {
     "Barber střihy a péče s pohodlnou rezervací termínu.",
     "Barber cuts and grooming with convenient appointment times.",
   ),
+  massage: localized(
+    "Виктор — массажист и мануальный терапевт с 20-летним опытом. Спортивный, восстановительный и расслабляющий массаж.",
+    "Віктор — масажист і мануальний терапевт із 20-річним досвідом. Спортивний, відновлювальний і розслаблювальний масаж.",
+    "Viktor — masér a manuální terapeut s 20 lety praxe. Sportovní, regenerační a relaxační masáže.",
+    "Viktor is a massage therapist and manual therapist with 20 years of experience. Sports, restorative and relaxing massage.",
+  ),
 } satisfies Record<BeautyServiceSpecialization, BeautyLocalizedText>;
 
 const replaceUntouchedProfessionDescription = (
@@ -110,6 +116,20 @@ export const beautyProfessionRegistry = {
       { names: localized("Стрижка", "Чоловіча стрижка", "Pánský střih", "Haircut"), durationMinutes: 55 },
       { names: localized("Стрижка бороды", "Стрижка бороди", "Úprava vousů", "Beard trim"), durationMinutes: 30 },
       { names: localized("Стрижка + борода", "Стрижка + борода", "Střih + vousy", "Haircut + beard"), durationMinutes: 75 },
+    ],
+  },
+  massage: {
+    id: "massage",
+    publicLabel: "Massage",
+    workspaceTitle: { ru: "Кабинет массажиста", uk: "Кабінет масажиста", cs: "Masérský kabinet", en: "Massage workspace", pl: "Massage workspace", sk: "Masérsky kabinet" },
+    defaultArtwork: massageArtwork.share,
+    defaultIcon: massageArtwork.icon,
+    artwork: massageArtwork,
+    servicePresets: [
+      { names: localized("Спортивный массаж", "Спортивний масаж", "Sportovní masáž", "Sports massage"), durationMinutes: 60 },
+      { names: localized("Восстановительный массаж", "Відновлювальний масаж", "Regenerační masáž", "Restorative massage"), durationMinutes: 60 },
+      { names: localized("Расслабляющий массаж", "Розслаблювальний масаж", "Relaxační masáž", "Relaxing massage"), durationMinutes: 60 },
+      { names: localized("Мануальная терапия", "Мануальна терапія", "Manuální terapie", "Manual therapy"), durationMinutes: 60 },
     ],
   },
 } satisfies Record<BeautyServiceSpecialization, BeautyProfessionDefinition>;
