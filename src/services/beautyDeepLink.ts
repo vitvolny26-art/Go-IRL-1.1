@@ -12,7 +12,7 @@ export const beautyDeepLinkSlug = (pathname: string, search: string) => {
     const slug = decodeURIComponent(masterMatch[1]).trim().toLowerCase();
     return isValidMasterPublicSlug(slug) ? slug : "";
   }
-  const beautyMatch = normalizedPath.match(/^\/beauty\/([^/]+)(?:\/(?:ru|uk|cs|en|pl|sk))?$/i);
+  const legacyMasterMatch = normalizedPath.match(/^\/master\/([^/]+)(?:\/(?:ru|uk|cs|en|pl|sk))?$/i);\n  if (legacyMasterMatch?.[1]) return parseBeautyStartParam(decodeURIComponent(legacyMasterMatch[1]));\n  const beautyMatch = normalizedPath.match(/^\/beauty\/([^/]+)(?:\/(?:ru|uk|cs|en|pl|sk))?$/i);
   if (beautyMatch?.[1]) return parseBeautyStartParam(decodeURIComponent(beautyMatch[1]));
   if (normalizedPath !== "/services" && normalizedPath !== "/masters") return "";
   return parseBeautyStartParam(new URLSearchParams(search).get("beauty"));
