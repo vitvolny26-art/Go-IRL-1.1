@@ -284,5 +284,10 @@ export async function runProductionMetaSocialRelay(target?:FastRelayTarget){
   const genericPublish=shouldPublish?await runSocialRelay(deps,Date.now(),spec):{};
   genericResults[key]={results:genericPublish,expiry:genericExpiry};
  }
- return {results,expiry,genericResults};
+ // Existing scheduler only: prepare one consented source pair after all due expiry/publication work.
+ // The exact fast callback branch returns earlier and cannot enroll another master.
+ let masterLaunch:unknown={status:"deferred"};
+ try { const {productionMasterLaunch}=await import("./meta-master-launch.js");masterLaunch=await productionMasterLaunch(db); }
+ catch { console.warn(JSON.stringify({event:"master_launch_preparation_deferred"})); }
+ return {results,expiry,genericResults,masterLaunch};
 }
