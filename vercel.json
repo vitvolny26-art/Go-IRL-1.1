@@ -37,7 +37,6 @@
     }
   },
   "buildCommand": "pnpm run build",
-  "crons": [{ "path": "/api/reminders/run?mode=city-posters-maintenance", "schedule": "2 * * * *" }],
   "outputDirectory": "dist",
   "installCommand": "corepack enable pnpm && pnpm install --frozen-lockfile",
   "framework": "vite",
@@ -223,7 +222,7 @@
       "destination": "/api/provider/webhook?provider=whatsapp"
     },
     {
-      "source": "/e/:id/:language(ru|uk|cs|en|pl|sk)",
+      "source": "/e/:id/:language(ru|uk|cs|en)",
       "destination": "/api/meta/event-preview?event=:id&language=:language&capture=activity-attribution-v1"
     },
     {
