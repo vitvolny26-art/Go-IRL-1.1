@@ -91,6 +91,8 @@ export type BeautyWorkspace = {
   published: boolean;
   updatedAt: string;
   publicLink: string;
+  bookingMode: BeautyBookingMode;
+  calendarSync: BeautyCalendarSync;
   profile: {
     displayName: string;
     city: string;
@@ -420,6 +422,8 @@ export const createDefaultBeautyWorkspace = (language: Language = "en"): BeautyW
     published: false,
     updatedAt: new Date().toISOString(),
     publicLink: "https://goirl.local/beauty/anna",
+    bookingMode: "call_only",
+    calendarSync: { provider: "google", connected: false, verified: false, syncMode: "interval", syncIntervalMinutes: 60, lastSyncedAt: "" },
     profile: {
       ...localizedDefaults[language].profile,
       descriptionByLanguage: allDefaultDescriptions(),
@@ -477,6 +481,8 @@ export const upgradeBeautyWorkspace = (value: unknown, language: Language = "en"
     published: Boolean(candidate.published),
     updatedAt: typeof candidate.updatedAt === "string" ? candidate.updatedAt : defaults.updatedAt,
     publicLink: typeof candidate.publicLink === "string" ? candidate.publicLink : defaults.publicLink,
+    bookingMode: candidate.bookingMode === "automatic" || candidate.bookingMode === "semi_automatic" ? candidate.bookingMode : "call_only",
+    calendarSync: candidate.calendarSync && typeof candidate.calendarSync === "object" ? candidate.calendarSync : defaults.calendarSync,
     profile: {
       ...defaults.profile,
       ...candidate.profile,
