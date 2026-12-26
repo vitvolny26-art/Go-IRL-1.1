@@ -1,0 +1,24 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+const migration = readFileSync(new URL("../../supabase/migrations/20260903120000_grooming018j_beauty_cabinet_lifecycle.sql", import.meta.url), "utf8");
+const adminApi = readFileSync(new URL("../../api/_shared/beauty-owner-transfers.ts", import.meta.url), "utf8");
+
+// Safety baseline: the current platform handoff is a bearer-link auto-approval flow.
+// Never expose a superadmin initiation action before the candidate is bound to a
+// verified Google identity server-side. This regression guard protects against
+// inadvertently shipping a public invitation that can transfer the wrong cabinet.
+describe("MASTERS001 platform handoff release gate", () => {
+  it("recognizes that platform handoff changes ownership during claim", () => {
+    const claim = migration.slice(migration.indexOf("create or replace function public.go_irl_claim_beauty_workspace_owner_transfer"), migration.indexOf("create or replace function public.go_irl_decide_beauty_workspace_owner_transfer"));
+    expect(claim).toContain("if v_transfer.transfer_kind = 'platform_handoff' then");
+    expect(claim).toContain("owner_user_key = p_candidate_user_key");
+  });
+  it("does not expose an unbound platform-handoff initiation action", () => {
+    expect(adminApi).not.toContain('"prepare_beauty_platform_handoff"');
+  });
+  it("keeps the privileged preparation RPC service-role only", () => {
+    expect(migration).toContain("revoke all on function public.go_irl_prepare_beauty_platform_handoff(uuid,text,timestamptz,text) from public, anon, authenticated;");
+    expect(migration).toContain("grant execute on function public.go_irl_prepare_beauty_platform_handoff(uuid,text,timestamptz,text) to service_role;");
+  });
+});
