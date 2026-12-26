@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const migration = readFileSync(new URL("../../supabase/migrations/20260903120000_grooming018j_beauty_cabinet_lifecycle.sql", import.meta.url), "utf8");
+const boundMigration = readFileSync(new URL("../../supabase/migrations/20261226190000_masters001_bound_platform_handoff.sql", import.meta.url), "utf8");
 const adminApi = readFileSync(new URL("../../api/_shared/beauty-owner-transfers.ts", import.meta.url), "utf8");
 
 // Safety baseline: the current platform handoff is a bearer-link auto-approval flow.
@@ -15,7 +16,10 @@ describe("MASTERS001 platform handoff release gate", () => {
     expect(claim).toContain("owner_user_key = p_candidate_user_key");
   });
   it("does not expose an unbound platform-handoff initiation action", () => {
-    expect(adminApi).not.toContain('"prepare_beauty_platform_handoff"');
+    expect(adminApi).toContain("go_irl_prepare_bound_beauty_platform_handoff");
+    expect(boundMigration).toContain("expected_candidate_user_key is distinct from p_candidate_user_key");
+    expect(boundMigration).toContain("i.provider_user_id = v_transfer.expected_google_provider_user_id");
+    expect(boundMigration).toContain("candidate_mismatch");
   });
   it("keeps the privileged preparation RPC service-role only", () => {
     expect(migration).toContain("revoke all on function public.go_irl_prepare_beauty_platform_handoff(uuid,text,timestamptz,text) from public, anon, authenticated;");

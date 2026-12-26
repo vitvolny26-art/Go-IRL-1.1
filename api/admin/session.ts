@@ -1,6 +1,6 @@
 import { authorizeAdminRequest, productionAdminAuthorizationDependencies } from "../_shared/admin-authorization.js";
 import { executeAdminRoleAction, productionAdminRoleActionDependencies, type AdminRoleAction } from "../_shared/admin-role-actions.js";
-import { decideBeautyOwnerTransfer, listPendingBeautyOwnerTransfers } from "../_shared/beauty-owner-transfers.js";
+import { decideBeautyOwnerTransfer, listPendingBeautyOwnerTransfers, prepareBoundBeautyPlatformHandoff } from "../_shared/beauty-owner-transfers.js";
 import { fetchBeautyMasterRequests } from "../_shared/beauty-master-requests.js";
 import { checkInstagramPublisherReadiness } from "../_shared/instagram-publisher-readiness.js";
 import { publishSocialEvent, type SocialPublishLanguage, type SocialPublishTarget } from "../_shared/social-publishing.js";
@@ -21,6 +21,7 @@ const SOCIAL_PUBLISH_PROBE = "social-publish-event";
 const OFFERS_PROBE = "offers";
 const BEAUTY_MASTER_REQUESTS_ACTION = "list_beauty_master_requests";
 const BEAUTY_OWNER_TRANSFERS_ACTION = "list_beauty_owner_transfers";
+const BEAUTY_PLATFORM_HANDOFF_PREPARE_ACTION = "prepare_bound_beauty_platform_handoff";
 const BEAUTY_OWNER_TRANSFER_DECISION_ACTION = "decide_beauty_owner_transfer";
 const REGISTERED_USER_COUNT_ACTION = "registered_user_count";
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -167,6 +168,10 @@ export async function handleAdminSession(request: Request) {
     }
     if (action === BEAUTY_OWNER_TRANSFERS_ACTION) {
       const actionResult = await listPendingBeautyOwnerTransfers(result);
+      return json(actionResult.status, actionResult.payload);
+    }
+    if (action === BEAUTY_PLATFORM_HANDOFF_PREPARE_ACTION) {
+      const actionResult = await prepareBoundBeautyPlatformHandoff(result, body?.profileId, body?.recipientEmail);
       return json(actionResult.status, actionResult.payload);
     }
     if (action === BEAUTY_OWNER_TRANSFER_DECISION_ACTION) {

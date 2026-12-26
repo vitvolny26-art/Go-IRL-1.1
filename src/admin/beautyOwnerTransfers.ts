@@ -50,3 +50,15 @@ export async function decideBeautyOwnerTransfer(
 }
 
 export const requestedBeautyOwnerTransferId = () => new URL(window.location.href).searchParams.get("beauty_transfer")?.trim() || "";
+
+export type PreparedBeautyPlatformHandoff = {
+  status: "prepared"; transferId: string; recipientEmail: string;
+  recipientUserKey: string; claimPath: string; expiresAt: string;
+};
+
+export async function prepareBeautyPlatformHandoff(profileId: string, recipientEmail: string): Promise<PreparedBeautyPlatformHandoff> {
+  const payload = await requestAdminAction({ action: "prepare_bound_beauty_platform_handoff", profileId, recipientEmail });
+  const result = payload.beautyPlatformHandoff as PreparedBeautyPlatformHandoff | undefined;
+  if (!result || result.status !== "prepared") throw new Error("prepare_failed");
+  return result;
+}
