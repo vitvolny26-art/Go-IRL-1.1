@@ -17,14 +17,16 @@ export const barberArtwork = {
 const isManicure = (serviceName: string) => /manicure|маникюр|манікюр|manik[uú]ra|strengthen(?:ing)? natural nails|укреплен.*натуральн.*ногт|зміцнен.*натуральн.*нігт|zpevněn.*přírodn.*neht|minimalist(?:ic)? design|минималистич.*дизайн|мінімалістич.*дизайн|minimalistick.*design/i.test(serviceName);
 const isBarber = (serviceName: string) => /barber|barbershop|haircut|fade|beard trim|мужск.*стриж|стрижк|барбер|бород|чоловіч.*стриж|střih/i.test(serviceName);
 
+const isMassage = (serviceName: string) => /\bmassage\b|masáž|masaz|masa[żz]|массаж|масаж|manual therapy|manuální terapie|manuálna terapia|terapia manualna|мануальн[а-яіїє]* терап/i.test(serviceName);
+
 export type ServiceArtworkProfession = "nails" | "barber" | "massage";
 export type ServiceArtwork = { readonly card: string; readonly sheet: string; readonly share: string; readonly icon: string; readonly portfolio: string };
 export const massageArtwork = {
-  card: "/services/cards-4x3/s-03-massage.svg",
-  sheet: "/services/sheets-9x16/s-03-massage.svg",
-  share: "/services/share-6x5/s-03-massage.svg",
-  icon: "/services/icons/s-03-massage.svg",
-  portfolio: "/services/cards-4x3/s-03-massage.svg",
+  card: "/services/cards-4x3/s-03-massage.webp",
+  sheet: "/services/sheets-9x16/s-03-massage.webp",
+  share: "/services/share-6x5/s-03-massage.webp",
+  icon: "/services/icons/s-03-massage.webp",
+  portfolio: "/services/cards-4x3/s-03-massage.webp",
 } as const;
 
 export const serviceArtworkByProfession = { nails: manicureArtwork, barber: barberArtwork, massage: massageArtwork } satisfies Record<ServiceArtworkProfession, ServiceArtwork>;
@@ -37,5 +39,6 @@ export const resolveServiceArtwork = (profession: string | undefined, serviceNam
 export const getServiceArtwork = (serviceName: string) => {
   if (isManicure(serviceName)) return manicureArtwork;
   if (isBarber(serviceName)) return barberArtwork;
+  if (isMassage(serviceName)) return massageArtwork;
   return null;
 };

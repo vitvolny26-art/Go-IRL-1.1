@@ -1,7 +1,7 @@
 /* Barber residual UI cleanup: keep Nails defaults intact and scope overrides to an active Barber context. */
 
 /* The About heading already has a numbered label; the decorative sparkle is redundant for Barber. */
-body:has(.beauty-pro-profile-shell--barber) .beauty-pro-profile-about .beauty-pro-profile-heading > svg {
+body:has(.beauty-pro-profile-shell--barber, .beauty-pro-profile-shell--massage) .beauty-pro-profile-about .beauty-pro-profile-heading > svg {
   display: none !important;
 }
 
@@ -60,82 +60,82 @@ body:has(.beauty-workspace-shell[data-service-specialization="barber"]) .beauty-
 }
 
 /* Booking sheets are portals. The still-open Barber profile is the stable profession signal. */
-body:has(.beauty-pro-profile-shell--barber) .service-sheet-backdrop {
+body:has(.beauty-pro-profile-shell--barber, .beauty-pro-profile-shell--massage) .service-sheet-backdrop {
   background: rgba(0, 5, 12, 0.78) !important;
 }
 
-body:has(.beauty-pro-profile-shell--barber) .service-booking-sheet,
-body:has(.beauty-pro-profile-shell--barber) .service-popup-panel {
+body:has(.beauty-pro-profile-shell--barber, .beauty-pro-profile-shell--massage) .service-booking-sheet,
+body:has(.beauty-pro-profile-shell--barber, .beauty-pro-profile-shell--massage) .service-popup-panel {
   border-color: #d4af37 !important;
   background: linear-gradient(180deg, #07182b 0%, #03101e 100%) !important;
   color: #f5f7fa !important;
 }
 
-body:has(.beauty-pro-profile-shell--barber) .service-sheet-close,
-body:has(.beauty-pro-profile-shell--barber) .service-popup-close {
+body:has(.beauty-pro-profile-shell--barber, .beauty-pro-profile-shell--massage) .service-sheet-close,
+body:has(.beauty-pro-profile-shell--barber, .beauty-pro-profile-shell--massage) .service-popup-close {
   border-color: #d4af37 !important;
   background: #07182b !important;
   color: #d4af37 !important;
 }
 
-body:has(.beauty-pro-profile-shell--barber) .service-booking-sheet > p,
-body:has(.beauty-pro-profile-shell--barber) .service-booking-contact-grid label,
-body:has(.beauty-pro-profile-shell--barber) .service-calendar-weekdays span,
-body:has(.beauty-pro-profile-shell--barber) .service-picker-list small,
-body:has(.beauty-pro-profile-shell--barber) .service-popup-panel > p {
+body:has(.beauty-pro-profile-shell--barber, .beauty-pro-profile-shell--massage) .service-booking-sheet > p,
+body:has(.beauty-pro-profile-shell--barber, .beauty-pro-profile-shell--massage) .service-booking-contact-grid label,
+body:has(.beauty-pro-profile-shell--barber, .beauty-pro-profile-shell--massage) .service-calendar-weekdays span,
+body:has(.beauty-pro-profile-shell--barber, .beauty-pro-profile-shell--massage) .service-picker-list small,
+body:has(.beauty-pro-profile-shell--barber, .beauty-pro-profile-shell--massage) .service-popup-panel > p {
   color: #c7d0da !important;
 }
 
-body:has(.beauty-pro-profile-shell--barber) .service-booking-service-select,
-body:has(.beauty-pro-profile-shell--barber) .service-booking-contact-grid input,
-body:has(.beauty-pro-profile-shell--barber) .service-booking-contact-preference,
-body:has(.beauty-pro-profile-shell--barber) .service-calendar-toolbar input,
-body:has(.beauty-pro-profile-shell--barber) .service-calendar-toolbar button,
-body:has(.beauty-pro-profile-shell--barber) .service-calendar-grid > button,
-body:has(.beauty-pro-profile-shell--barber) .service-booking-selected,
-body:has(.beauty-pro-profile-shell--barber) .service-booking-slots button,
-body:has(.beauty-pro-profile-shell--barber) .service-picker-list > button,
-body:has(.beauty-pro-profile-shell--barber) .service-slots-popover .service-free-slots-list button,
-body:has(.beauty-pro-profile-shell--barber) .service-popup-panel .service-card-calendar-toolbar button,
-body:has(.beauty-pro-profile-shell--barber) .service-popup-panel .service-card-calendar-grid > button {
+body:has(.beauty-pro-profile-shell--barber, .beauty-pro-profile-shell--massage) .service-booking-service-select,
+body:has(.beauty-pro-profile-shell--barber, .beauty-pro-profile-shell--massage) .service-booking-contact-grid input,
+body:has(.beauty-pro-profile-shell--barber, .beauty-pro-profile-shell--massage) .service-booking-contact-preference,
+body:has(.beauty-pro-profile-shell--barber, .beauty-pro-profile-shell--massage) .service-calendar-toolbar input,
+body:has(.beauty-pro-profile-shell--barber, .beauty-pro-profile-shell--massage) .service-calendar-toolbar button,
+body:has(.beauty-pro-profile-shell--barber, .beauty-pro-profile-shell--massage) .service-calendar-grid > button,
+body:has(.beauty-pro-profile-shell--barber, .beauty-pro-profile-shell--massage) .service-booking-selected,
+body:has(.beauty-pro-profile-shell--barber, .beauty-pro-profile-shell--massage) .service-booking-slots button,
+body:has(.beauty-pro-profile-shell--barber, .beauty-pro-profile-shell--massage) .service-picker-list > button,
+body:has(.beauty-pro-profile-shell--barber, .beauty-pro-profile-shell--massage) .service-slots-popover .service-free-slots-list button,
+body:has(.beauty-pro-profile-shell--barber, .beauty-pro-profile-shell--massage) .service-popup-panel .service-card-calendar-toolbar button,
+body:has(.beauty-pro-profile-shell--barber, .beauty-pro-profile-shell--massage) .service-popup-panel .service-card-calendar-grid > button {
   border-color: rgba(212, 175, 55, 0.54) !important;
   background: #0b2036 !important;
   color: #f5f7fa !important;
 }
 
-body:has(.beauty-pro-profile-shell--barber) .service-booking-contact-preference-box {
+body:has(.beauty-pro-profile-shell--barber, .beauty-pro-profile-shell--massage) .service-booking-contact-preference-box {
   border-color: rgba(199, 208, 218, 0.54) !important;
   background: #061626 !important;
   color: #03101e !important;
 }
 
-body:has(.beauty-pro-profile-shell--barber) .service-booking-contact-grid input:focus,
-body:has(.beauty-pro-profile-shell--barber) .service-booking-contact-preference:focus-within {
+body:has(.beauty-pro-profile-shell--barber, .beauty-pro-profile-shell--massage) .service-booking-contact-grid input:focus,
+body:has(.beauty-pro-profile-shell--barber, .beauty-pro-profile-shell--massage) .service-booking-contact-preference:focus-within {
   border-color: #d4af37 !important;
   box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.18) !important;
 }
 
-body:has(.beauty-pro-profile-shell--barber) .service-calendar-grid > button.is-selected,
-body:has(.beauty-pro-profile-shell--barber) .service-booking-slots button.is-selected,
-body:has(.beauty-pro-profile-shell--barber) .service-picker-list > button.is-selected,
-body:has(.beauty-pro-profile-shell--barber) .service-popup-panel .service-card-calendar-grid > button.is-selected,
-body:has(.beauty-pro-profile-shell--barber) .service-booking-contact-preference input:checked + .service-booking-contact-preference-box,
-body:has(.beauty-pro-profile-shell--barber) .service-sheet-book {
+body:has(.beauty-pro-profile-shell--barber, .beauty-pro-profile-shell--massage) .service-calendar-grid > button.is-selected,
+body:has(.beauty-pro-profile-shell--barber, .beauty-pro-profile-shell--massage) .service-booking-slots button.is-selected,
+body:has(.beauty-pro-profile-shell--barber, .beauty-pro-profile-shell--massage) .service-picker-list > button.is-selected,
+body:has(.beauty-pro-profile-shell--barber, .beauty-pro-profile-shell--massage) .service-popup-panel .service-card-calendar-grid > button.is-selected,
+body:has(.beauty-pro-profile-shell--barber, .beauty-pro-profile-shell--massage) .service-booking-contact-preference input:checked + .service-booking-contact-preference-box,
+body:has(.beauty-pro-profile-shell--barber, .beauty-pro-profile-shell--massage) .service-sheet-book {
   border-color: #d4af37 !important;
   background: #d4af37 !important;
   color: #03101e !important;
 }
 
-body:has(.beauty-pro-profile-shell--barber) .service-calendar-grid > button:disabled,
-body:has(.beauty-pro-profile-shell--barber) .service-popup-panel .service-card-calendar-grid > button:disabled {
+body:has(.beauty-pro-profile-shell--barber, .beauty-pro-profile-shell--massage) .service-calendar-grid > button:disabled,
+body:has(.beauty-pro-profile-shell--barber, .beauty-pro-profile-shell--massage) .service-popup-panel .service-card-calendar-grid > button:disabled {
   border-color: rgba(199, 208, 218, 0.16) !important;
   background: #06111f !important;
   color: #667587 !important;
 }
 
-body:has(.beauty-pro-profile-shell--barber) .service-calendar-grid > button small,
-body:has(.beauty-pro-profile-shell--barber) .service-picker-list b,
-body:has(.beauty-pro-profile-shell--barber) .service-booking-selected svg {
+body:has(.beauty-pro-profile-shell--barber, .beauty-pro-profile-shell--massage) .service-calendar-grid > button small,
+body:has(.beauty-pro-profile-shell--barber, .beauty-pro-profile-shell--massage) .service-picker-list b,
+body:has(.beauty-pro-profile-shell--barber, .beauty-pro-profile-shell--massage) .service-booking-selected svg {
   color: #d4af37 !important;
 }
 

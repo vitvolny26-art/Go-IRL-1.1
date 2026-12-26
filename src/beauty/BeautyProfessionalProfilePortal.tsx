@@ -19,11 +19,11 @@ import {
   Ticket,
   X,
 } from "lucide-react";
-import { barberArtwork, resolveServiceArtwork } from "../services/serviceArtwork";
+import { barberArtwork, massageArtwork, resolveServiceArtwork } from "../services/serviceArtwork";
 import { loadProfessionalDirectory, type ServicesProfessional } from "../services/servicesProfessionalDirectory";
 import { useAppStore } from "../store";
 import type { Language } from "../types";
-import { buildBeautyProfessionalProfileSummary } from "./beautyProfessionalProfileModel";
+import { buildBeautyProfessionalProfileSummary, type BeautyProfessionalProfileSummary } from "./beautyProfessionalProfileModel";
 import { beautyProfessionalPhotoPortfolioId } from "./beautyProfessionalPhoto";
 import "./beauty-professional-profile.css";
 import "./beauty-portfolio-rail.css";
@@ -267,6 +267,14 @@ const copy = {
   },
 } satisfies Record<Language, Record<string, string>>;
 
+const formatPublicLanguages = (value: string) => {
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (Array.isArray(parsed) && parsed.every((item) => typeof item === "string")) return parsed.join(", ");
+  } catch { /* legacy rows contain plain text */ }
+  return value;
+};
+
 const price = (value: number, currency: string, language: Language) =>
   new Intl.NumberFormat(locale[language], { maximumFractionDigits: 0 }).format(value) + ` ${currency}`;
 
@@ -355,9 +363,35 @@ export function BeautyProfessionalProfilePortal() {
     );
   }
 
+  return createPortal(
+    <BeautyProfessionalProfileContent
+      summary={summary} language={language} triggerCardAction={triggerCardAction}
+      onClose={() => setOpenProfile(null)} selectedImage={selectedImage} setSelectedImage={setSelectedImage} />,
+    document.body,
+  );
+}
+
+type ProfileImage = { url: string; alt: string };
+type ProfileContentProps = {
+  summary: BeautyProfessionalProfileSummary;
+  language: Language;
+  triggerCardAction: (selector: string) => void;
+  onClose: () => void;
+  selectedImage: ProfileImage | null;
+  setSelectedImage: (image: ProfileImage | null) => void;
+  standalone?: boolean;
+  onPriceListClick?: () => void;
+};
+
+/** Same profession-aware content for catalog overlay and direct public profile. */
+export function BeautyProfessionalProfileContent({
+  summary, language, triggerCardAction, onClose, selectedImage, setSelectedImage,
+  standalone = false, onPriceListClick,
+}: ProfileContentProps) {
+  const text = copy[language];
   const { professional, services, priceFrom, durationFrom, durationTo } = summary;
   const artwork = resolveServiceArtwork(professional.profession, professional.serviceName);
-  const profileProfession = professional.profession || (artwork === barberArtwork ? "barber" : artwork ? "nails" : "");
+  const profileProfession = professional.profession || (artwork === barberArtwork ? "barber" : artwork === massageArtwork ? "massage" : artwork ? "nails" : "");
   const profileClassName = profileProfession
     ? `beauty-pro-profile-shell beauty-pro-profile-shell--${profileProfession}`
     : "beauty-pro-profile-shell";
@@ -370,22 +404,24 @@ export function BeautyProfessionalProfilePortal() {
     { label: text.specialization, value: professional.specialization, icon: Sparkles },
     { label: text.hygiene, value: professional.hygiene, icon: ShieldCheck },
     { label: text.materials, value: professional.materials, icon: Brush },
-    { label: text.spokenLanguages, value: professional.spokenLanguages, icon: Languages },
+    { label: text.spokenLanguages, value: formatPublicLanguages(professional.spokenLanguages), icon: Languages },
     { label: text.certificates, value: professional.certificates, icon: BadgeCheck },
     { label: text.bookingNotes, value: professional.bookingNotes, icon: BookOpen },
   ].filter((item) => item.value.trim());
   const showAbout = Boolean(professional.description.trim() || details.length);
   const professionalPhoto = professional.portfolio.find((item) => item.id === beautyProfessionalPhotoPortfolioId) || null;
   const showPortfolio = professional.portfolio.length > 0;
+  const openPriceList = onPriceListClick || (() => triggerCardAction(".services-professional-actions .secondary"));
+  const heroArtwork = artwork?.sheet;
 
-  return createPortal(
-    <div className={backdropClassName} onPointerDown={() => setOpenProfile(null)}>
-      <article className={profileClassName} role="dialog" aria-modal="true" aria-label={professional.displayName} onPointerDown={(event) => event.stopPropagation()}>
-        <button className="beauty-pro-profile-close" type="button" aria-label={text.close} onClick={() => setOpenProfile(null)}><X /></button>
+  return (
+    <div className={backdropClassName + (standalone ? " beauty-pro-profile-backdrop--page" : "")} onPointerDown={standalone ? undefined : onClose}>
+      <article className={profileClassName} role={standalone ? undefined : "dialog"} aria-modal={standalone ? undefined : true} aria-label={professional.displayName} onPointerDown={standalone ? undefined : (event) => event.stopPropagation()}>
+        <button className="beauty-pro-profile-close" type="button" aria-label={text.close} onClick={onClose}><X /></button>
 
         <div className="beauty-pro-profile-intro">
           <header className="beauty-pro-profile-hero">
-            {artwork && <img src={artwork.sheet} alt="" decoding="async" />}
+            {heroArtwork && <img src={heroArtwork} alt="" decoding="async" />}
             <div className="beauty-pro-profile-hero-shade" />
             <div className="beauty-pro-profile-hero-copy">
               <span><Sparkles />{text.eyebrow}</span>
@@ -400,6 +436,8 @@ export function BeautyProfessionalProfilePortal() {
               >
                 <img src={professionalPhoto.imageUrl} alt={professionalPhoto.alt || professional.displayName} loading="lazy" decoding="async" />
               </button>}
+              {standalone && profileProfession === "massage" && !professionalPhoto && artwork?.card &&
+                <img className="beauty-pro-profile-category-cover" src={artwork.card} alt="" aria-hidden="true" decoding="async" />}
             </div>
           </header>
 
@@ -410,7 +448,7 @@ export function BeautyProfessionalProfilePortal() {
           </section>
 
           <nav className="beauty-pro-profile-primary-actions" aria-label={text.eyebrow}>
-            <button className="secondary" type="button" onClick={() => triggerCardAction(".services-professional-actions .secondary")}><Scissors />{text.priceList}</button>
+            <button className="secondary" type="button" onClick={openPriceList}><Scissors />{text.priceList}</button>
             <button className="primary" type="button" onClick={() => triggerCardAction(".services-professional-actions .primary")}><CalendarDays />{text.book}</button>
           </nav>
         </div>
@@ -467,7 +505,7 @@ export function BeautyProfessionalProfilePortal() {
         </div>
 
         <footer className="beauty-pro-profile-sticky-actions">
-          <button className="secondary" type="button" onClick={() => triggerCardAction(".services-professional-actions .secondary")}><Scissors />{text.priceList}</button>
+          <button className="secondary" type="button" onClick={openPriceList}><Scissors />{text.priceList}</button>
           <button className="primary" type="button" onClick={() => triggerCardAction(".services-professional-actions .primary")}><CalendarDays />{text.book}</button>
         </footer>
       </article>
@@ -475,7 +513,6 @@ export function BeautyProfessionalProfilePortal() {
         <button type="button" aria-label={text.closeImage} onClick={() => setSelectedImage(null)}><X /></button>
         <img src={selectedImage.url} alt={selectedImage.alt} onPointerDown={(event) => event.stopPropagation()} />
       </div>}
-    </div>,
-    document.body,
+    </div>
   );
 }

@@ -153,16 +153,22 @@
   font-size:13px!important;
 }
 
-/* Barber public profile: use the profession registry artwork and the master barber navy/gold/silver visual system. */
-.beauty-pro-profile-backdrop--barber{
+/* Barber and Massage share the established navy/gold/silver palette; each retains its own artwork. */
+.beauty-pro-profile-backdrop--barber,
+.beauty-pro-profile-backdrop--massage{
   background:#020812!important;
 }
 
-.beauty-pro-profile-shell--barber{
+.beauty-pro-profile-shell--barber,
+.beauty-pro-profile-shell--massage{
   --beauty-barber-navy:#07182b;
   --beauty-barber-navy-strong:#03101e;
   --beauty-barber-gold:#d4af37;
   --beauty-barber-silver:#c7d0da;
+  color:#f5f7fa!important;
+}
+
+.beauty-pro-profile-shell--barber{
   background:
     linear-gradient(90deg,rgba(2,9,17,.24) 0%,rgba(3,12,23,.56) 42%,rgba(3,14,26,.9) 100%),
     linear-gradient(180deg,rgba(2,8,15,.08) 0%,rgba(3,13,24,.58) 48%,rgba(2,9,17,.94) 100%),
@@ -178,68 +184,68 @@
   box-shadow:0 12px 34px rgba(0,0,0,.48),0 0 0 1px rgba(199,208,218,.08)!important;
 }
 
-.beauty-pro-profile-shell--barber .beauty-pro-profile-hero-copy p,
-.beauty-pro-profile-shell--barber .beauty-pro-profile-about>p,
-.beauty-pro-profile-shell--barber .beauty-pro-profile-benefits>div,
-.beauty-pro-profile-shell--barber .beauty-pro-profile-details p,
-.beauty-pro-profile-shell--barber .beauty-pro-profile-empty-reviews p,
-.beauty-pro-profile-shell--barber .beauty-pro-profile-rating-card p{
+:is(.beauty-pro-profile-shell--barber,.beauty-pro-profile-shell--massage) .beauty-pro-profile-hero-copy p,
+:is(.beauty-pro-profile-shell--barber,.beauty-pro-profile-shell--massage) .beauty-pro-profile-about>p,
+:is(.beauty-pro-profile-shell--barber,.beauty-pro-profile-shell--massage) .beauty-pro-profile-benefits>div,
+:is(.beauty-pro-profile-shell--barber,.beauty-pro-profile-shell--massage) .beauty-pro-profile-details p,
+:is(.beauty-pro-profile-shell--barber,.beauty-pro-profile-shell--massage) .beauty-pro-profile-empty-reviews p,
+:is(.beauty-pro-profile-shell--barber,.beauty-pro-profile-shell--massage) .beauty-pro-profile-rating-card p{
   color:var(--beauty-barber-silver)!important;
 }
 
-.beauty-pro-profile-shell--barber .beauty-pro-profile-hero-copy button,
-.beauty-pro-profile-shell--barber .beauty-pro-profile-price-list small,
-.beauty-pro-profile-shell--barber .beauty-pro-profile-contact-grid small{
+:is(.beauty-pro-profile-shell--barber,.beauty-pro-profile-shell--massage) .beauty-pro-profile-hero-copy button,
+:is(.beauty-pro-profile-shell--barber,.beauty-pro-profile-shell--massage) .beauty-pro-profile-price-list small,
+:is(.beauty-pro-profile-shell--barber,.beauty-pro-profile-shell--massage) .beauty-pro-profile-contact-grid small{
   color:#aeb8c4!important;
 }
 
-.beauty-pro-profile-shell--barber .beauty-pro-profile-heading small,
-.beauty-pro-profile-shell--barber .beauty-pro-profile-heading>svg,
-.beauty-pro-profile-shell--barber .beauty-pro-profile-price-list b,
-.beauty-pro-profile-shell--barber .beauty-pro-profile-price-list small svg,
-.beauty-pro-profile-shell--barber .beauty-pro-profile-benefits svg,
-.beauty-pro-profile-shell--barber .beauty-pro-profile-contact-grid>button>svg,
-.beauty-pro-profile-shell--barber .beauty-pro-profile-rating-card>strong{
+:is(.beauty-pro-profile-shell--barber,.beauty-pro-profile-shell--massage) .beauty-pro-profile-heading small,
+:is(.beauty-pro-profile-shell--barber,.beauty-pro-profile-shell--massage) .beauty-pro-profile-heading>svg,
+:is(.beauty-pro-profile-shell--barber,.beauty-pro-profile-shell--massage) .beauty-pro-profile-price-list b,
+:is(.beauty-pro-profile-shell--barber,.beauty-pro-profile-shell--massage) .beauty-pro-profile-price-list small svg,
+:is(.beauty-pro-profile-shell--barber,.beauty-pro-profile-shell--massage) .beauty-pro-profile-benefits svg,
+:is(.beauty-pro-profile-shell--barber,.beauty-pro-profile-shell--massage) .beauty-pro-profile-contact-grid>button>svg,
+:is(.beauty-pro-profile-shell--barber,.beauty-pro-profile-shell--massage) .beauty-pro-profile-rating-card>strong{
   color:var(--beauty-barber-gold)!important;
 }
 
-.beauty-pro-profile-shell--barber .beauty-pro-profile-price-list>button,
-.beauty-pro-profile-shell--barber .beauty-pro-profile-contact-grid>button,
-.beauty-pro-profile-shell--barber .beauty-pro-profile-benefits,
-.beauty-pro-profile-shell--barber .beauty-pro-profile-rating-card,
-.beauty-pro-profile-shell--barber .beauty-pro-profile-empty-reviews,
-.beauty-pro-profile-shell--barber .beauty-pro-profile-details article{
+:is(.beauty-pro-profile-shell--barber,.beauty-pro-profile-shell--massage) .beauty-pro-profile-price-list>button,
+:is(.beauty-pro-profile-shell--barber,.beauty-pro-profile-shell--massage) .beauty-pro-profile-contact-grid>button,
+:is(.beauty-pro-profile-shell--barber,.beauty-pro-profile-shell--massage) .beauty-pro-profile-benefits,
+:is(.beauty-pro-profile-shell--barber,.beauty-pro-profile-shell--massage) .beauty-pro-profile-rating-card,
+:is(.beauty-pro-profile-shell--barber,.beauty-pro-profile-shell--massage) .beauty-pro-profile-empty-reviews,
+:is(.beauty-pro-profile-shell--barber,.beauty-pro-profile-shell--massage) .beauty-pro-profile-details article{
   border-color:rgba(212,175,55,.58)!important;
   background:linear-gradient(135deg,rgba(7,24,43,.88),rgba(3,16,30,.76))!important;
   box-shadow:0 12px 28px rgba(0,0,0,.2)!important;
 }
 
-.beauty-pro-profile-shell--barber .beauty-pro-profile-price-list>button:hover,
-.beauty-pro-profile-shell--barber .beauty-pro-profile-contact-grid>button:hover{
+:is(.beauty-pro-profile-shell--barber,.beauty-pro-profile-shell--massage) .beauty-pro-profile-price-list>button:hover,
+:is(.beauty-pro-profile-shell--barber,.beauty-pro-profile-shell--massage) .beauty-pro-profile-contact-grid>button:hover{
   background:linear-gradient(135deg,rgba(12,37,64,.94),rgba(5,20,37,.84))!important;
 }
 
-.beauty-pro-profile-shell--barber .beauty-pro-profile-primary-actions .primary,
-.beauty-pro-profile-shell--barber .beauty-pro-profile-sticky-actions .primary,
-.beauty-pro-profile-shell--barber .beauty-pro-profile-primary-actions .secondary,
-.beauty-pro-profile-shell--barber .beauty-pro-profile-sticky-actions .secondary{
+:is(.beauty-pro-profile-shell--barber,.beauty-pro-profile-shell--massage) .beauty-pro-profile-primary-actions .primary,
+:is(.beauty-pro-profile-shell--barber,.beauty-pro-profile-shell--massage) .beauty-pro-profile-sticky-actions .primary,
+:is(.beauty-pro-profile-shell--barber,.beauty-pro-profile-shell--massage) .beauty-pro-profile-primary-actions .secondary,
+:is(.beauty-pro-profile-shell--barber,.beauty-pro-profile-shell--massage) .beauty-pro-profile-sticky-actions .secondary{
   border-color:rgba(212,175,55,.88)!important;
   color:#e5c65a!important;
 }
 
-.beauty-pro-profile-shell--barber .beauty-pro-profile-sticky-actions{
+:is(.beauty-pro-profile-shell--barber,.beauty-pro-profile-shell--massage) .beauty-pro-profile-sticky-actions{
   border-top-color:rgba(212,175,55,.38)!important;
   background:linear-gradient(180deg,rgba(3,16,30,.16) 0%,rgba(3,16,30,.94) 34%,rgba(2,10,19,.99) 100%)!important;
   box-shadow:0 -18px 34px rgba(1,7,13,.84)!important;
 }
 
 @media(min-width:960px){
-  html[data-go-irl-client="web"] .beauty-pro-profile-shell--barber .beauty-pro-profile-intro{
+  html[data-go-irl-client="web"] :is(.beauty-pro-profile-shell--barber,.beauty-pro-profile-shell--massage) .beauty-pro-profile-intro{
     border-right:1px solid rgba(212,175,55,.38)!important;
     background:linear-gradient(180deg,rgba(3,15,28,.08),rgba(3,15,28,.4))!important;
   }
 
-  html[data-go-irl-client="web"] .beauty-pro-profile-shell--barber .beauty-pro-profile-content{
+  html[data-go-irl-client="web"] :is(.beauty-pro-profile-shell--barber,.beauty-pro-profile-shell--massage) .beauty-pro-profile-content{
     background:linear-gradient(180deg,rgba(4,17,31,.9),rgba(2,11,21,.97))!important;
   }
 }
@@ -290,4 +296,84 @@ body.beauty-profile-open .service-popup-backdrop{
     min-height:42px!important;
     font-size:12px!important;
   }
+}
+
+/* A direct master profile reuses the entire catalog profile template in page flow.
+   Keep the guest authentication strip visible and the existing booking portal above it. */
+.beauty-pro-profile-backdrop.beauty-pro-profile-backdrop--page {
+  position:relative!important;
+  inset:auto!important;
+  z-index:auto!important;
+  min-height:calc(100dvh - 100px);
+  background:transparent!important;
+}
+.beauty-pro-profile-backdrop--page .beauty-pro-profile-shell:not(.beauty-pro-profile-state) {
+  height:auto!important;
+  max-height:none!important;
+  min-height:calc(100dvh - 100px);
+  overflow:visible;
+}
+@media(min-width:960px) {
+  html[data-go-irl-client="web"] .app:has([data-public-master]) {
+    padding-left:24px!important;
+  }
+  html[data-go-irl-client="web"] .beauty-pro-profile-backdrop--page .beauty-pro-profile-shell:not(.beauty-pro-profile-state) {
+    height:min(880px,calc(100dvh - 132px))!important;
+    max-height:calc(100dvh - 132px)!important;
+    min-height:0;
+    overflow:hidden;
+  }
+}
+/* Use the same established Barber palette and gradients, with the approved
+   Massage source images only. The service illustration is not a portrait. */
+.beauty-pro-profile-shell--massage{
+  background:
+    linear-gradient(90deg,rgba(2,9,17,.24) 0%,rgba(3,12,23,.56) 42%,rgba(3,14,26,.9) 100%),
+    linear-gradient(180deg,rgba(2,8,15,.08) 0%,rgba(3,13,24,.58) 48%,rgba(2,9,17,.94) 100%),
+    url('/services/sheets-9x16/s-03-massage.webp') center top/100% auto no-repeat,
+    #07182b!important;
+}
+.beauty-pro-profile-shell--massage .beauty-pro-profile-hero-copy h1::before{
+  border-color:rgba(212,175,55,.94)!important;
+  background:
+    linear-gradient(145deg,rgba(5,19,34,.18),rgba(2,9,17,.66)),
+    url('/services/icons/s-03-massage.webp') center/cover no-repeat!important;
+  box-shadow:0 12px 34px rgba(0,0,0,.48),0 0 0 1px rgba(199,208,218,.08)!important;
+}
+@media(min-width:960px) {
+  html[data-go-irl-client="web"] .beauty-pro-profile-shell--massage{
+    background:#07182b!important;
+  }
+  html[data-go-irl-client="web"] .beauty-pro-profile-shell--massage .beauty-pro-profile-intro{
+    background:
+      linear-gradient(180deg,rgba(3,15,28,.50) 0%,rgba(3,15,28,.52) 42%,rgba(2,10,19,.94) 100%),
+      url('/services/sheets-9x16/s-03-massage.webp') center top/cover no-repeat!important;
+  }
+}
+html:has([data-public-master] .beauty-pro-profile-shell--massage) :is(.guest-app-auth-button.telegram,.guest-app-auth-status,.guest-app-auth-legal a,.assistant-launcher span) {
+  color:#e5c65a!important;
+}
+html:has([data-public-master] .beauty-pro-profile-shell--massage) :is(.guest-app-auth-button.telegram,.guest-app-auth-strip.is-prompted,.assistant-launcher) {
+  border-color:rgba(212,175,55,.78)!important;
+}
+/* Direct public page does not have the normal catalog header/rail. */
+html.go-irl-guest-app:has([data-public-master]) .guest-app-auth-strip {
+  top:calc(var(--app-safe-top) + 8px)!important;
+  width:min(calc(100% - 24px),536px)!important;
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+}
+html.go-irl-guest-app .app:has([data-public-master]) {
+  padding-top:calc(var(--app-safe-top) + 76px)!important;
+}
+.beauty-pro-profile-category-cover {
+  display:block;
+  width:100%;
+  margin-top:18px;
+  aspect-ratio:4/3;
+  object-fit:cover;
+  border:1px solid rgba(226,189,78,.38);
+  border-radius:18px;
+}
+@media(max-width:699px) {
+  .beauty-pro-profile-category-cover { max-height:180px;object-fit:contain;background:#07182b; }
 }
