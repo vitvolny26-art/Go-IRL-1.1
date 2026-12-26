@@ -1,7 +1,7 @@
+import { publicMasterRoute } from "./services/masterPublicRoute";
 import { resolveActivityEntryIntent } from "./auth/activityEntryIntent";
 
 const guestCatalogPaths = new Set(["/activities", "/offers", "/services", "/city-posters", "/masters"]);
-const beautyGuestPathPattern = /^\/(?:beauty\/[^/]+|master\/[^/]+\/[^/]+)(?:\/(?:ru|uk|cs|en|pl|sk))?$/i;
 
 const normalizePath = (pathname: string) => pathname.replace(/\/+$/, "") || "/";
 
@@ -9,13 +9,13 @@ export const isPublicGuestServicesRoute = (pathname: string) => {
   const normalized = normalizePath(pathname);
   return normalized === "/services"
     || normalized === "/masters"
-    || beautyGuestPathPattern.test(normalized);
+    || Boolean(publicMasterRoute(normalized));
 };
 
 export const isPublicGuestAppRoute = (pathname: string) => {
   const normalized = normalizePath(pathname);
   return guestCatalogPaths.has(normalized)
-    || beautyGuestPathPattern.test(normalized)
+    || Boolean(publicMasterRoute(normalized))
     || Boolean(resolveActivityEntryIntent({ pathname: normalized }));
 };
 

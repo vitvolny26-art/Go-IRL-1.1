@@ -21,7 +21,7 @@ export type ServicesProfessional = {
   instagramUrl: string;
   experience: string;
   specialization: string;
-  profession?: "nails" | "barber" | "";
+  profession?: "nails" | "barber" | "massage" | "";
   hygiene: string;
   materials: string;
   spokenLanguages: string;
@@ -122,7 +122,7 @@ const parsePortfolio = (value: unknown, language: Language): ServicesProfessiona
     .map(({ id, imageUrl, alt }) => ({ id, imageUrl, alt }));
 };
 
-const normalizeProfession = (value: unknown): "nails" | "barber" | "" => value === "nails" || value === "barber" ? value : "";
+const normalizeProfession = (value: unknown): "nails" | "barber" | "massage" | "" => value === "nails" || value === "barber" || value === "massage" ? value : "";
 
 const mapProfessional = (row: ServicesProfessionalRow, language: Language): ServicesProfessional => ({
   profileId: row.profile_id,
@@ -265,4 +265,23 @@ export const professionalCountLabel = (language: Language, count: number) => {
   }
   if (language === "cs") return `${count === 1 ? "profesionál" : "profesionálů"} · Vlasy, pleť, nehty a další služby osobní péče`;
   return `${count === 1 ? "professional" : "professionals"} · Hair, skin, nails and other personal care services`;
+};
+
+
+/** Dedicated link: never use demo data, city selection, or substitute another profile. */
+export const loadPublicMaster = async (
+  slug: string,
+  profession: string | null,
+  language: Language,
+  client: SupabaseClient = supabase,
+): Promise<ServicesProfessional[]> => {
+  if (!slug || profession === "") return [];
+  const result = await client.rpc("go_irl_get_public_master", {
+    p_slug: slug, p_profession: profession, p_language: language,
+  });
+  if (result.error) throw result.error;
+  const rows = ((result.data || []) as ServicesProfessionalRow[])
+    .filter((row) => row.slug === slug && (!profession || row.service_specialization === profession));
+  if (new Set(rows.map((row) => row.profile_id)).size > 1) return [];
+  return rows.map((row) => mapProfessional(row, language));
 };
