@@ -183,9 +183,10 @@ type ServiceActivityCardProps = {
   serviceOptions?: ServicesProfessional[];
   language: Language;
   artworkVariant?: "share" | "card" | "sheet";
+  serverOnly?: boolean;
 };
 
-export function ServiceActivityCard({ professional: initialProfessional, serviceOptions = [], language, artworkVariant = "share" }: ServiceActivityCardProps) {
+export function ServiceActivityCard({ professional: initialProfessional, serviceOptions = [], language, artworkVariant = "share", serverOnly = false }: ServiceActivityCardProps) {
   const labels = text[language];
   const waitlistLabels = waitlistText[language];
   const options = useMemo(() => Array.from(new Map([initialProfessional, ...serviceOptions].map((item) => [serviceKey(item), item])).values()), [initialProfessional, serviceOptions]);
@@ -253,9 +254,10 @@ export function ServiceActivityCard({ professional: initialProfessional, service
     setAvailabilityMonth(calendarMonth);
     setAvailabilityLoading(true);
     setAvailabilityError(false);
-    void loadServiceAvailability(professional.profileId, professional.serviceId, fromDate, toDate)
+    void loadServiceAvailability(professional.profileId, professional.serviceId, fromDate, toDate, serverOnly ? { browserMock: false } : {})
       .then((snapshot) => {
         if (!active) return;
+        if (serverOnly && snapshot.source !== "server") throw new Error("Public master availability requires server data");
         setAvailability(snapshot);
         setAvailabilityLoading(false);
       })
@@ -266,14 +268,14 @@ export function ServiceActivityCard({ professional: initialProfessional, service
         setAvailabilityLoading(false);
       });
     return () => { active = false; };
-  }, [availabilityRevision, calendarMonth, professional.profileId, professional.serviceId]);
+  }, [availabilityRevision, calendarMonth, professional.profileId, professional.serviceId, serverOnly]);
 
   useEffect(() => {
     let active = true;
     const { fromDate, toDate } = availabilityRange(calendarMonth);
     setWaitlistLoading(true);
     setWaitlistLoadError(false);
-    void loadServiceWaitlistableSlots(professional.profileId, professional.serviceId, fromDate, toDate)
+    void loadServiceWaitlistableSlots(professional.profileId, professional.serviceId, fromDate, toDate, serverOnly ? { browserMock: false } : {})
       .then((snapshot) => {
         if (!active) return;
         setWaitlistable(snapshot);
@@ -286,16 +288,16 @@ export function ServiceActivityCard({ professional: initialProfessional, service
         setWaitlistLoading(false);
       });
     return () => { active = false; };
-  }, [availabilityRevision, calendarMonth, professional.profileId, professional.serviceId]);
+  }, [availabilityRevision, calendarMonth, professional.profileId, professional.serviceId, serverOnly]);
 
   const slotsForDate = useCallback((date: string, item: ServicesProfessional = professional) => {
     const localSlots = freeSlotsFor(date, item.profileId, item.serviceName);
     const currentService = item.profileId === professional.profileId && item.serviceId === professional.serviceId;
-    if (!currentService || date.slice(0, 7) !== availabilityMonth) return localSlots;
+    if (!currentService || date.slice(0, 7) !== availabilityMonth) return serverOnly ? [] : localSlots;
     if (availabilityLoading || availabilityError) return [];
     if (availability?.source === "server") return availability.slotsByDate[date] || [];
-    return localSlots;
-  }, [availability, availabilityError, availabilityLoading, availabilityMonth, bookingSent, professional]);
+    return serverOnly ? [] : localSlots;
+  }, [availability, availabilityError, availabilityLoading, availabilityMonth, bookingSent, professional, serverOnly]);
 
   const waitlistSlotsForDate = useCallback((date: string) => {
     if (date.slice(0, 7) !== availabilityMonth || waitlistLoading || waitlistLoadError) return [];
@@ -310,7 +312,7 @@ export function ServiceActivityCard({ professional: initialProfessional, service
   const occupiedCount = Math.max(0, defaultSlots.length - cardSlots.length);
   const slotSummary = availability?.source === "server" && availabilityMonth === cardDate.slice(0, 7)
     ? String(cardSlots.length)
-    : `${occupiedCount}/${defaultSlots.length}`;
+    : serverOnly ? "—" : `${occupiedCount}/${defaultSlots.length}`;
   const bookingFormValid = Boolean(time && bookingName.trim() && bookingContact.trim() && !bookingSubmitting);
 
   useEffect(() => {
@@ -423,7 +425,7 @@ export function ServiceActivityCard({ professional: initialProfessional, service
         date: bookingDate,
         time: waitlistTime,
         idempotencyKey: waitlistIdempotencyKey,
-      });
+      }, serverOnly ? { browserMock: false } : {});
       if (result.result === "joined" || result.result === "existing") {
         setWaitlistSent(true);
       } else {
@@ -458,8 +460,8 @@ export function ServiceActivityCard({ professional: initialProfessional, service
         currency: professional.currency,
         publicLocation: professional.publicLocation,
         idempotencyKey,
-      });
-      if (["created", "existing", "local_created"].includes(result.result)) {
+      }, serverOnly ? { browserMock: false, createLocal: () => { throw new Error("Public master booking requires server authorization"); } } : {});
+      if (["created", "existing", "local_created"].includes(result.result) && (!serverOnly || result.result !== "local_created")) {
         setBookingSent(true);
       } else {
         setBookingError(bookingResultMessage(result.result));

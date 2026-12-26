@@ -1,3 +1,4 @@
+import { publicMasterRoute } from "./services/masterPublicRoute";
 import { lazy, StrictMode, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -367,6 +368,7 @@ const BeautySetupPage = lazy(() => import("./beauty/BeautySetupPage").then((modu
 const BeautyRouteGuard = lazy(() => import("./beauty/BeautyRouteGuard").then((module) => ({ default: module.BeautyRouteGuard })));
 const BeautyMasterClaimPage = lazy(() => import("./beauty/BeautyMasterClaimPage").then((module) => ({ default: module.BeautyMasterClaimPage })));
 const UserCommunicationPreferenceGate = lazy(() => import("./communications/UserCommunicationPreferenceGate").then((module) => ({ default: module.UserCommunicationPreferenceGate })));
+const PublicMasterPage = lazy(() => import("./services/PublicMasterPage").then((module) => ({ default: module.PublicMasterPage })));
 const ServicesCatalogView = lazy(() => import("./services/ServicesClientViews").then((module) => ({ default: module.ServicesCatalogView })));
 const ServicesExperiencePortals = lazy(() => import("./services/ServicesExperiencePortals").then((module) => ({ default: module.ServicesExperiencePortals })));
 const queryClient = new QueryClient();
@@ -375,7 +377,6 @@ const beautyPath = window.location.pathname.replace(/\/+$/, "");
 const beautyRoute = beautyPath === "/beauty" || beautyPath === "/beauty/workspace";
 const beautyClaimRoute = beautyPath === "/beauty/claim";
 const mcpConsentRoute = window.location.pathname === "/mcp/connect";
-const masterPublicRoute = beautyPath === "/masters" || /^\/master\/[^/]+\/[^/]+(?:\/(?:ru|uk|cs|en|pl|sk))?$/i.test(beautyPath);
 
 installBrowserLogoutSync();
 
@@ -476,12 +477,14 @@ function MainSurface() {
     );
   }
 
-  if (masterPublicRoute) {
+  const masterRoute = publicMasterRoute(window.location.pathname);
+  const masterCatalog = window.location.pathname.replace(/\/+$/, "") === "/masters";
+  if (masterRoute || masterCatalog) {
     return (
       <QueryClientProvider client={queryClient}>
         <main className="app">
           <Suspense fallback={<div className="app-shell-loading">GO IRL</div>}>
-            <ServicesCatalogView language={language} selectedCityId={selectedCityId} />
+            {masterRoute ? <PublicMasterPage key={JSON.stringify([masterRoute, language])} route={masterRoute} language={language} /> : <ServicesCatalogView language={language} selectedCityId={selectedCityId} /> }
           </Suspense>
         </main>
         <Suspense fallback={null}><ServicesExperiencePortals /></Suspense>
