@@ -1,11 +1,11 @@
 import { createClient } from "@supabase/supabase-js";
 import { productionPilotDependencies, PILOT_ACTIVITY_ID, PILOT_EVENT_ID } from "./instagram-city-poster-pilot.js";
-import { productionCredentials, verifyMetaBindings, publishMetaPlacement, assertNoMatchingInstagramPost, dueAt, type Placement, type Receipt } from "./meta-omnichannel-publisher.js";
+import { productionCredentials, verifyMetaBindings, publishMetaPlacement, assertNoMatchingInstagramPost, dueAt, type Placement, type Receipt, type PublishResult } from "./meta-omnichannel-publisher.js";
 import { readEnv,requireEnv } from "./env.js";
 export const metaPilotPlacements = ["facebook_feed","instagram_feed","facebook_story","instagram_story"] as const;
 export type MetaPilotCard = {eventId:string;imageUrl:string;caption:string;expiresAt:string;storyUrl?:string;fingerprint:string};
 export type MetaPilotRow = {placement:Placement;status:string;provider_id:string|null;upload_id:string|null;expires_at:string};
-export type MetaPilotDeps = {loadCard:()=>Promise<MetaPilotCard>;preflight:()=>Promise<unknown>;reconcileInstagram:()=>Promise<void>;list:()=>Promise<MetaPilotRow[]>;claim:(p:Placement,c:MetaPilotCard)=>Promise<boolean>;upload:(p:Placement,id:string)=>Promise<void>;publish:(card:MetaPilotCard,p:Placement,journal:(id:string)=>Promise<void>)=>Promise<Receipt>;finish:(p:Placement,receipt:Receipt,expiry:string)=>Promise<void>;review:(p:Placement)=>Promise<void>};
+export type MetaPilotDeps = {loadCard:()=>Promise<MetaPilotCard>;preflight:()=>Promise<unknown>;reconcileInstagram:()=>Promise<void>;list:()=>Promise<MetaPilotRow[]>;claim:(p:Placement,c:MetaPilotCard)=>Promise<boolean>;upload:(p:Placement,id:string)=>Promise<void>;publish:(card:MetaPilotCard,p:Placement,journal:(id:string)=>Promise<void>)=>Promise<PublishResult>;finish:(p:Placement,receipt:Receipt,expiry:string)=>Promise<void>;review:(p:Placement)=>Promise<void>};
 export async function makeMetaPilotCard(card:Omit<MetaPilotCard,"fingerprint">) {
  const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify([card.eventId,card.imageUrl,card.caption,card.expiresAt,card.storyUrl??null,metaPilotPlacements])));
  return {...card,fingerprint:Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("")};
@@ -24,10 +24,10 @@ export async function runMetaPilot(expected:string,deps:MetaPilotDeps,onlyStorie
   if (placement.endsWith("story") && (!card.storyUrl||Date.parse(card.expiresAt)-now<86400000)) { outcomes[placement]="story_asset_or_window_unavailable"; continue; }
   if (placement==="instagram_feed") {try {await deps.reconcileInstagram();}catch {outcomes[placement]="reconcile_required";break;}}
   if (!await deps.claim(placement,card)) {outcomes[placement]="already_claimed";break;}
-  try {const result=await deps.publish(card,placement,id=>deps.upload(placement,id));await deps.finish(placement,result,dueAt(placement,new Date(now).toISOString(),card.expiresAt));outcomes[placement]="published";}
+  try {const result=await deps.publish(card,placement,id=>deps.upload(placement,id));if("pending" in result){outcomes[placement]="uploaded";break;}await deps.finish(placement,result,dueAt(placement,new Date(now).toISOString(),card.expiresAt));outcomes[placement]="published";}
   catch {await deps.review(placement).catch(()=>undefined);outcomes[placement]="needs_review";break;}
  }
- return {status:Object.values(outcomes).every(x=>x==="published")?200:409,body:{outcomes}};
+ return {status:Object.values(outcomes).every(x=>x==="published")?200:Object.values(outcomes).includes("uploaded")?202:409,body:{outcomes}};
 }
 export function productionMetaPilotDeps(eventId:string):MetaPilotDeps {
  if (readEnv("VERCEL_ENV")!=="production"||![PILOT_ACTIVITY_ID,PILOT_EVENT_ID].includes(eventId)) throw new Error("meta_pilot_not_enabled");

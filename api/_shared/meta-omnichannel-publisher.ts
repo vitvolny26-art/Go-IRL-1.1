@@ -5,6 +5,7 @@ export type Placement = "facebook_feed" | "instagram_feed" | "facebook_story" | 
 export type Credentials = { pageToken: string; userToken: string; version: string };
 export type Card = { caption: string; imageUrl: string; storyUrl?: string; expiresAt: string };
 export type Receipt = { providerId: string; uploadId?: string };
+export type PublishResult = Receipt | { pending: true; uploadId: string };
 const idPattern = /^\d{5,30}(?:_\d{5,30})?$/;
 const id = (v: unknown) => { if (typeof v !== "string" || !idPattern.test(v)) throw new Error("meta_invalid_id"); return v; };
 const mediaUrl = (v: string) => { const url = new URL(v); if (url.protocol !== "https:" || url.username || url.password || !["go-irl.fun", "tygfsvjkznypilfyyvdc.supabase.co"].includes(url.hostname)) throw new Error("meta_untrusted_media"); return url.href; };
@@ -32,7 +33,7 @@ export async function verifyMetaBindings(c: Credentials, fetcher: typeof fetch =
   if (!required.every(p => permissions.some(x=>x.permission===p && x.status==="granted"))) throw new Error("meta_required_permission_missing");
   return {pageId:PAGE_ID,instagramId:IG_ID,username:linked.username};
 }
-export async function publishMetaPlacement(c: Credentials, card: Card, placement: Placement, onUpload: (id: string)=>Promise<void>, fetcher: typeof fetch=fetch, now=Date.now()):Promise<Receipt> {
+export async function publishMetaPlacement(c: Credentials, card: Card, placement: Placement, onUpload: (id: string)=>Promise<void>, fetcher: typeof fetch=fetch, now=Date.now()):Promise<PublishResult> {
   const expires = Date.parse(card.expiresAt);
   if (!Number.isFinite(expires) || expires <= now) throw new Error("meta_event_expired");
   const story = placement.endsWith("_story");
@@ -57,9 +58,15 @@ export async function publishMetaPlacement(c: Credentials, card: Card, placement
   }
   const container=await request(fetcher,c,`${IG_ID}/media`,c.pageToken,"ig_create","POST",story?{image_url:image,media_type:"STORIES"}:{image_url:image,caption:card.caption});
   const containerId=id(container.id); await onUpload(containerId);
-  const status=await request(fetcher,c,`${containerId}?fields=status_code`,c.pageToken,"ig_status");
-  if (status.status_code!=="FINISHED") throw new Error("meta_ig_container_not_finished");
-  const receipt=await request(fetcher,c,`${IG_ID}/media_publish`,c.pageToken,"ig_publish","POST",{creation_id:containerId});
+  // The continuation owns the only media_publish call, guarded by a ledger CAS.
+  return {pending:true,uploadId:containerId};
+}
+export async function instagramContainerStatus(c:Credentials,containerId:string,fetcher:typeof fetch=fetch) {
+  const status=await request(fetcher,c,id(containerId)+"?fields=status_code",c.pageToken,"ig_status");
+  return status.status_code;
+}
+export async function publishFinishedInstagramContainer(c:Credentials,containerId:string,fetcher:typeof fetch=fetch):Promise<Receipt> {
+  const receipt=await request(fetcher,c,IG_ID+"/media_publish",c.userToken,"ig_publish","POST",{creation_id:id(containerId)});
   return {providerId:id(receipt.id),uploadId:containerId};
 }
 export function dueAt(placement: Placement, publishedAt: string, expiresAt: string) {
@@ -101,4 +108,20 @@ export async function verifyPlacementAbsent(c:Credentials,placement:Placement,pr
  if(!Array.isArray(rows)||pagination?.next)throw new Error("meta_expiry_readback_incomplete");
  if(rows.some(r=>r.id===target||r.post_id===target))throw new Error("meta_expiry_still_visible");
  return true;
+}
+
+// Provider receipt is not final until its exact object is readable on the bound account.
+export async function verifyMetaPlacementPresent(c:Credentials,placement:Placement,providerId:string,fetcher:typeof fetch=fetch){
+ const target=id(providerId);
+ if(placement==="facebook_feed"){
+  const r=await request(fetcher,c,target+"?fields=id,from%7Bid%7D",c.pageToken,"fb_feed_readback");
+  return r.id===target&&(r.from as {id?:unknown}|undefined)?.id===PAGE_ID;
+ }
+ if(placement==="instagram_feed"){
+  const r=await request(fetcher,c,target+"?fields=id,owner%7Bid%7D",c.userToken,"ig_feed_readback");
+  return r.id===target&&(r.owner as {id?:unknown}|undefined)?.id===IG_ID;
+ }
+ const path=placement==="facebook_story"?PAGE_ID+"/stories?status=PUBLISHED&limit=100":IG_ID+"/stories?fields=id&limit=100";
+ const rows=(await request(fetcher,c,path,c.pageToken,"story_readback")).data;
+ return Array.isArray(rows)&&rows.some(r=>r.id===target||r.post_id===target);
 }
