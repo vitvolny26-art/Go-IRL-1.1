@@ -174,6 +174,8 @@ Deno.serve(async (request) => {
     const now = Math.floor(Date.now() / 1000);
     const expiresAt = now + sessionTtlSeconds;
     const role = (roleResult.data as { role?: string } | null)?.role || "user";
+    const proofKey = await crypto.subtle.importKey("raw", new TextEncoder().encode(jwtSecret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    const subjectProof = Array.from(new Uint8Array(await crypto.subtle.sign("HMAC", proofKey, new TextEncoder().encode(`google:${providerUserId}`))), byte => byte.toString(16).padStart(2, "0")).join("");
     const token = await signJwt({
       aud: "authenticated",
       role: "authenticated",
@@ -183,6 +185,7 @@ Deno.serve(async (request) => {
       iss: "go-irl-supabase-edge",
       go_irl_user_key: appUser.user_key,
       go_irl_auth_provider: "google",
+      go_irl_google_subject_proof: subjectProof,
       go_irl_role: role,
     }, jwtSecret);
 

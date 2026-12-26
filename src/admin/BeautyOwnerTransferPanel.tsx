@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   decideBeautyOwnerTransfer,
+  prepareBeautyPlatformHandoff,
   requestPendingBeautyOwnerTransfers,
   requestedBeautyOwnerTransferId,
   type BeautyOwnerTransferSummary,
@@ -14,6 +15,19 @@ export function BeautyOwnerTransferPanel() {
   const [busyId, setBusyId] = useState("");
   const [error, setError] = useState("");
   const requestedId = requestedBeautyOwnerTransferId();
+  const [profileId, setProfileId] = useState("");
+  const [recipientEmail, setRecipientEmail] = useState("");
+  const [preparedUrl, setPreparedUrl] = useState("");
+  const [preparing, setPreparing] = useState(false);
+  const prepare = async () => {
+    if (!window.confirm(`Создать одноразовую ссылку для ${recipientEmail} и кабинета ${profileId}?\nПередача произойдёт только после входа получателя через Google.`)) return;
+    setPreparing(true); setError(""); setPreparedUrl("");
+    try {
+      const result = await prepareBeautyPlatformHandoff(profileId, recipientEmail);
+      setPreparedUrl(new URL(result.claimPath, window.location.origin).toString());
+    } catch { setError("Не удалось подготовить передачу. Проверьте ID кабинета и Google-почту получателя."); }
+    finally { setPreparing(false); }
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -50,6 +64,12 @@ export function BeautyOwnerTransferPanel() {
 
   return <section className="admin-login-card admin-role-invitations admin-beauty-owner-transfers">
     <div className="admin-section-heading"><div><h2>Передача кабинета мастера</h2><p>Кандидат уже подтвердил Google-аккаунт. Финальная смена владельца выполняется только superadmin.</p></div><button type="button" disabled={loading} onClick={() => void load()}>{loading ? "Загружаем…" : "Обновить"}</button></div>
+    <div className="admin-master-copy-actions">
+      <label>ID кабинета <input value={profileId} onChange={(event) => setProfileId(event.target.value)} placeholder="UUID кабинета" /></label>
+      <label>Google-почта получателя <input type="email" value={recipientEmail} onChange={(event) => setRecipientEmail(event.target.value)} placeholder="name@gmail.com" /></label>
+      <button type="button" disabled={preparing || !profileId || !recipientEmail} onClick={() => void prepare()}>{preparing ? "Подготавливаем…" : "Подготовить передачу"}</button>
+    </div>
+    {preparedUrl ? <div><p>Ссылка только для указанного Google-аккаунта (24 часа):</p><code>{preparedUrl}</code><button type="button" onClick={() => void navigator.clipboard.writeText(preparedUrl)}>Копировать</button></div> : null}
     {ordered.map((item) => <article className={`admin-role-row${item.transferId === requestedId ? " is-targeted" : ""}`} key={item.transferId}>
       <div><strong>{display(item)}</strong><span>{item.currentOwnerUserKey} → {item.candidateUserKey}</span><span>Кандидат: {new Date(item.candidateClaimedAt).toLocaleString()} · до {new Date(item.expiresAt).toLocaleString()}</span></div>
       <div className="admin-master-copy-actions">

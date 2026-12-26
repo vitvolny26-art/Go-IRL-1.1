@@ -81,3 +81,53 @@ export async function decideBeautyOwnerTransfer(
     },
   };
 }
+
+// Email is only a discovery hint. Authorization is bound to the active Google
+// provider subject and canonical GO IRL user key, verified again by SQL at claim.
+export async function prepareBoundBeautyPlatformHandoff(
+  authorization: AuthorizedAdmin, profileId: unknown, recipientEmail: unknown,
+) {
+  if (authorization.role !== "superadmin") return { status: 403, payload: { error: "access_denied" } };
+  const id = typeof profileId === "string" ? profileId.trim() : "";
+  const email = typeof recipientEmail === "string" ? recipientEmail.trim().toLowerCase() : "";
+  if (!uuidPattern.test(id) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+    return { status: 400, payload: { error: "invalid_request" } };
+  }
+  const client = db();
+  const { data: profile, error: profileError } = await client.from("beauty_professional_profiles")
+    .select("id,management_state").eq("id", id).maybeSingle();
+  if (profileError) throw profileError;
+  if (!profile) return { status: 404, payload: { error: "profile_not_found" } };
+  if (profile.management_state !== "platform_managed") return { status: 409, payload: { error: "not_platform_managed" } };
+  const { data: identities, error: identityError } = await client.from("user_provider_identities")
+    .select("user_key,provider_user_id,provider_email,status")
+    .eq("provider", "google").eq("status", "active").ilike("provider_email", email).limit(2);
+  if (identityError) throw identityError;
+  if (identities?.length !== 1 || !identities[0]?.provider_user_id || !identities[0]?.user_key) {
+    return { status: 409, payload: { error: "recipient_not_unique" } };
+  }
+  const candidate = identities[0];
+  const proofKey = await crypto.subtle.importKey("raw", new TextEncoder().encode(requireEnv("GO_IRL_JWT_SECRET")), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const proofBytes = new Uint8Array(await crypto.subtle.sign("HMAC", proofKey, new TextEncoder().encode(`google:${candidate.provider_user_id}`)));
+  const subjectProof = Buffer.from(proofBytes).toString("hex");
+  const tokenBytes = new Uint8Array(32);
+  crypto.getRandomValues(tokenBytes);
+  const token = Buffer.from(tokenBytes).toString("base64url");
+  const tokenHash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+  const hash = Buffer.from(tokenHash).toString("hex");
+  const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+  const { data, error } = await client.rpc("go_irl_prepare_bound_beauty_platform_handoff", {
+    p_profile_id: id, p_token_hash: hash, p_expires_at: expiresAt,
+    p_superadmin_user_key: authorization.userKey,
+    p_candidate_user_key: candidate.user_key,
+    p_google_provider_user_id: candidate.provider_user_id,
+    p_google_subject_proof: subjectProof,
+  }).single<{ status: string; transfer_id: string }>();
+  if (error) throw error;
+  if (data?.status !== "prepared") return { status: 409, payload: { error: data?.status || "prepare_failed" } };
+  return { status: 200, payload: {
+    beautyPlatformHandoff: { status: "prepared", transferId: data.transfer_id,
+      recipientEmail: email, recipientUserKey: candidate.user_key,
+      claimPath: `/beauty/claim?owner_transfer=${encodeURIComponent(token)}`, expiresAt },
+  } };
+}
