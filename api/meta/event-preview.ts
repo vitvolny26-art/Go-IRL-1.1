@@ -5,6 +5,7 @@ import {
 } from "../_shared/activity-share-card-storage.js";
 import {
   buildActivityAttributionSession,
+  buildMetaActivityViewUrl,
   parseSocialAttribution,
   socialAttributionParamKeys,
   socialAttributionSessionKey,
@@ -413,7 +414,13 @@ ${robotsMeta(card.visibility)}
       response.setHeader("Cache-Control", "private, max-age=300");
       return response.status(200).end(buildMetaEventCalendar(card, canonicalUrl));
     }
-    const openUrl = eventLandingUrl(appOrigin, card.eventId, card.language);
+    const attributionParams = new URLSearchParams();
+    for (const key of socialAttributionParamKeys) {
+      const value = first(request.query?.[key]);
+      if (value) attributionParams.set(key,value);
+    }
+    const openUrl = buildMetaActivityViewUrl(appOrigin,card.eventId,card.language,attributionParams)
+      || eventLandingUrl(appOrigin, card.eventId, card.language);
     const telegramUrl = card.inviteUrl;
     const publicAlias = await ensureActivitySharePublicAlias(card);
     const image = new URL("/api/meta/event-preview", appOrigin);

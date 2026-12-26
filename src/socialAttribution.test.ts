@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildSocialAttributionUrl,
+  buildMetaActivityViewUrl,
   captureActivityAttribution,
   parseSocialAttribution,
   readActivityAttribution,
@@ -91,7 +92,7 @@ describe("DIST200 social attribution", () => {
       storage,
     })).toBeNull();
     expect(captureActivityAttribution({
-      pathname: `/join/${activityId}/cs`,
+      pathname: `/join/${activityId}/invalid`,
       search: "?source=messenger&medium=message",
       storage,
     })).toBeNull();
@@ -114,5 +115,18 @@ describe("DIST200 social attribution", () => {
     storage.setItem(socialAttributionSessionKey, "sentinel");
     expect(captureActivityAttribution({ pathname: "/services", search: "?source=facebook", storage })).toBeNull();
     expect(storage.getItem(socialAttributionSessionKey)).toBe("sentinel");
+  });
+});
+
+describe("Meta in-app activity links",()=>{
+  it.each(["ru","uk","cs","en","pl","sk"])("keeps attribution for localized join routes %s",lang=>{
+    const storage=memoryStorage(),pathname=`/join/${activityId}/${lang}`;
+    const captured=captureActivityAttribution({pathname,search:"?intent=view&source=instagram&medium=story",storage});
+    expect(captured).toMatchObject({activityId,entryPath:pathname,source:"instagram",medium:"story"});
+    expect(readActivityAttribution(storage)).toEqual(captured);
+  });
+  it("preserves trusted attribution and uses explicit view intent",()=>{
+    expect(buildMetaActivityViewUrl("https://go-irl.fun",activityId,"cs",new URLSearchParams("source=facebook&medium=post&ref=card_1&redirect=https://evil.example"))).toBe(`https://go-irl.fun/join/${activityId}/cs?intent=view&source=facebook&medium=post&ref=card_1`);
+    expect(buildMetaActivityViewUrl("https://go-irl.fun",activityId,"cs",new URLSearchParams("source=telegram&medium=message"))).toBeNull();
   });
 });
