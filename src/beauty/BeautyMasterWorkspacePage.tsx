@@ -4,7 +4,7 @@ import type { BeautyWorkspaceScope } from "./beautyWorkspaceAccountScope";
 import { assertBeautyWorkspaceScope, captureBeautyWorkspaceScope } from "./beautyWorkspaceAccountSession";
 import { AppHeader } from "../components/AppHeader";
 import { GoIrlSignOutButton } from "../components/GoIrlSignOutButton";
-import { canSignOutFromGoIrlWeb, signOutGoIrlOnThisSite } from "../authSession";
+import { signOutGoIrlOnThisSite } from "../authSession";
 import { getTranslation } from "../i18n";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useAppStore } from "../store";
@@ -251,7 +251,7 @@ function BeautyMasterWorkspaceContent({ scope }: { scope: BeautyWorkspaceScope }
           return <button key={profession} className={professionId === profession ? "is-active" : ""} type="button" onClick={() => changeProfession(profession)} aria-pressed={professionId === profession}><img src={definition.defaultIcon} alt="" /> <span>{definition.publicLabel}</span></button>;
         })}</div>
         <button className="beauty-secondary beauty-header-save" type="button" onClick={() => { void saveWorkspace(); }} disabled={!saveDirty || shareCardRenderPending || saveBusy || publicationBusy} aria-label={saveLabel} title={saveLabel}><Save aria-hidden="true" /> <span>{saveLabel}</span></button>
-        <button className="header-icon-button beauty-header-settings" type="button" onClick={openSettings} aria-label={accessibilityCopy[language].settings}><Settings2 /></button>\n        {canSignOutFromGoIrlWeb() && <GoIrlSignOutButton language={language} onSignOut={signOutGoIrlOnThisSite} />}
+        <button className="header-icon-button beauty-header-settings" type="button" onClick={openSettings} aria-label={accessibilityCopy[language].settings}><Settings2 /></button>\n        <GoIrlSignOutButton language={language} onSignOut={signOutGoIrlOnThisSite} />
       </div>}
     />
     <main className="beauty-shell beauty-workspace-shell" data-service-specialization={presentation.specialization} data-beauty-master-route="/services/beauty/master">
