@@ -28,9 +28,9 @@
   }
 
   .beauty-workspace-shell .beauty-pilot {
-    grid-template-columns: 220px minmax(0, 1fr);
+    grid-template-columns: 184px minmax(0, 1fr);
     grid-template-areas: "navigation content";
-    gap: 28px;
+    gap: 16px;
     align-items: start;
     padding-bottom: 0;
   }
@@ -103,10 +103,10 @@
     z-index: 10;
     grid-area: navigation;
     grid-template-columns: 1fr;
-    gap: 6px;
-    width: auto;
+    gap: 4px;
+    width: 184px;
     min-height: 0;
-    padding: 8px;
+    padding: 6px;
     transform: none;
     border: 1px solid rgba(216, 177, 90, 0.24);
     border-radius: 18px;
@@ -121,11 +121,11 @@
     grid-template-rows: 1fr;
     justify-items: start;
     align-items: center;
-    gap: 10px;
-    min-height: 52px;
-    padding: 0 12px;
+    gap: 7px;
+    min-height: 38px;
+    padding: 4px 8px;
     border-radius: 12px;
-    font-size: 13px;
+    font-size: 12px;
     text-align: left;
   }
 
