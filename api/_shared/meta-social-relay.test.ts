@@ -26,3 +26,12 @@ describe("SOCIAL003 approved manifest",()=>{
  it("runs exact approved group through existing journal and never crosses identity",async()=>{const rows=initial().map(r=>({...r,event_id:spec.eventId,revision:spec.revision}));const d=deps(rows);expect(await runSocialRelay(d,now,spec)).toEqual({facebook_feed:"published",instagram_feed:"uploaded"});await expect(runSocialRelay(d,now)).rejects.toThrow("meta_relay_scope_invalid");});
  it("refuses mismatching bytes before publishing",async()=>{const f=vi.fn().mockResolvedValue(new Response(new Uint8Array([255,216,255,217]),{headers:{"content-type":"image/jpeg"}}));await expect(verifyApprovedActivityAsset(spec,m,"facebook_feed",f)).rejects.toThrow("meta_relay_asset_changed");});
 });
+
+describe("SOCIAL006 exhibition manifest",()=>{
+ const spec={eventId:"3bc82571-fad6-43eb-9420-c8ca4e76d903",revision:"social-003-exhibition-123456",expiresAt:"2027-03-21T23:00:00Z"};
+ const slug="kvarky-a-skvarky-olomouc-756aebe78e";
+ const link="https://go-irl.fun/city-posters?detail="+slug;
+ const m={reviewKey:"s0review-999",locale:"cs",caption:"Kvarky a škvarky\n\n"+link,sourceUpdatedAt:"2026-12-19T12:15:16Z",approvedAt:"2026-12-26T08:00:00Z",feedSha256:"a".repeat(64),storySha256:"b".repeat(64),sourceKind:"event" as const,sourceSlug:slug,occurrenceId:"40cf95d5-0c48-42ab-a6f2-76a5130bbf2a",sourceFingerprint:"c".repeat(64)};
+ it("uses exact Afisha detail route and occurrence expiry",()=>{const card=approvedActivityCard(spec,m);expect(card.facebookFeedLink).toBe(link+"&source=facebook&medium=post");expect(card.expiresAt).toBe(spec.expiresAt);expect(card.imageUrl).toContain(spec.eventId+"/"+spec.revision+"/feed.jpg");});
+ it("rejects noncanonical activity or altered source metadata",()=>{expect(()=>approvedActivityCard(spec,{...m,caption:"https://go-irl.fun/e/"+spec.eventId})).toThrow();expect(()=>approvedActivityCard(spec,{...m,sourceSlug:"../foreign"})).toThrow();expect(()=>approvedActivityCard(spec,{...m,occurrenceId:"unknown"})).toThrow();expect(()=>approvedActivityCard(spec,{...m,sourceFingerprint:"bad"})).toThrow();});
+});

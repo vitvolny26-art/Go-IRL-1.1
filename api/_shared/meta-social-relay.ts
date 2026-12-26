@@ -23,6 +23,11 @@ export type RelayDeps={
  verifyPresent:(p:Placement,id:string)=>Promise<boolean>;
 };
 const numericId=(v:unknown):v is string=>typeof v==="string"&&/^\d{5,30}$/.test(v);
+function diagnostic(error:unknown,placement:Placement,stage:string){
+ const message=error instanceof Error?error.message:"";
+ const safe=/^(?:meta_provider:[a-z_]+:\d{3}:\d{1,10}:\d{1,10}|meta_transport:[a-z_]+|meta_[a-z_]+)$/.test(message)?message:"meta_unknown_failure";
+ console.warn(JSON.stringify({event:"meta_social_relay_failure",placement,stage,code:safe}));
+}
 export type RelaySpec={eventId:string;revision:string;expiresAt:string};
 const LEGACY_SPEC:RelaySpec={eventId:PILOT_ACTIVITY_ID,revision:RELAY_REVISION,expiresAt:RELAY_EXPIRY};
 const exact=(r:RelayRow,s:RelaySpec)=>r.event_id===s.eventId&&r.revision===s.revision&&Date.parse(r.event_expires_at)===Date.parse(s.expiresAt);
@@ -48,7 +53,7 @@ export async function runSocialRelay(d:RelayDeps,now=Date.now(),spec:RelaySpec=L
   const r=rows.find(x=>x.placement===placement)!;
   if(r.status==="published"||r.status==="removed"||r.status==="expired_verified"){result[placement]=r.status;continue;}
   if(r.status==="published_pending_verification"){
-   if(r.provider_id){try{if(await d.verifyPresent(placement,r.provider_id)&&await d.update(r,r.status,{status:"published"})){result[placement]="published";continue;}}catch{/* readback retries only, no repeat POST */}}
+   if(r.provider_id){try{if(await d.verifyPresent(placement,r.provider_id)&&await d.update(r,r.status,{status:"published"})){result[placement]="published";continue;}}catch(error){diagnostic(error,placement,"readback");/* no repeat POST */}}
    result[placement]="published_pending_verification";break;
   }
   if(r.status==="claimed"&&now-Date.parse(r.updated_at)>900000){await d.update(r,"claimed",{status:"needs_review"});result[placement]="needs_review";break;}
@@ -56,12 +61,12 @@ export async function runSocialRelay(d:RelayDeps,now=Date.now(),spec:RelaySpec=L
   const expired=()=>Date.parse(spec.expiresAt)<=current()||(story(placement)&&Date.parse(spec.expiresAt)-current()<86400000);
   if(expired()){if(["queued","uploaded"].includes(r.status))await d.update(r,r.status,{status:"cancelled"});result[placement]="cancelled";continue;}
   if(r.status!=="queued"&&r.status!=="uploaded"){result[placement]=r.status;break;}
-  try{await d.checkCanonical();await d.checkAsset(placement);await d.preflight();}catch{result[placement]="prerequisite_pending";break;}
+  try{await d.checkCanonical();await d.checkAsset(placement);await d.preflight();}catch(error){diagnostic(error,placement,"prerequisite");result[placement]="prerequisite_pending";break;}
   const claimFrom=r.status;
   if(r.status==="uploaded"){
    if(!placement.startsWith("instagram_")||!numericId(r.upload_id)){await d.update(r,"uploaded",{status:"needs_review"});result[placement]="needs_review";break;}
    let state:unknown;
-   try{state=await d.poll(r.upload_id);}catch{result[placement]="uploaded";break;}
+   try{state=await d.poll(r.upload_id);}catch(error){diagnostic(error,placement,"poll");result[placement]="uploaded";break;}
    if(state==="IN_PROGRESS"){if(current()-Date.parse(r.created_at)>3600000){await d.update(r,"uploaded",{status:"needs_review"});result[placement]="needs_review";}else result[placement]="uploaded";break;}
    if(state!=="FINISHED"){await d.update(r,"uploaded",{status:"needs_review"});result[placement]="needs_review";break;}
   }
@@ -82,9 +87,10 @@ export async function runSocialRelay(d:RelayDeps,now=Date.now(),spec:RelaySpec=L
    // Acknowledged receipt first; a lost readback can never cause another POST.
    try{
     if(await d.verifyPresent(placement,receipt.providerId)&&await d.update({...r,status:"published_pending_verification",provider_id:receipt.providerId,upload_id:journaled},"published_pending_verification",{status:"published"})){result[placement]="published";continue;}
-   }catch{/* safely pending */}
+   }catch(error){diagnostic(error,placement,"readback");/* safely pending */}
    result[placement]="published_pending_verification";break;
-  }catch{
+  }catch(error){
+   diagnostic(error,placement,"publication");
    // Ambiguity after a provider POST is never retried automatically. A journaled
    // IG container is eligible for polling only when begin returned pending.
    await d.update({...r,upload_id:journaled},"claimed",{status:"needs_review"}).catch(()=>undefined);
@@ -96,7 +102,7 @@ export async function runSocialRelay(d:RelayDeps,now=Date.now(),spec:RelaySpec=L
 }
 
 
-export type ApprovedManifest={reviewKey:string;locale:string;caption:string;sourceUpdatedAt:string;feedSha256:string;storySha256:string;approvedAt:string};
+export type ApprovedManifest={reviewKey:string;locale:string;caption:string;sourceUpdatedAt:string;feedSha256:string;storySha256:string;approvedAt:string;sourceKind?:'activity'|'event';sourceSlug?:string;occurrenceId?:string;sourceFingerprint?:string};
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const digest=/^[a-f0-9]{64}$/;
 export function approvedActivityCard(spec:RelaySpec,m:ApprovedManifest){
@@ -105,10 +111,13 @@ export function approvedActivityCard(spec:RelaySpec,m:ApprovedManifest){
  !m.caption||m.caption.length>2200||!digest.test(m.feedSha256)||!digest.test(m.storySha256)||
  !Number.isFinite(Date.parse(m.sourceUpdatedAt))||!Number.isFinite(Date.parse(m.approvedAt))||
  !Number.isFinite(Date.parse(spec.expiresAt))||Date.parse(m.approvedAt)>=Date.parse(spec.expiresAt))throw Error("meta_relay_manifest_invalid");
- const canonical="https://go-irl.fun/e/"+spec.eventId;
+ const isEvent=m.sourceKind==="event";
+ if(m.sourceKind!==undefined&&m.sourceKind!=="activity"&&!isEvent)throw Error("meta_relay_invalid_source_kind");
+ if(isEvent&&(!/^[a-z0-9][a-z0-9-]{1,119}$/.test(m.sourceSlug??"")||!uuid.test(m.occurrenceId??"")||!digest.test(m.sourceFingerprint??"")))throw Error("meta_relay_exhibition_manifest_invalid");
+ const canonical=isEvent?"https://go-irl.fun/city-posters?detail="+m.sourceSlug:"https://go-irl.fun/e/"+spec.eventId;
  if(!m.caption.split(/\s+/).includes(canonical))throw Error("meta_relay_caption_link_invalid");
  const base="https://tygfsvjkznypilfyyvdc.supabase.co/storage/v1/object/public/city-posters-media/meta-social/olomouc/"+spec.eventId+"/"+spec.revision+"/";
- return {caption:m.caption,imageUrl:base+"feed.jpg",storyUrl:base+"story.jpg",expiresAt:spec.expiresAt,facebookFeedLink:canonical+"/"+m.locale+"?source=facebook&medium=post"};
+ return {caption:m.caption,imageUrl:base+"feed.jpg",storyUrl:base+"story.jpg",expiresAt:spec.expiresAt,facebookFeedLink:isEvent?canonical+"&source=facebook&medium=post":canonical+"/"+m.locale+"?source=facebook&medium=post"};
 }
 export async function verifyApprovedActivityAsset(spec:RelaySpec,m:ApprovedManifest,p:Placement,fetcher:typeof fetch=fetch){
  const card=approvedActivityCard(spec,m),portrait=story(p),url=portrait?card.storyUrl:card.imageUrl;
@@ -181,7 +190,18 @@ export async function runProductionMetaSocialRelay(){
   const shouldPublish=generic.data?.[0]?.event_id===spec.eventId&&generic.data?.[0]?.revision===spec.revision;
   const genericPublish=shouldPublish?await runSocialRelay({
    list:load,
-   checkCanonical:async()=>{const {data,error}=await db.from("activities").select("id").eq("id",spec.eventId).eq("city_id","olomouc").eq("visibility","public").eq("updated_at",m.sourceUpdatedAt).maybeSingle();if(error||!data)throw Error("meta_relay_generic_source_changed");},
+   checkCanonical:async()=>{
+    if(m.sourceKind==="event"){
+     const {data,error}=await db.rpc("int009_social_006_exhibitions",{p_event_id:spec.eventId});
+     const source=data?.[0]?.card;
+     if(error||!Array.isArray(data)||data.length!==1||!source||source.id!==spec.eventId||source.legacyRetired!==true||
+       source.sourceFingerprint!==m.sourceFingerprint||source.sourceSlug!==m.sourceSlug||source.occurrenceId!==m.occurrenceId||
+       Date.parse(source.sourceUpdatedAt)!==Date.parse(m.sourceUpdatedAt)||Date.parse(source.expiresAt)!==Date.parse(spec.expiresAt))
+      throw Error("meta_relay_exhibition_source_changed");
+     return;
+    }
+    const {data,error}=await db.from("activities").select("id").eq("id",spec.eventId).eq("city_id","olomouc").eq("visibility","public").eq("updated_at",m.sourceUpdatedAt).maybeSingle();if(error||!data)throw Error("meta_relay_generic_source_changed");
+   },
    checkAsset:p=>verifyApprovedActivityAsset(spec,m,p),preflight:()=>verifyMetaBindings(productionCredentials()),update,
    begin:(p,journal)=>publishMetaPlacement(productionCredentials(),card,p,journal),poll:id=>instagramContainerStatus(productionCredentials(),id),
    finishIg:id=>publishFinishedInstagramContainer(productionCredentials(),id),verifyPresent:(p,id)=>verifyMetaPlacementPresent(productionCredentials(),p,id,fetch,p==="facebook_feed"?card.facebookFeedLink:undefined)
