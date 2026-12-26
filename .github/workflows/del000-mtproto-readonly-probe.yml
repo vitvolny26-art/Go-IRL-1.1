@@ -1,0 +1,50 @@
+name: DEL000 MTProto Read-Only Probe
+
+on:
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: Maximum expired Telegram ledger rows to inspect
+        required: false
+        default: "100"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: del000-mtproto-readonly-probe
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    name: Read-only MTProto probe
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
+      TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+      TELEGRAM_SESSION_STRING: ${{ secrets.TELEGRAM_SESSION_STRING }}
+      DEL000_PROBE_LIMIT: ${{ inputs.limit }}
+    steps:
+      - name: Checkout exact main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Run read-only probe
+        run: |
+          set -euo pipefail
+          test -n "${SUPABASE_URL}"
+          test -n "${SUPABASE_SERVICE_ROLE_KEY}"
+          test -n "${TELEGRAM_API_ID}"
+          test -n "${TELEGRAM_API_HASH}"
+          test -n "${TELEGRAM_SESSION_STRING}"
+          deno run --allow-net --allow-env scripts/city-posters-mtproto-probe.ts
