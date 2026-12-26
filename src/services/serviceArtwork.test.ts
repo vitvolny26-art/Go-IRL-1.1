@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { barberArtwork, getServiceArtwork, manicureArtwork, resolveServiceArtwork } from "./serviceArtwork";
+import { barberArtwork, getServiceArtwork, manicureArtwork, massageArtwork, resolveServiceArtwork } from "./serviceArtwork";
 
 const sourceAssetPath = (assetUrl: string) => resolve(process.cwd(), "images", assetUrl.replace(/^\//, ""));
 const legacyAssetPath = (assetUrl: string) => resolve(process.cwd(), "public", assetUrl.replace(/^\//, ""));
@@ -58,7 +58,14 @@ describe("service artwork", () => {
     expect(resolveServiceArtwork("", "Стрижка")).toEqual(barberArtwork);
   });
 
+  it.each(["Massage", "Sportovní masáž", "Regenerační masáž", "Relaxační masáž", "Manuální terapie", "Masaż", "Массаж", "Масаж", "Manuálna terapia"])("resolves %s to approved massage assets on legacy directory rows", (name) => {
+    expect(getServiceArtwork(name)).toEqual(massageArtwork);
+  });
+  it("uses approved massage assets under the actual Vite static directory", () => {
+    for (const asset of new Set(Object.values(massageArtwork))) expect(existsSync(sourceAssetPath(asset)), asset).toBe(true);
+    expect(resolveServiceArtwork("massage", "Unrelated localized service name")).toEqual(massageArtwork);
+  });
   it("does not apply service artwork to another service", () => {
-    expect(getServiceArtwork("Massage")).toBeNull();
+    expect(getServiceArtwork("Face care")).toBeNull();
   });
 });

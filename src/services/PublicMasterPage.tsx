@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Language } from "../types";
 import { ServiceActivityCard } from "./ServiceActivityCard";
+import { BeautyProfessionalProfileContent } from "../beauty/BeautyProfessionalProfilePortal";
+import { buildBeautyProfessionalProfileSummary } from "../beauty/beautyProfessionalProfileModel";
 import { loadPublicMaster, type ServicesProfessional } from "./servicesProfessionalDirectory";
 import { type PublicMasterRoute } from "./masterPublicRoute";
 import "./services-client.css";
@@ -31,18 +33,38 @@ export function PublicMasterPage({ route, language }: { route: PublicMasterRoute
     return () => { active = false; };
   }, [route.slug, route.profession, currentLanguage]);
 
-  const [master, ...serviceOptions] = rows;
-  return <section className="page-section services-client-view" data-public-master={route.slug}
-    style={{ width: "100%", maxWidth: 640, margin: "0 auto" }}>
+  const summary = buildBeautyProfessionalProfileSummary(rows, route.slug);
+  const bookingControls = useRef<HTMLDivElement>(null);
+  const profileShell = useRef<HTMLElement>(null);
+  const [selectedImage, setSelectedImage] = useState<{ url: string; alt: string } | null>(null);
+
+  useEffect(() => {
+    if (!selectedImage) return;
+    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") setSelectedImage(null); };
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, [selectedImage]);
+
+  const triggerCardAction = (selector: string) => {
+    // Existing booking controller handles auth, exact IDs and real server-only slots.
+    bookingControls.current?.querySelector<HTMLButtonElement>(selector)?.click();
+  };
+  const openPriceList = () => profileShell.current?.querySelector(".beauty-pro-profile-price-list")
+    ?.scrollIntoView({ behavior: "smooth", block: "start" });
+
+  if (status !== "ready" || !summary) return <section className="page-section services-client-view" data-public-master={route.slug}>
     <a href="/masters">{text[3]}</a>
-    {status !== "ready" || !master ? <h1 role="status">{text[status === "loading" ? 0 : status === "error" ? 2 : 1]}</h1> : <>
-      <header className="page-title"><div><h1>{master.displayName}</h1><p>{master.publicLocation}</p></div></header>
-      {master.description && <p>{master.description}</p>}
-      <ServiceActivityCard key={master.profileId + currentLanguage}
-        professional={master} serviceOptions={serviceOptions} language={currentLanguage} artworkVariant="sheet" serverOnly />
-      <section><h2>{text[4]}</h2><ul>{rows.map((service) => <li key={service.serviceId}>
-        {service.serviceName} — {service.durationMinutes} min — {service.priceCzk} {service.currency}
-      </li>)}</ul></section>
-    </>}
+    <h1 role="status">{text[status === "loading" ? 0 : status === "error" ? 2 : 1]}</h1>
+  </section>;
+
+  return <section data-public-master={route.slug} ref={profileShell}>
+    <BeautyProfessionalProfileContent summary={summary} language={currentLanguage}
+      standalone onClose={() => window.location.assign("/masters")} triggerCardAction={triggerCardAction}
+      onPriceListClick={openPriceList} selectedImage={selectedImage} setSelectedImage={setSelectedImage} />
+    <div ref={bookingControls} hidden>
+      <ServiceActivityCard key={summary.professional.profileId + currentLanguage}
+        professional={summary.professional} serviceOptions={summary.services} language={currentLanguage}
+        artworkVariant="card" serverOnly />
+    </div>
   </section>;
 }

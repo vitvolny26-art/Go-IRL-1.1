@@ -34,7 +34,7 @@ describe("Barber residual Nails cleanup", () => {
   it("loads Barber-only residual UI overrides without changing Nails defaults", () => {
     expect(indexSource).toContain('/src/beauty/beauty-barber-residual-ui.css');
     expect(residualCss).toContain('body:has(.beauty-workspace-shell[data-service-specialization="barber"]) .beauty-workspace-settings-dialog');
-    expect(residualCss).toContain('body:has(.beauty-pro-profile-shell--barber) .service-booking-sheet');
+    expect(residualCss).toContain('body:has(.beauty-pro-profile-shell--barber, .beauty-pro-profile-shell--massage) .service-booking-sheet');
     expect(residualCss).toContain('.beauty-pro-profile-about .beauty-pro-profile-heading > svg');
     expect(residualCss).not.toContain('body:has(.beauty-pro-profile-shell--nails)');
   });
