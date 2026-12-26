@@ -42,10 +42,10 @@ const defaultProfileDescriptions = {
     "Barber cuts and grooming with convenient appointment times.",
   ),
   massage: localized(
-    "Виктор — массажист и мануальный терапевт с 20-летним опытом. Спортивный, восстановительный и расслабляющий массаж.",
-    "Віктор — масажист і мануальний терапевт із 20-річним досвідом. Спортивний, відновлювальний і розслаблювальний масаж.",
-    "Viktor — masér a manuální terapeut s 20 lety praxe. Sportovní, regenerační a relaxační masáže.",
-    "Viktor is a massage therapist and manual therapist with 20 years of experience. Sports, restorative and relaxing massage.",
+    "Спортивный, восстановительный и расслабляющий массаж. Услуги и квалификацию мастер указывает самостоятельно.",
+    "Спортивний, відновлювальний і розслаблювальний масаж. Послуги та кваліфікацію майстер зазначає самостійно.",
+    "Sportovní, regenerační a relaxační masáže. Služby a kvalifikaci doplní sám masér.",
+    "Sports, restorative and relaxing massage. The professional adds their own services and qualifications.",
   ),
   hairdresser: localized(
     "Женские стрижки, окрашивание, укладка и уход за волосами.",
