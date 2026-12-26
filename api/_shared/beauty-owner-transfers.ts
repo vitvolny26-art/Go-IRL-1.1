@@ -107,6 +107,9 @@ export async function prepareBoundBeautyPlatformHandoff(
     return { status: 409, payload: { error: "recipient_not_unique" } };
   }
   const candidate = identities[0];
+  const proofKey = await crypto.subtle.importKey("raw", new TextEncoder().encode(requireEnv("GO_IRL_JWT_SECRET")), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const proofBytes = new Uint8Array(await crypto.subtle.sign("HMAC", proofKey, new TextEncoder().encode(`google:${candidate.provider_user_id}`)));
+  const subjectProof = Buffer.from(proofBytes).toString("hex");
   const tokenBytes = new Uint8Array(32);
   crypto.getRandomValues(tokenBytes);
   const token = Buffer.from(tokenBytes).toString("base64url");
@@ -118,6 +121,7 @@ export async function prepareBoundBeautyPlatformHandoff(
     p_superadmin_user_key: authorization.userKey,
     p_candidate_user_key: candidate.user_key,
     p_google_provider_user_id: candidate.provider_user_id,
+    p_google_subject_proof: subjectProof,
   }).single<{ status: string; transfer_id: string }>();
   if (error) throw error;
   if (data?.status !== "prepared") return { status: 409, payload: { error: data?.status || "prepare_failed" } };

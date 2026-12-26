@@ -26,3 +26,25 @@ describe("MASTERS001 platform handoff release gate", () => {
     expect(migration).toContain("grant execute on function public.go_irl_prepare_beauty_platform_handoff(uuid,text,timestamptz,text) to service_role;");
   });
 });
+
+const googleVerifier = readFileSync(new URL("../../supabase/functions/verifyGoogleSession/index.ts", import.meta.url), "utf8");
+const transferEdge = readFileSync(new URL("../../supabase/functions/claimBeautyWorkspaceOwnerTransfer/index.ts", import.meta.url), "utf8");
+describe("MASTERS001 exact Google subject proof", () => {
+  const proofRpc = boundMigration.slice(boundMigration.indexOf("create or replace function public.go_irl_claim_beauty_workspace_owner_transfer(\n  p_token_hash text,\n  p_candidate_user_key text,\n  p_google_subject_proof text"));
+  it("signs the verified provider subject, never the email", () => {
+    expect(googleVerifier).toContain("`google:${providerUserId}`");
+    expect(googleVerifier).toContain("go_irl_google_subject_proof: subjectProof");
+    expect(googleVerifier).not.toContain("go_irl_provider_user_id");
+  });
+  it("passes only a signed JWT claim into the proof-bearing SQL overload", () => {
+    expect(transferEdge).toContain("p_google_subject_proof: claims.go_irl_google_subject_proof || null");
+    expect(proofRpc).toContain("expected_google_subject_proof is distinct from p_google_subject_proof");
+    expect(proofRpc).toContain("candidate_mismatch");
+  });
+  it("blocks legacy two-argument handoffs and missing or malformed proof", () => {
+    const legacy = boundMigration.slice(boundMigration.indexOf("create or replace function public.go_irl_claim_beauty_workspace_owner_transfer("), boundMigration.indexOf("create or replace function public.go_irl_claim_beauty_workspace_owner_transfer(", boundMigration.indexOf("create or replace function public.go_irl_claim_beauty_workspace_owner_transfer(")+1));
+    expect(legacy).toContain("if v_transfer.transfer_kind = 'platform_handoff' then");
+    expect(legacy).toContain("'candidate_mismatch'::text");
+    expect(proofRpc).toContain("p_google_subject_proof !~ '^[0-9a-f]{64}$'");
+  });
+});

@@ -8,6 +8,7 @@ type GoIrlClaims = {
   sub?: string;
   go_irl_user_key?: string;
   go_irl_auth_provider?: string;
+  go_irl_google_subject_proof?: string;
 };
 
 type TransferRpcRow = {
@@ -122,7 +123,7 @@ Deno.serve(async (request) => {
     const tokenHash = await sha256Hex(transferToken);
     const rpcName = action === "claim" ? "go_irl_claim_beauty_workspace_owner_transfer" : "go_irl_get_beauty_workspace_owner_transfer_status";
     const rpcArgs = action === "claim"
-      ? { p_token_hash: tokenHash, p_candidate_user_key: claims.go_irl_user_key }
+      ? { p_token_hash: tokenHash, p_candidate_user_key: claims.go_irl_user_key, p_google_subject_proof: claims.go_irl_google_subject_proof || null }
       : { p_token_hash: tokenHash, p_candidate_user_key: claims.go_irl_user_key };
     const transferResult = await supabase.rpc(rpcName, rpcArgs).single<TransferRpcRow>();
     if (transferResult.error || !transferResult.data) throw transferResult.error || new Error("owner_transfer_rpc_no_row");
@@ -143,7 +144,7 @@ Deno.serve(async (request) => {
       if (roleResult.data?.role !== "professional" || profileResult.data?.owner_user_key !== claims.go_irl_user_key) return json({ error: "ownership_state_mismatch" }, 409);
       const issuedAt = Math.floor(Date.now() / 1000);
       const expiresAt = issuedAt + sessionTtlSeconds;
-      const accessToken = await signJwt({ aud: "authenticated", role: "authenticated", sub: claims.sub, iat: issuedAt, exp: expiresAt, iss: "go-irl-supabase-edge", go_irl_user_key: claims.go_irl_user_key, go_irl_auth_provider: "google", go_irl_role: "professional" }, jwtSecret);
+      const accessToken = await signJwt({ aud: "authenticated", role: "authenticated", sub: claims.sub, iat: issuedAt, exp: expiresAt, iss: "go-irl-supabase-edge", go_irl_user_key: claims.go_irl_user_key, go_irl_auth_provider: "google", go_irl_google_subject_proof: claims.go_irl_google_subject_proof, go_irl_role: "professional" }, jwtSecret);
       return json({ status: "approved", transferId: transfer.transfer_id, profileId: transfer.profile_id, session: { access_token: accessToken, token_type: "bearer", expires_in: sessionTtlSeconds, expires_at: expiresAt }, user: { id: claims.sub, userKey: claims.go_irl_user_key, provider: "google", role: "professional" } });
     }
 
