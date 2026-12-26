@@ -4,7 +4,7 @@ import { applyBeautyProfession, beautyProfessionIds, beautyProfessionRegistry, c
 
 describe("beauty profession registry", () => {
   it("keeps current professions in one extensible registry", () => {
-    expect(beautyProfessionIds).toEqual(["nails", "barber"]);
+    expect(beautyProfessionIds).toEqual(["nails", "barber", "massage"]);
     expect(beautyProfessionRegistry.barber.defaultArtwork).toContain("s-02-barber.webp");
     expect(beautyProfessionRegistry.barber.defaultIcon).toContain("s-02-barber.webp");
     expect(beautyProfessionRegistry.nails.defaultArtwork).toContain("s-01-manicure.webp");
