@@ -159,6 +159,37 @@ export async function handleReminderRun(request: Request) {
   }
   const mode = new URL(request.url).searchParams.get("mode");
   if (mode === "city-posters-maintenance") return handleCityPostersMaintenance(request);
+  if (mode === "meta-social-relay") {
+    // Do not fall through to the broad reminder/notification worker, even on
+    // malformed input or provider failure. This mode can only advance an exact
+    // owner-approved social revision already stored in the durable ledger.
+    if (!isReminderWorkerAuthorized(request)) return json(401, { error: "unauthorized" });
+    if (readEnv("VERCEL_ENV") !== "production" || readEnv("META_PILOT_EXPIRY_ENABLED") !== "true") {
+      return json(503, { error: "meta_social_relay_disabled" });
+    }
+    // A read-only capability probe ensures the n8n fast branch cannot POST
+    // to an older deployment where an unknown mode would run broad reminders.
+    if (request.method === "HEAD") return new Response(null, { status: 204, headers: {
+      "X-Go-Irl-Meta-Relay-Version": "1", "Cache-Control": "no-store"
+    } });
+    if (request.method !== "POST") return new Response(null, { status: 405, headers: { Allow: "HEAD, POST" } });
+    try {
+      const raw = await request.text();
+      if (raw.length > 512) return json(400, { error: "meta_social_relay_invalid_target" });
+      const { parseFastRelayTarget, runProductionMetaSocialRelay } = await import("../_shared/meta-social-relay.js");
+      let parsed: unknown;
+      try { parsed = JSON.parse(raw); } catch { return json(400, { error: "meta_social_relay_invalid_target" }); }
+      const target = parseFastRelayTarget(parsed);
+      if (!target) return json(400, { error: "meta_social_relay_invalid_target" });
+      return json(200, await runProductionMetaSocialRelay(target));
+    } catch (error) {
+      if (error instanceof Error && error.message === "meta_relay_fast_scope_invalid") {
+        return json(409, { error: "meta_social_relay_scope_invalid" });
+      }
+      console.warn("meta_social_relay_fast_step_failed");
+      return json(503, { error: "meta_social_relay_fast_step_failed" });
+    }
+  }
   if (request.method !== "POST" && request.method !== "GET") {
     return new Response(null, { status: 405, headers: { Allow: "GET, POST" } });
   }
