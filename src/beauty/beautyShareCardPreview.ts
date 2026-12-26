@@ -63,4 +63,10 @@ export const buildBeautyShareCardPreviewInput = (
 export const buildBeautyShareCardPreviewSvg = (
   workspace: BeautyWorkspace,
   language: BeautyContentLanguage,
-) => buildTelegramBeautyShareCardSvg(buildBeautyShareCardPreviewInput(workspace, language));
+) => {
+  const svg = buildTelegramBeautyShareCardSvg(buildBeautyShareCardPreviewInput(workspace, language));
+  // An unset Hairdresser draft price is not a free service offer.
+  return resolveBeautySpecializationPresentation(workspace).specialization === "hairdresser" && !workspace.published
+    ? svg.replace(/<tspan font-size="22" font-weight="700">[^<]*<\/tspan><tspan font-size="30" font-weight="800">0 Kč<\/tspan>/g, '<tspan font-size="30" font-weight="800">—</tspan>')
+    : svg;
+};

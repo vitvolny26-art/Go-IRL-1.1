@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { barberArtwork, getServiceArtwork, manicureArtwork, massageArtwork, resolveServiceArtwork } from "./serviceArtwork";
+import { barberArtwork, getServiceArtwork, manicureArtwork, massageArtwork, hairdresserArtwork, resolveServiceArtwork } from "./serviceArtwork";
 
 const sourceAssetPath = (assetUrl: string) => resolve(process.cwd(), "images", assetUrl.replace(/^\//, ""));
 const legacyAssetPath = (assetUrl: string) => resolve(process.cwd(), "public", assetUrl.replace(/^\//, ""));
@@ -64,6 +64,14 @@ describe("service artwork", () => {
   it("uses approved massage assets under the actual Vite static directory", () => {
     for (const asset of new Set(Object.values(massageArtwork))) expect(existsSync(sourceAssetPath(asset)), asset).toBe(true);
     expect(resolveServiceArtwork("massage", "Unrelated localized service name")).toEqual(massageArtwork);
+  });
+  it.each(["Женская стрижка", "Жіноча стрижка", "Dámský střih", "Women's haircut", "Strzyżenie damskie", "Dámsky strih", "Hair colouring", "Koloryzacja włosów"])("maps %s to hairdresser assets", name => {
+    expect(getServiceArtwork(name)).toEqual(hairdresserArtwork);
+  });
+  it("keeps explicit hairdresser separate from Barber and has all category assets", () => {
+    expect(resolveServiceArtwork("hairdresser", "Haircut")).toEqual(hairdresserArtwork);
+    for (const asset of new Set(Object.values(hairdresserArtwork))) expect(existsSync(sourceAssetPath(asset))).toBe(true);
+
   });
   it("does not apply service artwork to another service", () => {
     expect(getServiceArtwork("Face care")).toBeNull();

@@ -21,7 +21,7 @@ export type ServicesProfessional = {
   instagramUrl: string;
   experience: string;
   specialization: string;
-  profession?: "nails" | "barber" | "massage" | "";
+  profession?: "nails" | "barber" | "massage" | "hairdresser" | "";
   hygiene: string;
   materials: string;
   spokenLanguages: string;
@@ -122,7 +122,7 @@ const parsePortfolio = (value: unknown, language: Language): ServicesProfessiona
     .map(({ id, imageUrl, alt }) => ({ id, imageUrl, alt }));
 };
 
-const normalizeProfession = (value: unknown): "nails" | "barber" | "massage" | "" => value === "nails" || value === "barber" || value === "massage" ? value : "";
+const normalizeProfession = (value: unknown): "nails" | "barber" | "massage" | "hairdresser" | "" => value === "nails" || value === "barber" || value === "massage" || value === "hairdresser" ? value : "";
 
 const mapProfessional = (row: ServicesProfessionalRow, language: Language): ServicesProfessional => ({
   profileId: row.profile_id,

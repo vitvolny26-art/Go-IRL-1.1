@@ -5,8 +5,9 @@ import editorSource from "./BeautyWorkspaceContentEditor.tsx?raw";
 describe("profession-driven master workspace", () => {
   it("selects profession on the master page and applies it globally", () => {
     expect(pageSource).toContain("<AppHeader");
-    expect(pageSource).toContain("extraControls={<div className=\"beauty-header-controls\">");
-    expect(pageSource).toContain("applyBeautyProfession(workspace, profession)");
+    expect(pageSource).toContain('<div className="beauty-header-controls">');
+    expect(pageSource.indexOf('<div className="beauty-header-controls">')).toBeGreaterThan(pageSource.indexOf('<main className="beauty-shell beauty-workspace-shell"'));
+    expect(pageSource).toContain("applyBeautyProfession(workspace, profession, language)");
     expect(pageSource).toContain("beautyProfessionIds.map");
     expect(pageSource).toContain("definition.defaultIcon");
     expect(pageSource).toContain("onLanguageChange={setLanguage}");

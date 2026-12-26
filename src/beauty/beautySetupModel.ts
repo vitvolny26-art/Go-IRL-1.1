@@ -47,9 +47,9 @@ export type BeautyValidationCode =
   | "availability_break_order_invalid"
   | "availability_break_outside_working_hours";
 
-export const beautyServiceSpecializations = ["nails", "barber", "massage"] as const;
+export const beautyServiceSpecializations = ["nails", "barber", "massage", "hairdresser"] as const;
 export type BeautyServiceSpecialization = (typeof beautyServiceSpecializations)[number];
-export const normalizeBeautyServiceSpecialization = (value: unknown): BeautyServiceSpecialization => value === "barber" || value === "massage" ? value : "nails";
+export const normalizeBeautyServiceSpecialization = (value: unknown): BeautyServiceSpecialization => value === "barber" || value === "massage" || value === "hairdresser" ? value : "nails";
 
 export type BeautyService = {
   id: string;
@@ -606,7 +606,7 @@ export const validateBeautyStep = (workspace: BeautyWorkspace, step: BeautySetup
       if (!beautyContentLanguages.some((item) => !isBlank(service.nameByLanguage[item]))
         && isBlank(service.name)) errors.push("service_name_required");
       if (service.durationMinutes < 5 || service.durationMinutes > 480) errors.push("service_duration_invalid");
-      if (service.priceCzk < 0 || service.priceCzk > 100000) errors.push("service_price_invalid");
+      if (service.priceCzk < 0 || service.priceCzk > 100000 || (service.specialization === "hairdresser" && service.priceCzk === 0)) errors.push("service_price_invalid");
       if (service.bufferMinutes < 0 || service.bufferMinutes > 240) errors.push("service_buffer_invalid");
     });
     return uniqueCodes(errors);

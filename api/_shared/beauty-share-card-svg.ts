@@ -64,7 +64,7 @@ const buildBeautyShareCardSvgVariant = (input: TelegramBeautyCardInput, variant:
   const nameFontSize = name.length > 34 ? 62 : name.length > 24 ? 76 : 100;
   const services = (input.beautyServices?.length
     ? input.beautyServices
-    : [{ name: input.title, priceCzk: input.price }])
+    : [{ name: input.title, priceCzk: input.price, priceKind: undefined }])
     .filter((service) => clean(service.name))
     .slice(0, 3);
   const serviceRows = services.map((service, index) => {
@@ -77,7 +77,7 @@ const buildBeautyShareCardSvgVariant = (input: TelegramBeautyCardInput, variant:
       <rect x="5" y="5" width="510" height="80" rx="10" fill="none" stroke="url(#goldGrad)" stroke-width=".8" stroke-opacity=".4"/>
       <text fill="#fff" font-family="DejaVu Serif, Georgia, serif" font-size="24" font-weight="500">${tspans(lines, 22, startY - y, 29, "beauty-service-name")}</text>
       <text x="495" y="55" text-anchor="end" fill="#e8bc59" font-family="DejaVu Serif, Georgia, serif">
-        <tspan font-size="22" font-weight="700">${xml(labels.priceFrom)} </tspan><tspan font-size="30" font-weight="800">${Math.round(service.priceCzk)} Kč</tspan>
+        ${service.priceKind === "fixed" ? "" : `<tspan font-size="22" font-weight="700">${xml(labels.priceFrom)} </tspan>`}<tspan font-size="30" font-weight="800">${Math.round(service.priceCzk)} Kč</tspan>
       </text>
     </g>`;
   }).join("");

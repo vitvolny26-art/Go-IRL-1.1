@@ -1,4 +1,4 @@
-import { ArrowLeft, Save, Settings2, Sparkles, Zap } from "lucide-react";
+import { ArrowLeft, Save, Settings2, Sparkles, Zap, Scissors } from "lucide-react";
 import { trustedAuthSessionChangedEvent } from "../authSession";
 import type { BeautyWorkspaceScope } from "./beautyWorkspaceAccountScope";
 import { assertBeautyWorkspaceScope, captureBeautyWorkspaceScope } from "./beautyWorkspaceAccountSession";
@@ -14,7 +14,7 @@ import { BeautyGoogleCalendarLifecycle } from "./BeautyGoogleCalendarSync";
 import { BeautyWorkspaceContentEditor } from "./BeautyWorkspaceContentEditor";
 import { MasterSocialLaunchPanel } from "./MasterSocialLaunchPanel";
 import { BeautyWorkspaceSettingsDialog } from "./BeautyWorkspaceSettingsDialog";
-import { createDefaultBeautyWorkspace, type BeautyServiceSpecialization, type BeautyWorkspace } from "./beautySetupModel";
+import { createDefaultBeautyWorkspace, validateBeautyStep, type BeautyServiceSpecialization, type BeautyWorkspace } from "./beautySetupModel";
 import { applyBeautyProfession, beautyProfessionIds, beautyProfessionRegistry, resolveBeautyProfessionId } from "./beautyProfessionRegistry";
 import { resolveBeautySpecializationPresentation } from "./beautySpecializationPresentation";
 import { getBeautyShareCardGeneratedBatch } from "./beautyShareCardBatchCache";
@@ -160,7 +160,7 @@ function BeautyMasterWorkspaceContent({ scope }: { scope: BeautyWorkspaceScope }
     if (persistenceRequired) setSaveDirty(true);
     setWorkspace(next);
   };
-  const changeProfession = (profession: BeautyServiceSpecialization) => changeWorkspace(applyBeautyProfession(workspace, profession));
+  const changeProfession = (profession: BeautyServiceSpecialization) => changeWorkspace(applyBeautyProfession(workspace, profession, language));
   const openSettings = () => setSettingsOpen(true);
   const saveWorkspace = async () => {
     if (!saveDirty || shareCardRenderPending || persistenceActionRef.current) return;
@@ -187,6 +187,10 @@ function BeautyMasterWorkspaceContent({ scope }: { scope: BeautyWorkspaceScope }
   const togglePublication = async () => {
     if (shareCardRenderPending || persistenceActionRef.current) return;
     const nextPublished = !workspace.published;
+    if (nextPublished && professionId === "hairdresser" && (validateBeautyStep(workspace, "pro_setup_profile").length > 0 || validateBeautyStep(workspace, "pro_setup_service").length > 0 || (workspace.bookingMode !== "call_only" && validateBeautyStep(workspace, "pro_setup_availability").length > 0))) {
+      setPublicationError(({ru:"Заполните реальные данные, длительности, услуги и цены перед публикацией.",uk:"Заповніть реальні дані, тривалість, послуги та ціни перед публікацією.",cs:"Před zveřejněním doplňte skutečné údaje, délky služeb a ceny.",en:"Enter real details, durations, services and prices before publishing.",pl:"Przed publikacją uzupełnij prawdziwe dane, czasy usług i ceny.",sk:"Pred zverejnením doplňte skutočné údaje, dĺžky služieb a ceny."})[language]);
+      return;
+    }
     const next: BeautyWorkspace = {
       ...workspace,
       published: nextPublished,
@@ -246,16 +250,18 @@ function BeautyMasterWorkspaceContent({ scope }: { scope: BeautyWorkspaceScope }
       onBrandClick={() => window.location.assign("/services")}
       onCityChange={useAppStore.getState().setSelectedCity}
       onLanguageChange={setLanguage}
-      extraControls={<div className="beauty-header-controls">
-        <div className="beauty-profession-options" role="group" aria-label={professionCopy[language].label}>{beautyProfessionIds.map((profession) => {
-          const definition = beautyProfessionRegistry[profession];
-          return <button key={profession} className={professionId === profession ? "is-active" : ""} type="button" onClick={() => changeProfession(profession)} aria-pressed={professionId === profession}><img src={definition.defaultIcon} alt="" /> <span>{definition.publicLabel}</span></button>;
-        })}</div>
-        <button className="beauty-secondary beauty-header-save" type="button" onClick={() => { void saveWorkspace(); }} disabled={!saveDirty || shareCardRenderPending || saveBusy || publicationBusy} aria-label={saveLabel} title={saveLabel}><Save aria-hidden="true" /> <span>{saveLabel}</span></button>
-        <button className="header-icon-button beauty-header-settings" type="button" onClick={openSettings} aria-label={accessibilityCopy[language].settings}><Settings2 /></button>\n        <GoIrlSignOutButton language={language} onSignOut={signOutGoIrlOnThisSite} />
-      </div>}
     />
     <main className="beauty-shell beauty-workspace-shell" data-service-specialization={presentation.specialization} data-beauty-master-route="/services/beauty/master">
+      <div className="beauty-header-controls">
+        <div className="beauty-profession-options" role="group" aria-label={professionCopy[language].label}>{beautyProfessionIds.map((profession) => {
+          const definition = beautyProfessionRegistry[profession];
+          const label = profession === "hairdresser" ? ({ ru: "Парикмахер", uk: "Перукар", cs: "Kadeřnictví", en: "Hairdresser", pl: "Fryzjer", sk: "Kaderníctvo" }[language]) : definition.publicLabel;
+          return <button key={profession} className={professionId === profession ? "is-active" : ""} type="button" onClick={() => changeProfession(profession)} disabled={workspace.published && profession === "hairdresser" && professionId !== profession} title={label} aria-label={label} aria-pressed={professionId === profession}><span className="beauty-profession-icon"><Scissors aria-hidden="true" /><img src={definition.defaultIcon} alt="" onError={event => {event.currentTarget.hidden = true;}} /></span> <span className="beauty-profession-label">{label}</span></button>;
+        })}</div>
+        <button className="beauty-secondary beauty-header-save" type="button" onClick={() => { void saveWorkspace(); }} disabled={!saveDirty || shareCardRenderPending || saveBusy || publicationBusy} aria-label={saveLabel} title={saveLabel}><Save aria-hidden="true" /> <span>{saveLabel}</span></button>
+        <button className="header-icon-button beauty-header-settings" type="button" onClick={openSettings} aria-label={accessibilityCopy[language].settings}><Settings2 /></button>
+        <GoIrlSignOutButton language={language} onSignOut={signOutGoIrlOnThisSite} />
+      </div>
       {saveError && <div className="beauty-error" role="alert">{saveError}</div>}
       <section className="beauty-workspace-page">
         <nav className="beauty-domain-rail" aria-label="GO IRL domains">

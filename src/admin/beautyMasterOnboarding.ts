@@ -6,7 +6,7 @@ export type BeautyMasterOnboardingLanguage = (typeof beautyMasterOnboardingLangu
 export type BeautyMasterApprovedPayload = {
   version: 1;
   sourceLanguage: BeautyMasterOnboardingLanguage;
-  profession: "nails" | "barber";
+  profession: "nails" | "barber" | "massage" | "hairdresser";
   cityId: "olomouc";
   displayName: string;
   publicLocation: string;
@@ -20,7 +20,7 @@ export type BeautyMasterApprovedPayload = {
     durationMinutes: number;
     priceCzk: number;
     bufferMinutes: number;
-    specialization?: "nails" | "barber";
+    specialization?: "nails" | "barber" | "massage" | "hairdresser";
     active?: boolean;
   }>;
   portfolio: Array<{
@@ -77,7 +77,7 @@ export function parseBeautyMasterApprovedPayload(raw: string): BeautyMasterAppro
     || value.version !== 1
     || typeof value.sourceLanguage !== "string"
     || !languageSet.has(value.sourceLanguage)
-    || (value.profession !== "nails" && value.profession !== "barber")
+    || (value.profession !== "nails" && value.profession !== "barber" && value.profession !== "massage" && value.profession !== "hairdresser")
     || value.cityId !== "olomouc"
     || typeof value.displayName !== "string"
     || typeof value.publicLocation !== "string"

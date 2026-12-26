@@ -526,7 +526,7 @@ export function BeautyShareCardEditor({
             {activeServices.map((service) => {
               const selectedIndex = selectedServices.findIndex((item) => item.id === service.id);
               return <div className={selectedIndex >= 0 ? "is-selected" : ""} key={service.id}>
-                <label><input type="checkbox" checked={selectedIndex >= 0} onChange={() => toggleService(service.id)} /><span>{resolveBeautyLocalizedText(service.nameByLanguage, language, service.name)}</span><b>{service.priceCzk} Kč</b></label>
+                <label><input type="checkbox" checked={selectedIndex >= 0} onChange={() => toggleService(service.id)} /><span>{resolveBeautyLocalizedText(service.nameByLanguage, language, service.name)}</span><b>{service.specialization === "hairdresser" && service.priceCzk <= 0 ? "—" : `${service.priceCzk} Kč`}</b></label>
                 {selectedIndex >= 0 && <div><button type="button" disabled={selectedIndex === 0} onClick={() => moveService(service.id, -1)}><ArrowUp /></button><button type="button" disabled={selectedIndex === selectedServices.length - 1} onClick={() => moveService(service.id, 1)}><ArrowDown /></button></div>}
               </div>;
             })}
@@ -541,7 +541,7 @@ export function BeautyShareCardEditor({
             ? <button className="beauty-primary" type="button" onClick={() => updateShareCard({ enabled: true, status: "updating", sourceFingerprint: "" })}>{text.create}</button>
             : <>
               {!onSave && <button className="beauty-primary" type="button" onClick={() => updateShareCard({ status: "updating", sourceFingerprint: "", errorMessage: "" })}><RefreshCw />{text.update}</button>}
-              {workspace.shareCard.generatedImageDataUrl && <a href={workspace.shareCard.generatedImageDataUrl} download="go-irl-beauty-card.jpg"><Download />{text.download}</a>}
+              {workspace.shareCard.generatedImageDataUrl && (resolveBeautySpecializationPresentation(workspace).specialization !== "hairdresser" || workspace.published) && <a href={workspace.shareCard.generatedImageDataUrl} download="go-irl-beauty-card.jpg"><Download />{text.download}</a>}
               <button className="beauty-share-card-delete" type="button" onClick={() => { clearBeautyShareCardGeneratedBatch(); updateShareCard({ enabled: false, status: "deleted", generatedImageDataUrl: "", generatedAt: "", sourceFingerprint: "", errorMessage: "" }); }}><Trash2 />{text.remove}</button>
             </>}
         </div>
