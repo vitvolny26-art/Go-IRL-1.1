@@ -1,5 +1,6 @@
-import { requireEnv } from "./env.js";
+import { readEnv, requireEnv } from "./env.js";
 import { isReminderWorkerAuthorized } from "./worker-authorization.js";
+import { runProductionMetaExpiry } from "./meta-omnichannel-expiry.js";
 
 const MEDIA_BUCKET = "city-posters-media";
 const MAX_MEDIA_BYTES = 8 * 1024 * 1024;
@@ -50,7 +51,7 @@ async function uploadCityPostersMedia(request: Request, serviceRoleKey: string) 
 }
 
 export async function handleCityPostersMaintenance(request: Request) {
-  if (request.method !== "POST") return new Response(null, { status: 405, headers: { Allow: "POST" } });
+  if (request.method !== "POST" && request.method !== "GET") return new Response(null, { status: 405, headers: { Allow: "GET, POST" } });
   if (!isReminderWorkerAuthorized(request)) return json(401, { error: "unauthorized" });
 
   const serviceRoleKey = requireEnv("SUPABASE_SERVICE_ROLE_KEY");
@@ -58,7 +59,9 @@ export async function handleCityPostersMaintenance(request: Request) {
     return uploadCityPostersMedia(request, serviceRoleKey);
   }
 
-  const body = await request.json().catch(() => ({})) as { limit?: number };
+  const body = request.method === "POST"
+    ? await request.json().catch(() => ({})) as { limit?: number }
+    : {};
   const limit = Number.isInteger(body.limit) ? Math.max(1, Math.min(Number(body.limit), 200)) : 100;
 
   const response = await fetch(`${requireEnv("SUPABASE_URL")}/functions/v1/telegramEventSupergroup`, {
@@ -70,8 +73,16 @@ export async function handleCityPostersMaintenance(request: Request) {
     body: JSON.stringify({ action: "maintain_city_poster_publications", limit }),
   });
   const payload = await response.text();
-  return new Response(payload, {
+  let metaExpiry: unknown = { disabled: true };
+  if (readEnv("META_PILOT_EXPIRY_ENABLED") === "true") {
+    try { metaExpiry = await runProductionMetaExpiry(); }
+    catch { metaExpiry = { error: "meta_expiry_failed" }; }
+  }
+  let combinedPayload: unknown;
+  try { combinedPayload = { telegram: JSON.parse(payload), metaExpiry }; }
+  catch { combinedPayload = { telegram: { raw: payload.slice(0, 500) }, metaExpiry }; }
+  return new Response(JSON.stringify(combinedPayload), {
     status: response.status,
-    headers: { "Content-Type": response.headers.get("content-type") || "application/json; charset=utf-8", "Cache-Control": "no-store" },
+    headers: { "Content-Type": response.headers.get("content-type") || "application/json; charset=utf-8", "Cache-Control": "no-store", "X-DEL000-Meta-Expiry": JSON.stringify(metaExpiry).slice(0, 500) },
   });
 }
