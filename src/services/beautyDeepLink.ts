@@ -8,7 +8,7 @@ const beautyFocusKey = (pathname: string, search: string, slug: string) =>
 export const beautyDeepLinkSlug = (pathname: string, search: string) => {
   const normalizedPath = pathname.replace(/\/+$/, "");
   const masterMatch = normalizedPath.match(/^\/master\/[^/]+\/([^/]+)(?:\/(?:ru|uk|cs|en|pl|sk))?$/i);
-  if (masterMatch?.[1]) {
+  if (masterMatch?.[1] && !["ru", "uk", "cs", "en", "pl", "sk"].includes(masterMatch[1].toLowerCase())) {
     const slug = decodeURIComponent(masterMatch[1]).trim().toLowerCase();
     return isValidMasterPublicSlug(slug) ? slug : "";
   }
