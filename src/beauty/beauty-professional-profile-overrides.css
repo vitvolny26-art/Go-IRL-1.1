@@ -377,3 +377,18 @@ html.go-irl-guest-app .app:has([data-public-master]) {
 @media(max-width:699px) {
   .beauty-pro-profile-category-cover { max-height:180px;object-fit:contain;background:#07182b; }
 }
+
+/* Viktor's 9:16 massage artwork spans the complete desktop profile,
+   including the details column rather than stopping at the left rail. */
+@media (min-width: 960px) {
+  html[data-go-irl-client="web"] [data-public-master="viktor"] .beauty-pro-profile-shell--massage {
+    background:
+      linear-gradient(90deg, rgba(2, 10, 20, .30) 0%, rgba(2, 10, 20, .56) 44%, rgba(2, 10, 20, .83) 100%),
+      linear-gradient(180deg, rgba(2, 10, 20, .10), rgba(2, 10, 20, .92)),
+      url('/services/sheets-9x16/s-03-massage.webp') center center / cover no-repeat !important;
+  }
+  html[data-go-irl-client="web"] [data-public-master="viktor"] .beauty-pro-profile-shell--massage .beauty-pro-profile-intro,
+  html[data-go-irl-client="web"] [data-public-master="viktor"] .beauty-pro-profile-shell--massage .beauty-pro-profile-content {
+    background: transparent !important;
+  }
+}
