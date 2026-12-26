@@ -26,7 +26,7 @@ jobs:
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
       TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
       TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
-      TELEGRAM_SESSION_STRING: ${{ secrets.TELEGRAM_SESSION_STRING }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       DEL000_PROBE_LIMIT: ${{ inputs.limit }}
     steps:
       - name: Checkout exact main
@@ -46,5 +46,5 @@ jobs:
           test -n "${SUPABASE_SERVICE_ROLE_KEY}"
           test -n "${TELEGRAM_API_ID}"
           test -n "${TELEGRAM_API_HASH}"
-          test -n "${TELEGRAM_SESSION_STRING}"
+          test -n "${TELEGRAM_BOT_TOKEN}"
           deno run --allow-net --allow-env scripts/city-posters-mtproto-probe.ts
