@@ -36,3 +36,53 @@ describe("exact photo caption link readback",()=>{
  it("requires the canonical link and page in the provider caption",async()=>{const f=vi.fn().mockResolvedValue(ok({id:providerId,from:{id:PAGE_ID},message:"Volleyball\nhttps://go-irl.fun/e/7fe44af4-a238-4e95-9abc-883d05cd5dff"}));expect(await verifyMetaPlacementPresent(c,"facebook_feed",providerId,f,link)).toBe(true);});
  it("does not acknowledge missing or unrelated links",async()=>{const f=vi.fn().mockResolvedValue(ok({id:providerId,from:{id:PAGE_ID},message:"https://evil.example"}));expect(await verifyMetaPlacementPresent(c,"facebook_feed",providerId,f,link)).toBe(false);});
 });
+
+describe("safe private Instagram container retry",()=>{
+ it.each(["instagram_feed","instagram_story"] as const)("retries only private create after an aborted transport: %s",async placement=>{
+  const f=vi.fn().mockRejectedValueOnce(new DOMException("timed out","TimeoutError")).mockResolvedValueOnce(ok({id:"123459"}));
+  const journal=vi.fn();
+  expect(await publishMetaPlacement(c,card,placement,journal,f,now)).toEqual({pending:true,uploadId:"123459"});
+  expect(f).toHaveBeenCalledTimes(2);
+  expect(f.mock.calls.every(call=>call[0].endsWith(`/${IG_ID}/media`)&&call[1].method==="POST")).toBe(true);
+  expect(f.mock.calls[0][1].body.toString()).toBe(f.mock.calls[1][1].body.toString());
+  expect(journal).toHaveBeenCalledTimes(1);
+  expect(journal).toHaveBeenCalledWith("123459");
+ });
+ it("stops after two lost private create responses without journaling",async()=>{
+  const f=vi.fn().mockRejectedValue(new DOMException("aborted","AbortError"));const journal=vi.fn();
+  await expect(publishMetaPlacement(c,card,"instagram_feed",journal,f,now)).rejects.toThrow("meta_transport:ig_create");
+  expect(f).toHaveBeenCalledTimes(2);expect(journal).not.toHaveBeenCalled();
+ });
+ it("does not retry provider rejection or invalid container receipt",async()=>{
+  const f=vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({error:{code:100}}),{status:400}));const journal=vi.fn();
+  await expect(publishMetaPlacement(c,card,"instagram_feed",journal,f,now)).rejects.toThrow("meta_provider:ig_create:400:100:0");
+  expect(f).toHaveBeenCalledTimes(1);expect(journal).not.toHaveBeenCalled();
+  f.mockReset().mockResolvedValueOnce(ok({id:"bad"}));
+  await expect(publishMetaPlacement(c,card,"instagram_feed",journal,f,now)).rejects.toThrow("meta_invalid_id");
+  expect(f).toHaveBeenCalledTimes(1);expect(journal).not.toHaveBeenCalled();
+ });
+ it("never recreates a container after journal failure",async()=>{
+  const f=vi.fn().mockResolvedValueOnce(ok({id:"123459"}));const journal=vi.fn().mockRejectedValueOnce(new Error("journal_failed"));
+  await expect(publishMetaPlacement(c,card,"instagram_feed",journal,f,now)).rejects.toThrow("journal_failed");
+  expect(f).toHaveBeenCalledTimes(1);expect(journal).toHaveBeenCalledTimes(1);
+ });
+ it("never retries ambiguous public Instagram publish or Facebook POST",async()=>{
+  const f=vi.fn().mockRejectedValue(new DOMException("timed out","TimeoutError"));
+  await expect(publishFinishedInstagramContainer(c,"123459",f)).rejects.toThrow("meta_transport:ig_publish");
+  expect(f).toHaveBeenCalledTimes(1);expect(f.mock.calls[0][0]).toContain("/media_publish");
+  f.mockClear();
+  await expect(publishMetaPlacement(c,card,"facebook_feed",vi.fn(),f,now)).rejects.toThrow("meta_transport:fb_feed");
+  expect(f).toHaveBeenCalledTimes(1);
+  f.mockClear();
+  await expect(publishMetaPlacement(c,card,"facebook_story",vi.fn(),f,now)).rejects.toThrow("meta_transport:fb_story_upload");
+  expect(f).toHaveBeenCalledTimes(1);
+ });
+ it("does not retry a story whose safe 24-hour window closed",async()=>{
+  const clock=vi.spyOn(Date,"now");clock.mockReturnValueOnce(1000).mockReturnValueOnce(9000);
+  const f=vi.fn().mockRejectedValue(new DOMException("timed out","TimeoutError"));
+  try{
+   await expect(publishMetaPlacement(c,{...card,expiresAt:new Date(now+86400000+4000).toISOString()},"instagram_story",vi.fn(),f,now)).rejects.toThrow("meta_transport:ig_create");
+   expect(f).toHaveBeenCalledTimes(1);
+  }finally{clock.mockRestore();}
+ });
+});

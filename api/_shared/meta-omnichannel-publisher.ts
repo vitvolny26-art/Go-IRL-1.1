@@ -90,7 +90,19 @@ export async function publishMetaPlacement(c: Credentials, card: Card, placement
     if (receipt.success!==true) throw new Error("meta_story_receipt_invalid");
     return {providerId:id(receipt.post_id),uploadId:photoId};
   }
-  const container=await request(fetcher,c,`${IG_ID}/media`,c.pageToken,"ig_create","POST",story?{image_url:image,media_type:"STORIES"}:{image_url:image,caption:card.caption});
+  // /media only creates a private container. A lost response may leave an
+  // orphan container, never a public post. Retry exactly once before journaling;
+  // the distinct /media_publish continuation must never be retried blindly.
+  const createStarted=Date.now();
+  const createContainer=()=>request(fetcher,c,`${IG_ID}/media`,c.pageToken,"ig_create","POST",story?{image_url:image,media_type:"STORIES"}:{image_url:image,caption:card.caption});
+  let container:GraphResult;
+  try { container=await createContainer(); }
+  catch(error) {
+    if(!(error instanceof Error)||error.message!=="meta_transport:ig_create")throw error;
+    const remaining=expires-now-(Date.now()-createStarted);
+    if(remaining<=0||(story&&remaining<86400000))throw error;
+    container=await createContainer();
+  }
   const containerId=id(container.id); await onUpload(containerId);
   // The continuation owns the only media_publish call, guarded by a ledger CAS.
   return {pending:true,uploadId:containerId};
