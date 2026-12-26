@@ -10,6 +10,7 @@ import {
   beautySetupSteps,
   buildBeautyPublicProfile,
   createDefaultBeautyWorkspace,
+  formatBeautyDraftPrice,
   getBeautyStepProgress,
   primaryBeautyService,
   resolveBeautyLocalizedText,
@@ -194,6 +195,7 @@ function BeautySetupContent({ scope }: { scope: BeautyWorkspaceScope }) {
   };
 
   const publish = () => {
+    if (workspace.services.some(item => item.active && item.priceKind === "from")) { setNotice(({ru:"Цены «от» сохранены в черновике; публикация пока недоступна.",uk:"Ціни «від» збережено у чернетці; публікація поки недоступна.",cs:"Ceny od jsou uloženy v konceptu; zveřejnění zatím není dostupné.",en:"Starting prices are saved in the draft; publishing is not available yet.",pl:"Ceny od zapisano w szkicu; publikacja nie jest jeszcze dostępna.",sk:"Ceny od sú uložené v koncepte; zverejnenie zatiaľ nie je dostupné."})[language]); return; }
     const validation = beautySetupSteps.flatMap((step) => validateBeautyStep(workspace, step));
     if (validation.length) return setErrors(validation);
     update((current) => ({ ...current, published: true, currentStep: "pro_setup_published" }));
@@ -295,7 +297,7 @@ function BeautySetupContent({ scope }: { scope: BeautyWorkspaceScope }) {
 
   const review = <div className="beauty-review-list">
     <button type="button" onClick={() => goTo("pro_setup_profile")}><span><strong>{workspace.profile.displayName}</strong><small>{publicProfile.description}</small></span><span>{text.edit}</span></button>
-    <button type="button" onClick={() => goTo("pro_setup_service")}><span><strong>{publicProfile.serviceName}</strong><small>{workspace.service.durationMinutes} min · {workspace.service.priceCzk} Kč</small></span><span>{text.edit}</span></button>
+    <button type="button" onClick={() => goTo("pro_setup_service")}><span><strong>{publicProfile.serviceName}</strong><small>{workspace.service.durationMinutes} min · {formatBeautyDraftPrice(workspace.service,language)}</small></span><span>{text.edit}</span></button>
     <button type="button" onClick={() => goTo("pro_setup_availability")}><span><strong>{workspace.availability.weekdays.map((day) => text.weekdays[day]).join(", ")}</strong><small>{workspace.availability.startTime}–{workspace.availability.endTime}</small></span><span>{text.edit}</span></button>
     <div className="beauty-note"><strong>{text.privateData}</strong><span>{text.privateHint}</span></div>
   </div>;
@@ -313,7 +315,7 @@ function BeautySetupContent({ scope }: { scope: BeautyWorkspaceScope }) {
     <span className="beauty-preview-badge">{text.publicPreview}</span>
     <h2>{publicProfile.displayName}</h2><p>{publicProfile.publicLocation}</p>
     {publicProfile.description && <div className="beauty-preview-card"><strong>{publicProfile.description}</strong><span>{publicProfile.serviceName}</span></div>}
-    {publicProfile.services.map((item) => <div className="beauty-preview-card" key={item.id}><strong>{item.name}</strong><span>{item.durationMinutes} min</span><b>{item.priceCzk} Kč</b></div>)}
+    {publicProfile.services.map((item) => <div className="beauty-preview-card" key={item.id}><strong>{item.name}</strong><span>{item.durationMinutes} min</span><b>{formatBeautyDraftPrice(item,language)}</b></div>)}
     <div className="beauty-preview-card"><strong>{text.available}</strong><span>{publicProfile.weekdays.map((day) => text.weekdays[day]).join(", ")}</span><span>{publicProfile.startTime}–{publicProfile.endTime}</span></div>
     <div className="beauty-note"><strong>{text.privacy}</strong><span>{text.privacyHint}</span></div>
     <button className="beauty-primary" type="button" disabled>{text.chooseTime}</button>

@@ -75,6 +75,7 @@ type ServerService = {
   name_i18n?: unknown;
   duration_minutes?: unknown;
   price_czk?: unknown;
+  price_kind?: unknown;
   buffer_minutes?: unknown;
   active?: unknown;
   sort_order?: unknown;
@@ -174,6 +175,7 @@ const parseServices = (value: unknown, base: BeautyWorkspace, language: Language
       nameByLanguage,
       durationMinutes: Number(service.duration_minutes) || base.service.durationMinutes,
       priceCzk: Number.isFinite(Number(service.price_czk)) ? Number(service.price_czk) : base.service.priceCzk,
+      priceKind: service.price_kind === "fixed" || service.price_kind === "from" ? service.price_kind : undefined,
       bufferMinutes: Number.isFinite(Number(service.buffer_minutes)) ? Number(service.buffer_minutes) : 0,
       active: service.active !== false,
       sortOrder: Number.isFinite(Number(service.sort_order)) ? Number(service.sort_order) : index,
@@ -306,10 +308,18 @@ const saveLocalizedBeautyWorkspace = (workspace: BeautyWorkspace, scope: BeautyW
 
 export const saveBeautyWorkspace = async (workspace: BeautyWorkspace, scope = captureBeautyWorkspaceScope()) => {
   assertBeautyWorkspaceScope(scope);
+  const hasStartingPrice = workspace.services.some(item => item.active && item.priceKind === "from");
+  if (workspace.published && hasStartingPrice) throw new Error("beauty_starting_price_publication_not_ready");
   await saveLocalBeautyWorkspace(workspace, scope);
   assertBeautyWorkspaceScope(scope);
   if (!usesTrustedBeautyStorage()) return;
 
+  const hasQualifiedPrice = workspace.services.some(item => item.priceKind !== undefined);
+  if (hasQualifiedPrice) {
+    const capability = await beautyWorkspaceSupabase(scope).rpc("go_irl_beauty_draft_price_contract");
+    assertBeautyWorkspaceScope(scope);
+    if (capability.error || capability.data !== 1) throw new Error("beauty_price_kind_contract_unavailable");
+  }
   const expandedParams = {
     p_display_name: workspace.profile.displayName,
     p_public_location: workspace.profile.publicLocation,
@@ -336,6 +346,7 @@ export const saveBeautyWorkspace = async (workspace: BeautyWorkspace, scope = ca
       name_i18n: item.nameByLanguage,
       duration_minutes: item.durationMinutes,
       price_czk: item.priceCzk,
+      ...(item.priceKind !== undefined ? { price_kind: item.priceKind } : {}),
       buffer_minutes: item.bufferMinutes,
       active: item.active,
       sort_order: index,
@@ -353,6 +364,7 @@ export const saveBeautyWorkspace = async (workspace: BeautyWorkspace, scope = ca
 
   let result = expandedResult;
   if (expandedResult.error && isMissingRpc(expandedResult.error)) {
+    if (hasQualifiedPrice) throw new Error("beauty_price_kind_contract_unavailable");
     const localizedResult = await saveLocalizedBeautyWorkspace(workspace, scope);
     assertBeautyWorkspaceScope(scope);
     result = localizedResult.error && isMissingRpc(localizedResult.error)

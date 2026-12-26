@@ -23,6 +23,14 @@ import { applyBeautyAiTranslationResponse, buildBeautyAiTranslationPrompt } from
 import "./beauty-workspace-content-editor.css";
 
 type Tab = "profile" | "portfolio" | "prices";
+const priceKindCopy: Record<Language, { label: string; legacy: string; fixed: string; from: string }> = {
+  ru: { label: "Тип цены", legacy: "Прежняя цена", fixed: "Фиксированная", from: "От" },
+  uk: { label: "Тип ціни", legacy: "Попередня ціна", fixed: "Фіксована", from: "Від" },
+  cs: { label: "Typ ceny", legacy: "Původní cena", fixed: "Pevná", from: "Od" },
+  en: { label: "Price type", legacy: "Legacy price", fixed: "Fixed", from: "From" },
+  pl: { label: "Rodzaj ceny", legacy: "Dotychczasowa cena", fixed: "Stała", from: "Od" },
+  sk: { label: "Typ ceny", legacy: "Pôvodná cena", fixed: "Pevná", from: "Od" },
+};
 type ProfileTextKey =
   | "descriptionByLanguage"
   | "experienceByLanguage"
@@ -256,6 +264,7 @@ export function BeautyWorkspaceContentEditor({ workspace, language, onChange }: 
           <label className="is-wide"><span>{text.serviceName} · {languageNames[contentLanguage]}<b>{text.required}</b></span><input list={`beauty-service-presets-${professionId}-${contentLanguage}`} value={service.nameByLanguage[contentLanguage] ?? ""} onChange={(event) => { const nameByLanguage = { ...service.nameByLanguage, [contentLanguage]: event.target.value }; updateService(index, { nameByLanguage, name: resolveBeautyLocalizedText(nameByLanguage, language, "") }); }} /></label>
           <label><span>{text.duration}<b>{text.required}</b></span><input type="number" min="5" max="480" value={service.durationMinutes} onChange={(event) => updateService(index, { durationMinutes: Number(event.target.value) })} /></label>
           <label><span>{text.price}<b>{text.required}</b></span><input type="number" min="0" max="100000" value={service.priceCzk} onChange={(event) => updateService(index, { priceCzk: Number(event.target.value) })} /></label>
+          <label><span>{priceKindCopy[language].label}</span><select aria-label={priceKindCopy[language].label} value={service.priceKind ?? ""} onChange={(event) => { const value = event.target.value; if (value === "fixed" || value === "from") updateService(index, { priceKind: value }); }}>{service.priceKind === undefined && <option value="">{priceKindCopy[language].legacy}</option>}<option value="fixed">{priceKindCopy[language].fixed}</option><option value="from" disabled={workspace.published}>{priceKindCopy[language].from}</option></select></label>
           <label><span>{text.buffer}<i>{text.optional}</i></span><input type="number" min="0" max="240" value={service.bufferMinutes} onChange={(event) => updateService(index, { bufferMinutes: Number(event.target.value) })} /></label>
         </div>
       </article>)}

@@ -47,6 +47,7 @@ export const buildBeautyShareCardPreviewInput = (
     beautyServices: services.map((service) => ({
       name: service.name,
       priceCzk: service.priceCzk,
+      ...(service.priceKind === undefined ? {} : { priceKind: service.priceKind }),
     })),
     city: workspace.profile.city,
     organizer: displayName,

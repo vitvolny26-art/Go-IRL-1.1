@@ -3,12 +3,12 @@ import {
   primaryBeautySpecialization,
   resolveBeautyLocalizedText,
   type BeautyContentLanguage,
-  type BeautyPublicService,
+  type BeautyService,
   type BeautyWorkspace,
 } from "./beautySetupModel";
 import { beautySpecializationPresentation } from "./beautySpecializationPresentation";
 
-export type BeautyShareCardService = Pick<BeautyPublicService, "id" | "name" | "priceCzk">;
+export type BeautyShareCardService = Pick<BeautyService, "id" | "name" | "priceCzk" | "priceKind">;
 
 export const resolveBeautyShareCardServices = (
   workspace: BeautyWorkspace,
@@ -26,6 +26,7 @@ export const resolveBeautyShareCardServices = (
     id: service.id,
     name: resolveBeautyLocalizedText(service.nameByLanguage, language, service.name),
     priceCzk: service.priceCzk,
+    ...(service.priceKind === undefined ? {} : { priceKind: service.priceKind }),
   }));
 };
 

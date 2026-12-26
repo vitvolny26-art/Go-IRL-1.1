@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, Download, ImagePlus, RefreshCw, Save, Trash2, Uploa
 import type { Language } from "../types";
 import {
   beautyTranslationLanguages,
+  formatBeautyDraftPrice,
   resolveBeautyLocalizedText,
   type BeautyContentLanguage,
   type BeautyShareCard,
@@ -526,7 +527,7 @@ export function BeautyShareCardEditor({
             {activeServices.map((service) => {
               const selectedIndex = selectedServices.findIndex((item) => item.id === service.id);
               return <div className={selectedIndex >= 0 ? "is-selected" : ""} key={service.id}>
-                <label><input type="checkbox" checked={selectedIndex >= 0} onChange={() => toggleService(service.id)} /><span>{resolveBeautyLocalizedText(service.nameByLanguage, language, service.name)}</span><b>{service.specialization === "hairdresser" && service.priceCzk <= 0 ? "—" : `${service.priceCzk} Kč`}</b></label>
+                <label><input type="checkbox" checked={selectedIndex >= 0} onChange={() => toggleService(service.id)} /><span>{resolveBeautyLocalizedText(service.nameByLanguage, language, service.name)}</span><b>{service.specialization === "hairdresser" && service.priceCzk <= 0 ? "—" : formatBeautyDraftPrice(service,language)}</b></label>
                 {selectedIndex >= 0 && <div><button type="button" disabled={selectedIndex === 0} onClick={() => moveService(service.id, -1)}><ArrowUp /></button><button type="button" disabled={selectedIndex === selectedServices.length - 1} onClick={() => moveService(service.id, 1)}><ArrowDown /></button></div>}
               </div>;
             })}
