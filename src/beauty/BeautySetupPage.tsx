@@ -42,20 +42,20 @@ const contentLanguageNames: Record<Language, string> = {
 };
 
 const setupSpecializationCopy: Record<Language, { label: string; hint: string; options: Record<BeautyServiceSpecialization, string> }> = {
-  ru: { label: "Специализация услуги", hint: "От первой активной услуги зависит интерфейс кабинета.", options: { nails: "Nails", barber: "Barbering" } },
-  uk: { label: "Спеціалізація послуги", hint: "Від першої активної послуги залежить інтерфейс кабінету.", options: { nails: "Nails", barber: "Barbering" } },
-  cs: { label: "Specializace služby", hint: "První aktivní služba určuje rozhraní kabinetu.", options: { nails: "Nails", barber: "Barbering" } },
-  en: { label: "Service specialization", hint: "The first active service selects the workspace interface.", options: { nails: "Nails", barber: "Barbering" } },
-  pl: { label: "Service specialization", hint: "The first active service selects the workspace interface.", options: { nails: "Nails", barber: "Barbering" } },
-  sk: { label: "Specializace služby", hint: "První aktivní služba určuje rozhraní kabinetu.", options: { nails: "Nails", barber: "Barbering" } },
+  ru: { label: "Специализация услуги", hint: "От первой активной услуги зависит интерфейс кабинета.", options: { nails: "Nails", barber: "Barbering", massage: "Massage" } },
+  uk: { label: "Спеціалізація послуги", hint: "Від першої активної послуги залежить інтерфейс кабінету.", options: { nails: "Nails", barber: "Barbering", massage: "Massage" } },
+  cs: { label: "Specializace služby", hint: "První aktivní služba určuje rozhraní kabinetu.", options: { nails: "Nails", barber: "Barbering", massage: "Massage" } },
+  en: { label: "Service specialization", hint: "The first active service selects the workspace interface.", options: { nails: "Nails", barber: "Barbering", massage: "Massage" } },
+  pl: { label: "Service specialization", hint: "The first active service selects the workspace interface.", options: { nails: "Nails", barber: "Barbering", massage: "Massage" } },
+  sk: { label: "Specializace služby", hint: "První aktivní služba určuje rozhraní kabinetu.", options: { nails: "Nails", barber: "Barbering", massage: "Massage" } },
 };
 const workspaceTitles: Record<Language, Record<BeautyServiceSpecialization, string>> = {
-  ru: { nails: "Кабинет мастера", barber: "Кабинет барбера" },
-  uk: { nails: "Кабінет майстра", barber: "Кабінет барбера" },
-  cs: { nails: "Kabinet profesionála", barber: "Barber kabinet" },
-  en: { nails: "Professional workspace", barber: "Barber workspace" },
-  pl: { nails: "Professional workspace", barber: "Barber workspace" },
-  sk: { nails: "Kabinet profesionála", barber: "Barber kabinet" },
+  ru: { nails: "Кабинет мастера", barber: "Кабинет барбера", massage: "Кабинет массажиста" },
+  uk: { nails: "Кабінет майстра", barber: "Кабінет барбера", massage: "Кабінет масажиста" },
+  cs: { nails: "Kabinet profesionála", barber: "Barber kabinet", massage: "Masérský kabinet" },
+  en: { nails: "Professional workspace", barber: "Barber workspace", massage: "Massage workspace" },
+  pl: { nails: "Professional workspace", barber: "Barber workspace", massage: "Massage workspace" },
+  sk: { nails: "Kabinet profesionála", barber: "Barber kabinet", massage: "Masérský kabinet" },
 };
 
 const multilingualCopy = {
@@ -322,7 +322,7 @@ function BeautySetupContent({ scope }: { scope: BeautyWorkspaceScope }) {
   const content = workspace.currentStep === "pro_setup_profile" ? profile : workspace.currentStep === "pro_setup_service" ? service : workspace.currentStep === "pro_setup_availability" ? availability : workspace.currentStep === "pro_setup_review" ? review : workspace.currentStep === "pro_setup_published" ? published : preview;
   if (loading) return <main className="beauty-shell"><div className="beauty-loading">{text.loading}</div></main>;
   if (workspaceRoute) return <main className="beauty-shell beauty-workspace-shell" data-service-specialization={workspaceSpecialization}>
-    <header className="beauty-topbar"><button className="beauty-icon-button" type="button" onClick={goHome} aria-label={text.back}><ArrowLeft /></button><div><span>GO IRL · {workspaceSpecialization === "barber" ? "Barber" : "Nails"} · {text.localFirst}</span><h1>{workspaceTitle}</h1></div><button className="beauty-icon-button" type="button" onClick={openSetup} aria-label={text.editSetup}><Settings2 /></button></header>
+    <header className="beauty-topbar"><button className="beauty-icon-button" type="button" onClick={goHome} aria-label={text.back}><ArrowLeft /></button><div><span>GO IRL · {workspaceSpecialization === "barber" ? "Barber" : workspaceSpecialization === "massage" ? "Massage" : "Nails"} · {text.localFirst}</span><h1>{workspaceTitle}</h1></div><button className="beauty-icon-button" type="button" onClick={openSetup} aria-label={text.editSetup}><Settings2 /></button></header>
     <section className="beauty-workspace-page">
       <BeautyPilotWorkspace scope={scope} setup={workspace} onEdit={openSetup} />
       <BeautyWorkspaceContentEditor workspace={workspace} language={language} onChange={(next) => { setWorkspace(next); setErrors([]); }} />

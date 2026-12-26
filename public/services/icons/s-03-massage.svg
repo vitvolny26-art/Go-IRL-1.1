@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+<defs>
+ <radialGradient id="bg"><stop stop-color="#202832"/><stop offset=".7" stop-color="#080a0d"/><stop offset="1" stop-color="#020304"/></radialGradient>
+ <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f6f8fa"/><stop offset=".25" stop-color="#6e7881"/><stop offset=".55" stop-color="#1b2025"/><stop offset=".8" stop-color="#b9c2c8"/><stop offset="1" stop-color="#242a30"/></linearGradient>
+ <linearGradient id="wood" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f0c58b"/><stop offset=".5" stop-color="#9c5836"/><stop offset="1" stop-color="#3b1e19"/></linearGradient>
+ <filter id="glow"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<rect x="5" y="5" width="390" height="390" rx="62" fill="#050607" stroke="url(#metal)" stroke-width="8"/>
+<rect x="18" y="18" width="364" height="364" rx="50" fill="url(#bg)"/>
+<circle cx="200" cy="200" r="135" fill="none" stroke="#27d7ff" stroke-width="5" opacity=".9" filter="url(#glow)"/>
+<circle cx="200" cy="200" r="135" fill="none" stroke="#0a6c91" stroke-width="16" opacity=".35"/>
+<g transform="rotate(-34 200 200)">
+ <rect x="174" y="83" width="52" height="204" rx="22" fill="url(#wood)" stroke="#e0ad70" stroke-width="3"/>
+ <rect x="183" y="62" width="34" height="47" rx="12" fill="url(#metal)" stroke="#dce4e9" stroke-width="3"/>
+ <path d="M181 120h38M181 132h38M181 144h38" stroke="#f4d3a5" stroke-width="3" opacity=".7"/>
+ <circle cx="200" cy="245" r="17" fill="#26130f" stroke="#e9b47a" stroke-width="5"/>
+</g>
+<g transform="rotate(35 200 200)">
+ <rect x="177" y="139" width="46" height="142" rx="20" fill="url(#metal)" stroke="#e8eef2" stroke-width="3"/>
+ <rect x="184" y="112" width="32" height="50" rx="11" fill="#10151a" stroke="#aebbc3" stroke-width="4"/>
+ <circle cx="200" cy="214" r="10" fill="#27d7ff" filter="url(#glow)"/>
+ <path d="M186 252h28" stroke="#0b1115" stroke-width="6"/>
+</g>
+<text x="200" y="355" text-anchor="middle" fill="#d9e6ed" font-size="19" font-family="Arial" font-weight="700" letter-spacing="3">MASSAGE</text>
+</svg>

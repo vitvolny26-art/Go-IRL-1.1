@@ -6,6 +6,7 @@ import {
   withBeautyServices,
   type BeautyWeekday,
   type BeautyWorkspace,
+  canEnableAutomaticBooking,
 } from "./beautySetupModel";
 import { saveBeautyWorkspaceProfile } from "./beautyWorkspaceStorage";
 import { createBeautyProfessionService, professionServiceSuggestions, resolveBeautyProfessionId } from "./beautyProfessionRegistry";
@@ -174,6 +175,15 @@ const copy = {
   },
 } satisfies Record<Language, Record<string, string>>;
 
+const bookingModeCopy: Record<Language, { title: string; call: string; semi: string; auto: string; google: string; blocked: string }> = {
+  ru: { title: "Как принимать записи", call: "Только по телефону или сообщениям", semi: "Полуавтоматически: клиент отправляет заявку, мастер подтверждает", auto: "Автоматически: клиент выбирает свободное время и получает подтверждение", google: "Подключите и подтвердите Google Calendar", blocked: "Автоматическая запись будет доступна после настройки Google Calendar, услуг и расписания." },
+  uk: { title: "Як приймати записи", call: "Лише телефоном або повідомленнями", semi: "Напівавтоматично: клієнт надсилає заявку, майстер підтверджує", auto: "Автоматично: клієнт обирає вільний час і отримує підтвердження", google: "Підключіть і підтвердьте Google Calendar", blocked: "Автоматичний запис стане доступним після налаштування Google Calendar, послуг і розкладу." },
+  cs: { title: "Jak přijímat rezervace", call: "Pouze telefonem nebo zprávami", semi: "Poloautomaticky: klient odešle žádost, profesionál ji potvrdí", auto: "Automaticky: klient vybere termín a dostane potvrzení", google: "Připojte a ověřte Google Calendar", blocked: "Automatické rezervace budou dostupné po nastavení Google Calendar, služeb a rozvrhu." },
+  en: { title: "How to accept bookings", call: "Phone or messages only", semi: "Semi-automatic: client requests, professional confirms", auto: "Automatic: client selects a free slot and gets confirmation", google: "Connect and verify Google Calendar", blocked: "Automatic booking unlocks after Google Calendar, services and schedule are configured." },
+  pl: { title: "How to accept bookings", call: "Phone or messages only", semi: "Semi-automatic: client requests, professional confirms", auto: "Automatic: client selects a free slot and gets confirmation", google: "Connect and verify Google Calendar", blocked: "Automatic booking unlocks after Google Calendar, services and schedule are configured." },
+  sk: { title: "Ako prijímať rezervácie", call: "Len telefonicky alebo správami", semi: "Poloautomaticky: klient pošle žiadosť, profesionál ju potvrdí", auto: "Automaticky: klient vyberie termín a dostane potvrdenie", google: "Pripojte a overte Google Calendar", blocked: "Automatické rezervácie budú dostupné po nastavení Google Calendar, služieb a rozvrhu." },
+};
+
 const weekdayOrder: BeautyWeekday[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 const weekdayLabels: Record<Language, Record<BeautyWeekday, string>> = {
   ru: { mon: "Пн", tue: "Вт", wed: "Ср", thu: "Чт", fri: "Пт", sat: "Сб", sun: "Вс" },
@@ -268,6 +278,14 @@ export function BeautyWorkspaceSettingsDialog({ workspace, language, onChange, o
           <label>{text.publicLocation}<input value={workspace.profile.publicLocation} onChange={(event) => updateWorkspace({ ...workspace, profile: { ...workspace.profile, publicLocation: event.target.value } })} /></label>
           <label>{text.contact}<input value={workspace.profile.contact} onChange={(event) => updateWorkspace({ ...workspace, profile: { ...workspace.profile, contact: event.target.value } })} /></label>
           <label>{text.exactAddress}<input value={workspace.profile.exactAddress} onChange={(event) => updateWorkspace({ ...workspace, profile: { ...workspace.profile, exactAddress: event.target.value } })} /></label>
+        </div>
+
+        <div className="beauty-note"><strong>{bookingModeCopy[language].title}</strong></div>
+        <div className="beauty-stack" role="radiogroup" aria-label={bookingModeCopy[language].title}>
+          <label className="beauty-checkbox"><input type="radio" name="booking-mode" checked={workspace.bookingMode === "call_only"} onChange={() => updateWorkspace({ ...workspace, bookingMode: "call_only" })} />{bookingModeCopy[language].call}</label>
+          <label className="beauty-checkbox"><input type="radio" name="booking-mode" checked={workspace.bookingMode === "semi_automatic"} onChange={() => updateWorkspace({ ...workspace, bookingMode: "semi_automatic" })} />{bookingModeCopy[language].semi}</label>
+          <label className="beauty-checkbox"><input type="radio" name="booking-mode" checked={workspace.bookingMode === "automatic"} disabled={!canEnableAutomaticBooking(workspace)} onChange={() => { if (canEnableAutomaticBooking(workspace)) updateWorkspace({ ...workspace, bookingMode: "automatic" }); }} />{bookingModeCopy[language].auto}</label>
+          {!canEnableAutomaticBooking(workspace) && <div className="beauty-note"><span>{bookingModeCopy[language].blocked}</span><button className="beauty-secondary" type="button" disabled title={bookingModeCopy[language].google}>{bookingModeCopy[language].google}</button></div>}
         </div>
 
         <div className="beauty-note"><strong>{text.service}</strong></div>

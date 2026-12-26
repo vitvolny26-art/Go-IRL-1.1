@@ -20,6 +20,15 @@ export type BeautySetupStep =
   | "pro_workspace";
 
 export type BeautyWeekday = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
+export type BeautyBookingMode = "call_only" | "semi_automatic" | "automatic";
+export type BeautyCalendarSync = {
+  provider: "google";
+  connected: boolean;
+  verified: boolean;
+  syncMode: "manual" | "interval" | "realtime";
+  syncIntervalMinutes: number;
+  lastSyncedAt: string;
+};
 
 export type BeautyValidationCode =
   | "profile_display_name_required"
@@ -38,9 +47,9 @@ export type BeautyValidationCode =
   | "availability_break_order_invalid"
   | "availability_break_outside_working_hours";
 
-export const beautyServiceSpecializations = ["nails", "barber"] as const;
+export const beautyServiceSpecializations = ["nails", "barber", "massage"] as const;
 export type BeautyServiceSpecialization = (typeof beautyServiceSpecializations)[number];
-export const normalizeBeautyServiceSpecialization = (value: unknown): BeautyServiceSpecialization => value === "barber" ? "barber" : "nails";
+export const normalizeBeautyServiceSpecialization = (value: unknown): BeautyServiceSpecialization => value === "barber" || value === "massage" ? value : "nails";
 
 export type BeautyService = {
   id: string;
@@ -82,6 +91,8 @@ export type BeautyWorkspace = {
   published: boolean;
   updatedAt: string;
   publicLink: string;
+  bookingMode: BeautyBookingMode;
+  calendarSync: BeautyCalendarSync;
   profile: {
     displayName: string;
     city: string;
@@ -411,6 +422,8 @@ export const createDefaultBeautyWorkspace = (language: Language = "en"): BeautyW
     published: false,
     updatedAt: new Date().toISOString(),
     publicLink: "https://goirl.local/beauty/anna",
+    bookingMode: "call_only",
+    calendarSync: { provider: "google", connected: false, verified: false, syncMode: "interval", syncIntervalMinutes: 60, lastSyncedAt: "" },
     profile: {
       ...localizedDefaults[language].profile,
       descriptionByLanguage: allDefaultDescriptions(),
@@ -468,6 +481,8 @@ export const upgradeBeautyWorkspace = (value: unknown, language: Language = "en"
     published: Boolean(candidate.published),
     updatedAt: typeof candidate.updatedAt === "string" ? candidate.updatedAt : defaults.updatedAt,
     publicLink: typeof candidate.publicLink === "string" ? candidate.publicLink : defaults.publicLink,
+    bookingMode: candidate.bookingMode === "automatic" || candidate.bookingMode === "semi_automatic" ? candidate.bookingMode : "call_only",
+    calendarSync: candidate.calendarSync && typeof candidate.calendarSync === "object" ? candidate.calendarSync : defaults.calendarSync,
     profile: {
       ...defaults.profile,
       ...candidate.profile,
@@ -499,6 +514,19 @@ export const getBeautyStepProgress = (step: BeautySetupStep) => {
   const index = beautySetupSteps.indexOf(step as (typeof beautySetupSteps)[number]);
   return index >= 0 ? { current: index + 1, total: beautySetupSteps.length } : null;
 };
+
+export const resolveAllowedBookingMode = (requested: BeautyBookingMode, workspace: Pick<BeautyWorkspace, "calendarSync" | "profile" | "services" | "availability">): BeautyBookingMode => {
+  if (requested !== "automatic") return requested;
+  return canEnableAutomaticBooking(workspace) ? "automatic" : "semi_automatic";
+};
+
+export const canEnableAutomaticBooking = (workspace: Pick<BeautyWorkspace, "calendarSync" | "profile" | "services" | "availability">) =>
+  workspace.calendarSync.provider === "google"
+  && workspace.calendarSync.connected
+  && workspace.calendarSync.verified
+  && workspace.services.some((service) => service.active && service.durationMinutes > 0)
+  && workspace.availability.weekdays.length > 0
+  && Boolean(workspace.profile.contact.trim());
 
 export const buildBeautyPublicProfile = (
   workspace: BeautyWorkspace,
