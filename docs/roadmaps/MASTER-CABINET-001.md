@@ -340,3 +340,8 @@ Final acceptance:
 6. Add notification events and reminders.
 7. Add GO IRL channel fan-out for a newly published master.
 8. Run the massage pilot and publish only after all gates pass.
+
+
+## Release candidate
+
+Massage cabinet foundation merged to main at `d50683346fe58b75f92affaa71ffad007250c297`; production deployment pending exact-main push CI.
