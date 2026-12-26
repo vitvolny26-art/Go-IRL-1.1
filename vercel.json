@@ -37,6 +37,7 @@
     }
   },
   "buildCommand": "pnpm run build",
+  "crons": [{ "path": "/api/reminders/run?mode=city-posters-maintenance", "schedule": "2 * * * *" }],
   "outputDirectory": "dist",
   "installCommand": "corepack enable pnpm && pnpm install --frozen-lockfile",
   "framework": "vite",
