@@ -117,3 +117,21 @@ describe("Fast exact review publication",()=>{
   expect(summarizeFastRelay(db,target,{})).toMatchObject({state:"continue",retryAfterSeconds:15,published:1});
  });
 });
+
+describe("SOCIAL007 offers and Afisha exact source kinds",()=>{
+ const spec={eventId:"2cfe27c4-b67d-42e0-ab13-f2dc6af42ace",revision:"social-003-offer-123456",expiresAt:"2027-01-31T23:00:00Z"};
+ const slug="ccc-sleva-40-na-tasky-batohy-a-kufry-olomouc-cea4640fa5",link="https://go-irl.fun/offers?event="+slug+"&city=olomouc";
+ const m={reviewKey:"s0review-999",locale:"cs",caption:"CCC\n\n"+link,sourceUpdatedAt:"2026-12-19T11:40:58Z",approvedAt:"2026-12-26T08:00:00Z",feedSha256:"a".repeat(64),storySha256:"b".repeat(64),sourceKind:"offer" as const,sourceSlug:slug,occurrenceId:"8f4ec2d1-5dc9-4f97-809b-4af51a4114f2",sourceFingerprint:"609332f815a8d0c6c0366303ebb33bdd2a7e35f25945837cfce82adc7fd4c157"};
+ it("keeps exact offer city/detail canonical URL and expiry",()=>{const card=approvedActivityCard(spec,m);expect(card.facebookFeedLink).toBe(link+"&source=facebook&medium=post");expect(card.expiresAt).toBe(spec.expiresAt);});
+ it("rejects wrong city, missing campaign fingerprint, foreign detail routes",()=>{expect(()=>approvedActivityCard(spec,{...m,caption:"https://go-irl.fun/offers?event="+slug+"&city=brno"})).toThrow();expect(()=>approvedActivityCard(spec,{...m,sourceFingerprint:""})).toThrow();expect(()=>approvedActivityCard(spec,{...m,sourceSlug:"../foreign"})).toThrow();});
+ it("supports ordinary Afisha detail without impersonating exhibition or activity",()=>{const caption="concert\nhttps://go-irl.fun/city-posters?detail="+slug;expect(approvedActivityCard(spec,{...m,sourceKind:"afisha",caption}).facebookFeedLink).toBe("https://go-irl.fun/city-posters?detail="+slug+"&source=facebook&medium=post");});
+});
+
+
+describe("SOCIAL008 exact movie and consent-backed master sources",()=>{
+ const spec={eventId:"2cfe27c4-b67d-42e0-ab13-f2dc6af42ace",revision:"social-003-source-123456",expiresAt:"2027-01-31T23:00:00Z"};
+ const m={reviewKey:"s0review-999",locale:"cs",sourceUpdatedAt:"2026-12-19T11:40:58Z",approvedAt:"2026-12-26T08:00:00Z",feedSha256:"a".repeat(64),storySha256:"b".repeat(64),occurrenceId:"8f4ec2d1-5dc9-4f97-809b-4af51a4114f2",sourceFingerprint:"c".repeat(64)};
+ it("preserves exact master landing route without activity locale suffix",()=>{const sourceSlug="beauty-example",link="https://go-irl.fun/beauty/"+sourceSlug;expect(approvedActivityCard(spec,{...m,sourceKind:"master",sourceSlug,caption:"Master\n"+link}).facebookFeedLink).toBe(link+"?source=facebook&medium=post");});
+ it("preserves exact cinema deep link and rejects malformed public movie UUID",()=>{const sourceSlug="4b4e2d10-5dc9-4f97-809b-4af51a4114f2",link="https://go-irl.fun/city-posters?movie="+sourceSlug+"&city=olomouc";expect(approvedActivityCard(spec,{...m,sourceKind:"movie",sourceSlug,caption:"Movie\n"+link}).facebookFeedLink).toBe(link+"&source=facebook&medium=post");expect(()=>approvedActivityCard(spec,{...m,sourceKind:"movie",sourceSlug:"not-movie",caption:"https://go-irl.fun/city-posters?movie=not-movie&city=olomouc"})).toThrow();});
+ it("rejects absent exact master source proof and wrong city movie link",()=>{expect(()=>approvedActivityCard(spec,{...m,sourceKind:"master",sourceSlug:"beauty-example",caption:"https://go-irl.fun/beauty/beauty-example",sourceFingerprint:""})).toThrow();expect(()=>approvedActivityCard(spec,{...m,sourceKind:"movie",sourceSlug:spec.eventId,caption:"https://go-irl.fun/city-posters?movie="+spec.eventId+"&city=brno"})).toThrow();});
+});

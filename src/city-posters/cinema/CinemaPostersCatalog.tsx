@@ -17,6 +17,8 @@ import {
   X,
 } from "lucide-react";
 import { getCurrentUserKey } from "../../authSession";
+import { cinemaSocialMovieLink } from "./cinemaSocialLink";
+import { useAppStore } from "../../store";
 import type { Language } from "../../types";
 import {
   cinemaScreeningActionUrl,
@@ -281,7 +283,7 @@ const shareMovie = async (group: CinemaPosterMovieGroup, date: string, language:
   const row = group.rows[0];
   const cinemas = venueNamesForDate(group, date);
   const text = [row.movie_title, formatDate(date, language, true), cinemas.join(", ")].filter(Boolean).join(" · ");
-  const url = typeof window === "undefined" ? "" : window.location.href;
+  const url = cinemaSocialMovieLink(group.movieId, useAppStore.getState().selectedCityId) || (typeof window === "undefined" ? "" : window.location.href);
   try {
     if (typeof navigator.share === "function") {
       await navigator.share({ title: row.movie_title, text, url });
@@ -515,6 +517,7 @@ function CatalogMovieCard({
   plannedDate,
   initialDate,
   square = false,
+  openDetailsInitially = false,
   planPending,
   onTogglePlan,
 }: {
@@ -523,6 +526,7 @@ function CatalogMovieCard({
   plannedDate?: string;
   initialDate?: string;
   square?: boolean;
+  openDetailsInitially?: boolean;
   planPending: boolean;
   onTogglePlan: (movieId: string, date: string, planned: boolean) => void;
 }) {
@@ -534,7 +538,7 @@ function CatalogMovieCard({
         ? initialDate
         : (dates[0] || ""),
   );
-  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(openDetailsInitially);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const weekRows = rowsForSelectedWeek(group, selectedDate || dates[0] || "");
@@ -704,12 +708,14 @@ export function CinemaPostersCatalog({
   timeFilter = "today",
   query = "",
   variant = "catalog",
+  focusedMovieId,
 }: {
   cityId: string;
   language: Language;
   timeFilter?: CinemaPosterTimeFilter;
   query?: string;
   variant?: CinemaPosterCardVariant;
+  focusedMovieId?: string;
 }) {
   const t = copy[language];
   const queryClient = useQueryClient();
@@ -758,6 +764,7 @@ export function CinemaPostersCatalog({
 
   const groups = useMemo(() => {
     const rows = cinemaQuery.data || [];
+    if (focusedMovieId) return groupCinemaPosterMovies(futureRows(rows).filter((row) => row.movie_id === focusedMovieId));
     if (variant === "for-you") return rankForYou(groupCinemaPosterMovies(futureRows(rows))).slice(0, 8);
     if (variant === "planned") {
       const available = futureRows(rows);
@@ -767,7 +774,7 @@ export function CinemaPostersCatalog({
       return groupCinemaPosterMovies(available.filter((row) => plannedMovieIds.has(row.movie_id)));
     }
     return catalogSelection.groups;
-  }, [catalogSelection.groups, cinemaQuery.data, plannedByMovie, variant]);
+  }, [catalogSelection.groups, cinemaQuery.data, focusedMovieId, plannedByMovie, variant]);
 
   if (cinemaQuery.isPending || (variant === "planned" && plannedQuery.isPending)) return <div className="city-posters-cinema-state"><span className="city-posters-cinema-loader" />{t.loading}</div>;
   if (cinemaQuery.isError || (variant === "planned" && plannedQuery.isError)) return <div className="city-posters-cinema-state is-error"><Film />{t.error}</div>;
@@ -788,6 +795,7 @@ export function CinemaPostersCatalog({
     plannedDate={plannedByMovie.get(group.movieId)}
     initialDate={catalogSelection.initialDates.get(group.movieId)}
     square
+    openDetailsInitially={focusedMovieId === group.movieId}
     planPending={planPendingFor(group.movieId)}
     onTogglePlan={togglePlan}
     key={group.movieId}
