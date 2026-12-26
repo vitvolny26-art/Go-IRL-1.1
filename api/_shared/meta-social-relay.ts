@@ -23,7 +23,9 @@ export type RelayDeps={
  verifyPresent:(p:Placement,id:string)=>Promise<boolean>;
 };
 const numericId=(v:unknown):v is string=>typeof v==="string"&&/^\d{5,30}$/.test(v);
-const exact=(r:RelayRow)=>r.event_id===PILOT_ACTIVITY_ID&&r.revision===RELAY_REVISION&&Date.parse(r.event_expires_at)===Date.parse(RELAY_EXPIRY);
+export type RelaySpec={eventId:string;revision:string;expiresAt:string};
+const LEGACY_SPEC:RelaySpec={eventId:PILOT_ACTIVITY_ID,revision:RELAY_REVISION,expiresAt:RELAY_EXPIRY};
+const exact=(r:RelayRow,s:RelaySpec)=>r.event_id===s.eventId&&r.revision===s.revision&&Date.parse(r.event_expires_at)===Date.parse(s.expiresAt);
 const story=(p:Placement)=>p.endsWith("_story");
 export async function verifyRelayImage(placement:Placement,fetcher:typeof fetch=fetch){
  const portrait=story(placement),url=portrait?RELAY_CARD.storyUrl:RELAY_CARD.imageUrl;
@@ -38,10 +40,10 @@ export async function verifyRelayImage(placement:Placement,fetcher:typeof fetch=
 
 // Owner-approved replacement, not a blind repost. Only queued or journaled exact
 // containers may advance. The original pilot rows remain untouched for expiry.
-export async function runSocialRelay(d:RelayDeps,now=Date.now()){
+export async function runSocialRelay(d:RelayDeps,now=Date.now(),spec:RelaySpec=LEGACY_SPEC){
  const rows=await d.list();const result:Record<string,string>={};
  if(!rows.length)return result;
- if(rows.length!==4||!RELAY_ORDER.every(p=>rows.filter(r=>r.placement===p&&exact(r)).length===1))throw new Error("meta_relay_scope_invalid");
+ if(rows.length!==4||!RELAY_ORDER.every(p=>rows.filter(r=>r.placement===p&&exact(r,spec)).length===1))throw new Error("meta_relay_scope_invalid");
  for(const placement of RELAY_ORDER){
   const r=rows.find(x=>x.placement===placement)!;
   if(r.status==="published"||r.status==="removed"||r.status==="expired_verified"){result[placement]=r.status;continue;}
@@ -51,7 +53,7 @@ export async function runSocialRelay(d:RelayDeps,now=Date.now()){
   }
   if(r.status==="claimed"&&now-Date.parse(r.updated_at)>900000){await d.update(r,"claimed",{status:"needs_review"});result[placement]="needs_review";break;}
   const current=()=>now+Date.now()-started; const started=Date.now();
-  const expired=()=>Date.parse(RELAY_EXPIRY)<=current()||(story(placement)&&Date.parse(RELAY_EXPIRY)-current()<86400000);
+  const expired=()=>Date.parse(spec.expiresAt)<=current()||(story(placement)&&Date.parse(spec.expiresAt)-current()<86400000);
   if(expired()){if(["queued","uploaded"].includes(r.status))await d.update(r,r.status,{status:"cancelled"});result[placement]="cancelled";continue;}
   if(r.status!=="queued"&&r.status!=="uploaded"){result[placement]=r.status;break;}
   try{await d.checkCanonical();await d.checkAsset(placement);await d.preflight();}catch{result[placement]="prerequisite_pending";break;}
@@ -76,7 +78,7 @@ export async function runSocialRelay(d:RelayDeps,now=Date.now()){
    if("pending" in receipt){if(receipt.uploadId!==journaled)throw new Error("meta_relay_container_mismatch");result[placement]="uploaded";break;}
    if(receipt.uploadId!==journaled||!receipt.providerId)throw new Error("meta_relay_receipt_mismatch");
    const publishedAt=new Date(current()).toISOString();
-   if(!await d.update({...r,status:"claimed",upload_id:journaled},"claimed",{status:"published_pending_verification",provider_id:receipt.providerId,published_at:publishedAt,expires_at:dueAt(placement,publishedAt,RELAY_EXPIRY)}))throw new Error("meta_relay_receipt_write_failed");
+   if(!await d.update({...r,status:"claimed",upload_id:journaled},"claimed",{status:"published_pending_verification",provider_id:receipt.providerId,published_at:publishedAt,expires_at:dueAt(placement,publishedAt,spec.expiresAt)}))throw new Error("meta_relay_receipt_write_failed");
    // Acknowledged receipt first; a lost readback can never cause another POST.
    try{
     if(await d.verifyPresent(placement,receipt.providerId)&&await d.update({...r,status:"published_pending_verification",provider_id:receipt.providerId,upload_id:journaled},"published_pending_verification",{status:"published"})){result[placement]="published";continue;}
@@ -91,6 +93,35 @@ export async function runSocialRelay(d:RelayDeps,now=Date.now()){
   }
  }
  return result;
+}
+
+
+export type ApprovedManifest={reviewKey:string;locale:string;caption:string;sourceUpdatedAt:string;feedSha256:string;storySha256:string;approvedAt:string};
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const digest=/^[a-f0-9]{64}$/;
+export function approvedActivityCard(spec:RelaySpec,m:ApprovedManifest){
+ if(!uuid.test(spec.eventId)||!/^social-003-[a-z0-9-]{8,48}$/.test(spec.revision)||
+ !/^s0review-[0-9]{1,20}$/.test(m.reviewKey)||!["ru","uk","cs","en","pl","sk"].includes(m.locale)||
+ !m.caption||m.caption.length>2200||!digest.test(m.feedSha256)||!digest.test(m.storySha256)||
+ !Number.isFinite(Date.parse(m.sourceUpdatedAt))||!Number.isFinite(Date.parse(m.approvedAt))||
+ !Number.isFinite(Date.parse(spec.expiresAt))||Date.parse(m.approvedAt)>=Date.parse(spec.expiresAt))throw Error("meta_relay_manifest_invalid");
+ const canonical="https://go-irl.fun/e/"+spec.eventId;
+ if(!m.caption.split(/\s+/).includes(canonical))throw Error("meta_relay_caption_link_invalid");
+ const base="https://tygfsvjkznypilfyyvdc.supabase.co/storage/v1/object/public/city-posters-media/meta-social/olomouc/"+spec.eventId+"/"+spec.revision+"/";
+ return {caption:m.caption,imageUrl:base+"feed.jpg",storyUrl:base+"story.jpg",expiresAt:spec.expiresAt,facebookFeedLink:canonical+"/"+m.locale+"?source=facebook&medium=post"};
+}
+export async function verifyApprovedActivityAsset(spec:RelaySpec,m:ApprovedManifest,p:Placement,fetcher:typeof fetch=fetch){
+ const card=approvedActivityCard(spec,m),portrait=story(p),url=portrait?card.storyUrl:card.imageUrl;
+ const expected=portrait?m.storySha256:m.feedSha256;
+ const resp=await fetcher(url,{redirect:"error",signal:AbortSignal.timeout(8000)});
+ const n=Number(resp.headers.get("content-length")||0);
+ if(!resp.ok||!resp.headers.get("content-type")?.startsWith("image/jpeg")||n>8000000)throw Error("meta_relay_asset_headers");
+ const b=await resp.arrayBuffer();
+ if(b.byteLength<4||b.byteLength>8000000||(n&&n!==b.byteLength))throw Error("meta_relay_asset_size");
+ const bytes=new Uint8Array(b);
+ if(bytes[0]!==255||bytes[1]!==216)throw Error("meta_relay_not_jpeg");
+ const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",b)),x=>x.toString(16).padStart(2,"0")).join("");
+ if(hash!==expected)throw Error("meta_relay_asset_changed");
 }
 
 export async function runProductionMetaSocialRelay(){
@@ -117,5 +148,45 @@ export async function runProductionMetaSocialRelay(){
   finish:async(r,status)=>{const {data,error}=await table().update({status,...(status==="needs_review"?{}:{removed_at:new Date().toISOString()})}).eq("event_id",r.event_id).eq("revision",RELAY_REVISION).eq("placement",r.placement).eq("status","removing").eq("provider_id",r.provider_id).select("event_id").maybeSingle();if(error||!data)throw new Error("meta_relay_expiry_receipt_failed");}
  });
  const results=await runSocialRelay({list,checkCanonical:async()=>{const card=await productionPilotDependencies(PILOT_ACTIVITY_ID).loadCard();if(Date.parse(card.expiresAt)!==Date.parse(RELAY_EXPIRY))throw new Error("meta_relay_source_changed");},checkAsset:verifyRelayImage,preflight:()=>verifyMetaBindings(productionCredentials()),update,begin:(p,journal)=>publishMetaPlacement(productionCredentials(),RELAY_CARD,p,journal),poll:id=>instagramContainerStatus(productionCredentials(),id),finishIg:id=>publishFinishedInstagramContainer(productionCredentials(),id),verifyPresent:(p,id)=>verifyMetaPlacementPresent(productionCredentials(),p,id)});
- return {results,expiry};
+
+ // Generic approved activity revisions share the same ledger and runtime. Legacy
+ // processing above is deliberately unchanged. No manifest = no new Graph POST.
+ const due=await table().select("event_id,revision").not("approval_manifest","is",null)
+  .in("status",["published","published_pending_verification"]).lte("expires_at",new Date().toISOString()).order("expires_at",{ascending:true}).limit(8);
+ if(due.error?.code==="42703"||due.error?.code==="PGRST204")return {results,expiry,generic:"migration_pending"};
+ if(due.error)throw Error("meta_relay_generic_expiry_queue_unavailable");
+ const generic=await table().select("event_id,revision").not("approval_manifest","is",null)
+   .in("status",["queued","claimed","uploaded","published_pending_verification"]).order("created_at",{ascending:true}).limit(4);
+ if(generic.error)throw Error("meta_relay_generic_queue_unavailable");
+ const groups=[...new Map([...(due.data??[]),...(generic.data??[]).slice(0,1)].map(row=>[row.event_id+":"+row.revision,row])).values()];
+ const genericResults:Record<string,unknown>={};
+ // Due expirations are not starved by the next awaiting publication. One new group per tick.
+ for(const group of groups){
+  const query=()=>table().select("event_id,revision,placement,status,event_expires_at,expires_at,upload_id,provider_id,created_at,updated_at,approval_manifest").eq("event_id",group.event_id).eq("revision",group.revision);
+  const load=async()=>{const {data,error}=await query();if(error||!data)throw Error("meta_relay_generic_read_failed");return data as (RelayRow&{approval_manifest:ApprovedManifest})[];};
+  const rows=await load();
+  const first=rows[0];if(!first||!first.approval_manifest||rows.length!==4)throw Error("meta_relay_generic_manifest_missing");
+  const spec:RelaySpec={eventId:first.event_id,revision:first.revision,expiresAt:first.event_expires_at};
+  const m=first.approval_manifest;
+  if(rows.some(row=>JSON.stringify(row.approval_manifest)!==JSON.stringify(m)||!exact(row,spec)))throw Error("meta_relay_generic_manifest_mismatch");
+  const card=approvedActivityCard(spec,m);
+  const key=spec.eventId+":"+spec.revision;
+  const genericExpiry=await runMetaExpiry({
+   list:async now=>{const {data,error}=await table().select("event_id,placement,status,provider_id,expires_at,published_at").eq("event_id",spec.eventId).eq("revision",spec.revision).in("status",["published","published_pending_verification"]).lte("expires_at",now);if(error)throw Error("meta_relay_generic_expiry_read");return (data??[]).map(r=>({...r,status:"published"})) as ExpiryRow[];},
+   claim:async r=>{const {data,error}=await table().update({status:"removing",updated_at:new Date().toISOString()}).eq("event_id",spec.eventId).eq("revision",spec.revision).eq("placement",r.placement).in("status",["published","published_pending_verification"]).eq("provider_id",r.provider_id).eq("expires_at",r.expires_at).select("event_id").maybeSingle();if(error)throw Error("meta_relay_generic_expiry_claim");return !!data;},
+   remove:r=>{if(r.placement!=="facebook_feed"&&r.placement!=="instagram_feed")throw Error("meta_relay_remove_invalid");return removeMetaFeed(productionCredentials(),r.placement,{providerId:r.provider_id},r.expires_at);},
+   verifyAbsent:r=>verifyPlacementAbsent(productionCredentials(),r.placement,r.provider_id),
+   finish:async(r,status)=>{const {data,error}=await table().update({status,updated_at:new Date().toISOString(),...(status==="needs_review"?{}:{removed_at:new Date().toISOString()})}).eq("event_id",spec.eventId).eq("revision",spec.revision).eq("placement",r.placement).eq("status","removing").eq("provider_id",r.provider_id).select("event_id").maybeSingle();if(error||!data)throw Error("meta_relay_generic_expiry_finish");}
+  });
+  const shouldPublish=generic.data?.[0]?.event_id===spec.eventId&&generic.data?.[0]?.revision===spec.revision;
+  const genericPublish=shouldPublish?await runSocialRelay({
+   list:load,
+   checkCanonical:async()=>{const {data,error}=await db.from("activities").select("id").eq("id",spec.eventId).eq("city_id","olomouc").eq("visibility","public").eq("updated_at",m.sourceUpdatedAt).maybeSingle();if(error||!data)throw Error("meta_relay_generic_source_changed");},
+   checkAsset:p=>verifyApprovedActivityAsset(spec,m,p),preflight:()=>verifyMetaBindings(productionCredentials()),update,
+   begin:(p,journal)=>publishMetaPlacement(productionCredentials(),card,p,journal),poll:id=>instagramContainerStatus(productionCredentials(),id),
+   finishIg:id=>publishFinishedInstagramContainer(productionCredentials(),id),verifyPresent:(p,id)=>verifyMetaPlacementPresent(productionCredentials(),p,id,fetch,p==="facebook_feed"?card.facebookFeedLink:undefined)
+  },Date.now(),spec):{};
+  genericResults[key]={results:genericPublish,expiry:genericExpiry};
+ }
+ return {results,expiry,genericResults};
 }

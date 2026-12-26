@@ -46,7 +46,7 @@ const mediumSet = new Set<string>(socialAttributionMediums);
 const campaignPattern = /^[A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)*$/;
 const refPattern = /^[A-Za-z0-9_-]+$/;
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const activityEntryPattern = /^\/(?:e\/([0-9a-f-]{36})(?:\/(?:ru|uk|cs|en|pl|sk))?|join\/([0-9a-f-]{36}))\/?$/i;
+const activityEntryPattern = /^\/(?:e\/([0-9a-f-]{36})(?:\/(?:ru|uk|cs|en|pl|sk))?|join\/([0-9a-f-]{36})(?:\/(?:ru|uk|cs|en|pl|sk))?)\/?$/i;
 
 const readSearchParams = (value: string | URLSearchParams) => {
   if (value instanceof URLSearchParams) return value;
@@ -176,4 +176,13 @@ export const readActivityAttribution = (
     target.removeItem(socialAttributionSessionKey);
     return null;
   }
+};
+
+// Meta links are browsing entry points, never invitation acceptance.
+export const buildMetaActivityViewUrl = (origin: string, activityId: string, language: string, search: URLSearchParams): string | null => {
+  const attribution = parseSocialAttribution(search);
+  if (!uuidPattern.test(activityId) || !["ru","uk","cs","en","pl","sk"].includes(language) ||
+      !["facebook","instagram"].includes(attribution.source || "")) return null;
+  const target = new URL(`/join/${activityId}/${language}?intent=view`, origin);
+  return buildSocialAttributionUrl(target.toString(), attribution);
 };

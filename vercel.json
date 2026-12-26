@@ -222,7 +222,7 @@
       "destination": "/api/provider/webhook?provider=whatsapp"
     },
     {
-      "source": "/e/:id/:language(ru|uk|cs|en)",
+      "source": "/e/:id/:language(ru|uk|cs|en|pl|sk)",
       "destination": "/api/meta/event-preview?event=:id&language=:language&capture=activity-attribution-v1"
     },
     {

@@ -1,5 +1,5 @@
 import {describe,it,expect,vi} from "vitest";
-import {runSocialRelay,RELAY_ORDER,RELAY_EXPIRY,RELAY_REVISION,type RelayRow,type RelayDeps} from "./meta-social-relay.js";
+import {runSocialRelay,approvedActivityCard,verifyApprovedActivityAsset,RELAY_ORDER,RELAY_EXPIRY,RELAY_REVISION,type RelayRow,type RelayDeps} from "./meta-social-relay.js";
 import {PILOT_ACTIVITY_ID} from "./instagram-city-poster-pilot.js";
 const now=Date.parse("2026-12-26T05:00:00Z");
 function initial():RelayRow[]{return RELAY_ORDER.map(placement=>({event_id:PILOT_ACTIVITY_ID,revision:RELAY_REVISION,placement,status:"queued",event_expires_at:RELAY_EXPIRY,expires_at:RELAY_EXPIRY,provider_id:null,upload_id:null,created_at:new Date(now).toISOString(),updated_at:new Date(now).toISOString()}));}
@@ -16,4 +16,13 @@ describe("Owner-approved Meta social relay",()=>{
  it("ambiguous POST is not repeated",async()=>{const d=deps();vi.mocked(d.begin).mockRejectedValue(new Error("timeout"));expect(await runSocialRelay(d,now)).toEqual({facebook_feed:"needs_review"});expect(d.begin).toHaveBeenCalledTimes(1);});
  it("rejects foreign revision",async()=>{const r=initial();r[0].revision="other";const d=deps(r);await expect(runSocialRelay(d,now)).rejects.toThrow("meta_relay_scope_invalid");expect(d.begin).not.toHaveBeenCalled();});
  it("skips expired jobs",async()=>{const d=deps();await runSocialRelay(d,Date.parse(RELAY_EXPIRY));expect(d.begin).not.toHaveBeenCalled();});
+});
+
+describe("SOCIAL003 approved manifest",()=>{
+ const spec={eventId:"3b172dd9-d5e2-4328-86a4-d4107a6359fc",revision:"social-003-review-123456",expiresAt:RELAY_EXPIRY};
+ const m={reviewKey:"s0review-999",locale:"cs",caption:"Volejbal\n\nhttps://go-irl.fun/e/"+spec.eventId,sourceUpdatedAt:"2026-12-25T12:00:00Z",approvedAt:"2026-12-25T13:00:00Z",feedSha256:"a".repeat(64),storySha256:"b".repeat(64)};
+ it("builds exact revision assets and a native Facebook link",()=>{const c=approvedActivityCard(spec,m);expect(c.imageUrl).toContain(spec.eventId+"/"+spec.revision+"/feed.jpg");expect(c.facebookFeedLink).toBe("https://go-irl.fun/e/"+spec.eventId+"/cs?source=facebook&medium=post");});
+ it("rejects unrelated links, altered revision or invalid hashes",()=>{expect(()=>approvedActivityCard(spec,{...m,caption:"https://other.example"})).toThrow();expect(()=>approvedActivityCard({...spec,revision:"../bad"},m)).toThrow();expect(()=>approvedActivityCard(spec,{...m,feedSha256:"x"})).toThrow();});
+ it("runs exact approved group through existing journal and never crosses identity",async()=>{const rows=initial().map(r=>({...r,event_id:spec.eventId,revision:spec.revision}));const d=deps(rows);expect(await runSocialRelay(d,now,spec)).toEqual({facebook_feed:"published",instagram_feed:"uploaded"});await expect(runSocialRelay(d,now)).rejects.toThrow("meta_relay_scope_invalid");});
+ it("refuses mismatching bytes before publishing",async()=>{const f=vi.fn().mockResolvedValue(new Response(new Uint8Array([255,216,255,217]),{headers:{"content-type":"image/jpeg"}}));await expect(verifyApprovedActivityAsset(spec,m,"facebook_feed",f)).rejects.toThrow("meta_relay_asset_changed");});
 });
