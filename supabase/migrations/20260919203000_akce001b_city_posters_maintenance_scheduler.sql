@@ -30,7 +30,7 @@ begin
 
   select cron.schedule(
     'go-irl-city-posters-maintenance',
-    '0 0 * * *',
+    '2 * * * *',
     $job$
       select net.http_post(
         url := 'https://go-irl-1-1.vercel.app/api/city-posters/maintenance',
