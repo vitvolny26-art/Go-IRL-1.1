@@ -128,6 +128,6 @@ export async function prepareBoundBeautyPlatformHandoff(
   return { status: 200, payload: {
     beautyPlatformHandoff: { status: "prepared", transferId: data.transfer_id,
       recipientEmail: email, recipientUserKey: candidate.user_key,
-      claimPath: `/beauty/claim?token=${encodeURIComponent(token)}`, expiresAt },
+      claimPath: `/beauty/claim?owner_transfer=${encodeURIComponent(token)}`, expiresAt },
   } };
 }

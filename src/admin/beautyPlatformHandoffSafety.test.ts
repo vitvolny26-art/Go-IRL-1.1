@@ -48,3 +48,10 @@ describe("MASTERS001 exact Google subject proof", () => {
     expect(proofRpc).toContain("p_google_subject_proof !~ '^[0-9a-f]{64}$'");
   });
 });
+
+it("generates the owner-transfer claim route recognized by the existing page", () => {
+  const adminApiSource = readFileSync(new URL("../../api/_shared/beauty-owner-transfers.ts", import.meta.url), "utf8");
+  const claimPage = readFileSync(new URL("../beauty/BeautyWorkspaceOwnerTransferClaimPage.tsx", import.meta.url), "utf8");
+  expect(adminApiSource).toContain("/beauty/claim?owner_transfer=${encodeURIComponent(token)}");
+  expect(claimPage).toContain('searchParams.get("owner_transfer")');
+});
