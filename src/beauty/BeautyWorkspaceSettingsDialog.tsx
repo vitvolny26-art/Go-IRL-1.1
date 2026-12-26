@@ -6,6 +6,7 @@ import {
   withBeautyServices,
   type BeautyWeekday,
   type BeautyWorkspace,
+  canEnableAutomaticBooking,
 } from "./beautySetupModel";
 import { saveBeautyWorkspaceProfile } from "./beautyWorkspaceStorage";
 import { createBeautyProfessionService, professionServiceSuggestions, resolveBeautyProfessionId } from "./beautyProfessionRegistry";
