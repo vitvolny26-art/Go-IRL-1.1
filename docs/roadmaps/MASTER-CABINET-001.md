@@ -321,7 +321,7 @@ Final acceptance:
 
 - A: partial — shared Beauty workspace already exists; Massage specialization added.
 - B: partial — booking mode model and UI selector added; server-side/persistence enforcement remains.
-- C: not started — appointment lifecycle needs canonical persistence.
+- C: partial — appointment lifecycle model, statuses, transitions and overlap guard added; persistence/RPC remains.
 - D: partial — existing workspace settings are reused; booking and calendar screens remain.
 - E: not started — public booking flow needs mode-aware rendering.
 - F: not started — real Google OAuth and Calendar API integration required.
