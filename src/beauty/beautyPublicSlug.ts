@@ -1,4 +1,5 @@
 const beautySlugPattern = /^beauty-[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const masterSlugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const telegramBeautyMessageStartParamSuffix = "__tgmsg";
 
 export type BeautyStartAttribution = {
@@ -19,6 +20,9 @@ export const normalizeBeautyPublicSlug = (value: string) => {
 
 export const isValidBeautyPublicSlug = (value: string) =>
   value.length >= 10 && value.length <= 48 && beautySlugPattern.test(value);
+
+export const isValidMasterPublicSlug = (value: string) =>
+  value.length >= 3 && value.length <= 48 && masterSlugPattern.test(value);
 
 export const beautySlugFromPublicLink = (value: string) => {
   try {

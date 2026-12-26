@@ -375,7 +375,7 @@ const beautyPath = window.location.pathname.replace(/\/+$/, "");
 const beautyRoute = beautyPath === "/beauty" || beautyPath === "/beauty/workspace";
 const beautyClaimRoute = beautyPath === "/beauty/claim";
 const mcpConsentRoute = window.location.pathname === "/mcp/connect";
-const masterPublicRoute = beautyPath === "/masters" || /^\/master\/[^/]+(?:\/(?:ru|uk|cs|en|pl|sk))?$/i.test(beautyPath);
+const masterPublicRoute = beautyPath === "/masters" || /^\/master\/[^/]+\/[^/]+(?:\/(?:ru|uk|cs|en|pl|sk))?$/i.test(beautyPath);
 
 installBrowserLogoutSync();
 
