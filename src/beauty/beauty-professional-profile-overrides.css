@@ -392,3 +392,22 @@ html.go-irl-guest-app .app:has([data-public-master]) {
     background: transparent !important;
   }
 }
+
+/* Viktor's approved photo replaces the generic massage sheet on his public page. */
+[data-public-master="viktor"] .beauty-pro-profile-shell--massage {
+  background:
+    linear-gradient(180deg,rgba(2,10,20,.18),rgba(2,10,20,.84)),
+    url('/services/viktor-approved-massage-9x16.webp') center top / cover no-repeat,
+    #07182b !important;
+}
+[data-public-master="viktor"] .beauty-pro-profile-hero > img {
+  display: none;
+}
+@media (min-width: 960px) {
+  html[data-go-irl-client="web"] [data-public-master="viktor"] .beauty-pro-profile-shell--massage {
+    background:
+      linear-gradient(90deg,rgba(2,10,20,.18) 0%,rgba(2,10,20,.48) 45%,rgba(2,10,20,.79) 100%),
+      linear-gradient(180deg,rgba(2,10,20,.08),rgba(2,10,20,.83)),
+      url('/services/viktor-approved-massage-9x16.webp') center center / cover no-repeat !important;
+  }
+}
