@@ -24,6 +24,7 @@ import { loadProfessionalDirectory, type ServicesProfessional } from "../service
 import { useAppStore } from "../store";
 import type { Language } from "../types";
 import { buildBeautyProfessionalProfileSummary } from "./beautyProfessionalProfileModel";
+import { beautyDeepLinkSlug } from "../services/beautyDeepLink";
 import { beautyProfessionalPhotoPortfolioId } from "./beautyProfessionalPhoto";
 import "./beauty-professional-profile.css";
 import "./beauty-portfolio-rail.css";
@@ -278,6 +279,24 @@ export function BeautyProfessionalProfilePortal() {
   const [professionals, setProfessionals] = useState<ServicesProfessional[]>([]);
   const [state, setState] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const text = copy[language];
+
+  useEffect(() => {
+    const routeSlug = beautyDeepLinkSlug(window.location.pathname, window.location.search);
+    if (!routeSlug) return;
+    const openFromRoute = () => {
+      const opener = Array.from(document.querySelectorAll<HTMLElement>("[data-beauty-slug] .services-professional-main"))
+        .find((element) => element.closest<HTMLElement>("[data-beauty-slug]")?.dataset.beautySlug === routeSlug);
+      if (!opener) return false;
+      setOpenProfile((current) => current || { slug: routeSlug, opener });
+      return true;
+    };
+    if (openFromRoute()) return;
+    const observer = new MutationObserver(() => {
+      if (openFromRoute()) observer.disconnect();
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     const captureProfileOpen = (event: MouseEvent) => {
