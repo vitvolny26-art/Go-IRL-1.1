@@ -167,7 +167,7 @@ export const canSignOutFromGoIrlWeb = () =>
   !getTelegramInitData() && trustedSession?.source === "trusted-provider";
 
 export async function signOutGoIrlOnThisSite() {
-  if (!canSignOutFromGoIrlWeb()) return;
+
   clearTrustedSession();
   recordBrowserLogout();
   await clearAccountScopedState("logout");
