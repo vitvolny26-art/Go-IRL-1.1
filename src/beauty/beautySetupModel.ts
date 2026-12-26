@@ -1,4 +1,5 @@
 import type { Language } from "../types";
+import { createDefaultBeautyPageDesign, normalizeBeautyPageDesign } from "./beautyPageDesign";
 
 export const BEAUTY_SCHEMA_VERSION = 6 as const;
 export type BeautyContentLanguage = Language | "pl" | "sk";
@@ -82,6 +83,7 @@ export type BeautyWorkspace = {
   published: boolean;
   updatedAt: string;
   publicLink: string;
+  pageDesign: import("./beautyPageDesign").BeautyPageDesign;
   profile: {
     displayName: string;
     city: string;
@@ -411,6 +413,7 @@ export const createDefaultBeautyWorkspace = (language: Language = "en"): BeautyW
     published: false,
     updatedAt: new Date().toISOString(),
     publicLink: "https://goirl.local/beauty/anna",
+    pageDesign: createDefaultBeautyPageDesign(),
     profile: {
       ...localizedDefaults[language].profile,
       descriptionByLanguage: allDefaultDescriptions(),
@@ -468,6 +471,7 @@ export const upgradeBeautyWorkspace = (value: unknown, language: Language = "en"
     published: Boolean(candidate.published),
     updatedAt: typeof candidate.updatedAt === "string" ? candidate.updatedAt : defaults.updatedAt,
     publicLink: typeof candidate.publicLink === "string" ? candidate.publicLink : defaults.publicLink,
+    pageDesign: normalizeBeautyPageDesign(candidate.pageDesign),
     profile: {
       ...defaults.profile,
       ...candidate.profile,
