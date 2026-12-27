@@ -75,4 +75,15 @@ describe("AFISHI008 universal promotion expiry lifecycle", () => {
     );
     expect(terminalBlock).not.toContain("deleted_at:");
   });
+
+  it("supports a read-only expiry probe without Telegram or ledger mutations", () => {
+    expect(maintenance).toContain("dry_run?: boolean");
+    expect(maintenance).toContain("dry_run: body.dry_run === true");
+    expect(telegramPublication).toContain("dryRun?:boolean");
+    expect(telegramPublication).toContain("if(dryRun)return{checked:");
+    expect(telegramPublication).toContain("if(!dryRun){const stale=");
+    expect(telegramPublication).toContain("dryRun:true");
+    expect(telegramEdge).toContain("body.dry_run === true");
+    expect(telegramEdge).toContain("published: 0, reused: 0, skipped: 0, failed: 0, dryRun: true");
+  });
 });
