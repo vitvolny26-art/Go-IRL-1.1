@@ -14,7 +14,8 @@ const beautySlugFromUrl = (value: string) => {
     const isMasterRoute = /^\/master(?:\/|$)/i.test(pathname);
     const match = pathname.match(/^\/(?:beauty|master)(?:\/[^/?#]+)?\/([^/?#]+)\/?$/i);
     const slug = String(match?.[1] ? decodeURIComponent(match[1]) : "").trim().toLowerCase();
-    return isValidBeautyPublicSlug(slug) || (isMasterRoute && isValidMasterPublicSlug(slug)) ? slug : "";
+    const profession = isMasterRoute ? String(pathname.match(/^\/master\/([^/?#]+)/i)?.[1] || "").toLowerCase() : "";
+    return isValidBeautyPublicSlug(slug) || (isMasterRoute && isValidMasterPublicSlug(slug)) ? slug + "|" + profession : "";
   } catch {
     return "";
   }
@@ -34,8 +35,9 @@ export async function sharePreparedTelegramBeauty(
 ): Promise<PreparedTelegramShareResult> {
   const webApp = getTelegramWebApp();
   const initData = getTelegramInitData();
-  const slug = beautySlugFromUrl(url);
-  if (!webApp?.shareMessage || !initData || !slug) return "unavailable";
+  const parsed = beautySlugFromUrl(url);
+  if (!webApp?.shareMessage || !initData || !parsed) return "unavailable";
+  const [slug, profession = ""] = parsed.split("|");
 
   const { date, time } = dateParts(dateLabel);
   try {
