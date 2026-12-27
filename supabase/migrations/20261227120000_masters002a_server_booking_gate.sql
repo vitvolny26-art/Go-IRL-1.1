@@ -1,5 +1,5 @@
 -- MASTERS002A: production-safe technical booking gate.
--- No client name, contact, email, notes or card payload is accepted here.
+-- Only technical identifiers and slot state are accepted here.
 
 create table if not exists public.masters002_booking_dispatches (
   booking_id uuid primary key default gen_random_uuid(),
