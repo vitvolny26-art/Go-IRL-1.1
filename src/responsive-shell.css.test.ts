@@ -126,3 +126,23 @@ describe("MASTERS #1754 mobile typography and For You viewport", () => {
     expect(cardCss).toContain(".services-catalog-view .service-activity-card{");
   });
 });
+
+
+describe("MASTERS mobile feed and identity follow-up", () => {
+  it("keeps the master metadata above the actions without viewport clipping", () => {
+    const css = readFileSync(new URL("./services/service-activity-card-overrides.css", import.meta.url), "utf8");
+    const fix = css.slice(css.indexOf("/* MASTERS mobile parity:"));
+    expect(fix).toContain("aspect-ratio: 9 / 16 !important");
+    expect(fix).toContain("height: auto !important");
+    expect(fix).toContain("max-height: none !important");
+    expect(fix).toContain("bottom: 92px !important");
+    expect(fix).toContain("bottom: 14px !important");
+  });
+  it("uses the shared profession accent and a larger script title", () => {
+    const css = readFileSync(new URL("./beauty/beauty-professional-profile-overrides.css", import.meta.url), "utf8");
+    const fix = css.slice(css.indexOf("/* Shared master identity: compact"));
+    expect(fix).toContain("padding-top: 22px !important");
+    expect(fix).toContain("font-size: clamp(44px, 11.8vw, 65px) !important");
+    expect(fix).toContain("color: var(--master-name-accent) !important");
+  });
+});
