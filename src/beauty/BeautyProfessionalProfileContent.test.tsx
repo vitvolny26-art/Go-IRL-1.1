@@ -43,6 +43,9 @@ describe("one master profile template", () => {
     expect(standalone).toContain("500 CZK");
     expect(standalone).not.toContain("beauty-pro-profile-portfolio-rail");
     expect(standalone).not.toContain("beauty-pro-profile-professional-photo");
+    expect(standalone).toContain("beauty-pro-profile-portrait-fallback");
+    expect(standalone).toContain("/services/icons/s-03-massage.webp");
+    expect(modal).toContain("beauty-pro-profile-portrait-fallback");
     expect(standalone).toContain("beauty-pro-profile-category-cover");
     expect(standalone).not.toContain("beauty-pro-profile-shell--nails");
     expect(standalone).not.toContain("beauty-pro-profile-shell--barber");
@@ -63,6 +66,23 @@ describe("one master profile template", () => {
       expect(bytes.subarray(0, 4).toString()).toBe("RIFF");
       expect(bytes.subarray(8, 12).toString()).toBe("WEBP");
     }
+  });
+
+  it("uses a single portrait or profession fallback, and supplies the hairdresser backdrop", () => {
+    const row = fixture("hairdresser", "Fixture Salon", "fixture-salon");
+    const photo = { id: "beauty-professional-photo", imageUrl: "/fixture-master.webp", alt: "Fixture Salon" };
+    for (const standalone of [false, true]) {
+      const html = render({ ...row, portfolio: [photo] }, standalone);
+      expect(html).toContain("beauty-pro-profile-professional-photo");
+      expect(html).toContain("/fixture-master.webp");
+      expect(html).not.toContain("beauty-pro-profile-portrait-fallback");
+      expect(render(row, standalone)).toContain("/services/icons/s-04-hairdresser.webp");
+      expect(render({ ...row, portfolio: [{ ...photo, imageUrl: " " }] }, standalone)).toContain("beauty-pro-profile-portrait-fallback");
+    }
+    expect(css).toContain("url('/services/sheets-9x16/s-04-hairdresser.webp')");
+    expect(css).toContain("content: none !important;");
+    const sheet = readFileSync(new URL("../../images/services/sheets-9x16/s-04-hairdresser.webp", import.meta.url));
+    expect(sheet.subarray(8, 12).toString()).toBe("WEBP");
   });
 
   it("renders starting and fixed services distinctly in all six public profile languages", () => {
