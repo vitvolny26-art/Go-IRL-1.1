@@ -548,3 +548,15 @@ html[data-go-irl-client="web"] .beauty-pro-profile-portrait-fallback { display: 
     word-break: normal !important;
   }
 }
+
+
+/* MASTERS mobile follow-up: move the portrait/title up and enlarge script slightly. */
+@media (max-width: 959px) {
+  html:not([data-go-irl-client="web"]) .beauty-pro-profile-hero {
+    padding-top: 8px !important;
+  }
+  html:not([data-go-irl-client="web"]) .beauty-pro-profile-shell .beauty-pro-profile-hero-copy h1 {
+    font-size: clamp(48px, 12.9vw, 71px) !important;
+    color: var(--master-name-accent) !important;
+  }
+}
