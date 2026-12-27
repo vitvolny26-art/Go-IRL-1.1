@@ -2,6 +2,9 @@ import { requireEnv } from "../_shared/env.js";
 import { createMasters002ZohoAuthorizationUrl, createMasters002ZohoState, handleMasters002ZohoCallback } from "../_shared/masters002-zoho-oauth.js";
 import { createMasters002ZohoTokenStore, decryptMasters002ZohoToken } from "../_shared/masters002-zoho-token-store.js";
 import { revokeMasters002ZohoToken } from "../_shared/masters002-zoho-oauth.js";
+import { decryptMasters002ZohoToken } from "../_shared/masters002-zoho-token-store.js";
+import { createMasters002ZohoContactsClient } from "../_shared/masters002-zoho-client.js";
+import { syncMasters002ClientsToZoho } from "../_shared/masters002-zoho-sync.js";
 
 type VercelRequest = { method?: string; query?: Record<string, string | string[] | undefined>; headers?: Record<string, string | string[] | undefined>; body?: unknown };
 type VercelResponse = { end(body?: string): void; setHeader(name: string, value: string): void; status(code: number): VercelResponse };
@@ -58,6 +61,26 @@ export default async function handler(request: VercelRequest, response: VercelRe
       const removed = await fetch(`${base}?master_key=eq.${encodeURIComponent(masterKey)}`, { method: "DELETE", headers });
       if (!removed.ok) throw new Error("masters002_zoho_disconnect_failed");
       return json(response, 200, { connected: false });
+    }
+    if (action === "sync") {
+      const body = request.body && typeof request.body === "object" ? request.body as { clients?: unknown } : null;
+      if (!Array.isArray(body?.clients) || body.clients.length > 500) return json(response, 400, { error: "invalid_sync_batch" });
+      const base = `${requireEnv("SUPABASE_URL")}/rest/v1/masters002_zoho_connections`;
+      const headers = { apikey: requireEnv("SUPABASE_SERVICE_ROLE_KEY"), authorization: `Bearer ${requireEnv("SUPABASE_SERVICE_ROLE_KEY")}` };
+      const lookup = await fetch(`${base}?select=access_token_ciphertext,api_domain&master_key=eq.${encodeURIComponent(masterKey)}&limit=1`, { headers });
+      if (!lookup.ok) throw new Error("masters002_zoho_lookup_failed");
+      const rows: Array<{ access_token_ciphertext?: string; api_domain?: string }> = await lookup.json();
+      if (!rows[0]?.access_token_ciphertext) return json(response, 409, { error: "zoho_not_connected" });
+      const accessToken = await decryptMasters002ZohoToken(rows[0].access_token_ciphertext);
+      const result = await syncMasters002ClientsToZoho(body.clients.filter((item): item is { id: string; name: string; contact?: string; notes?: string } => Boolean(item && typeof item === "object" && typeof (item as { id?: unknown }).id === "string" && typeof (item as { name?: unknown }).name === "string")), createMasters002ZohoContactsClient({ accessToken, apiDomain: rows[0].api_domain }));
+      return json(response, 200, result);
+    }
+    if (action === "status") {
+      const base = `${requireEnv("SUPABASE_URL")}/rest/v1/masters002_zoho_connections`;
+      const lookup = await fetch(`${base}?select=organization_id,contacts_url,connected_at,updated_at&master_key=eq.${encodeURIComponent(masterKey)}&limit=1`, { headers: { apikey: requireEnv("SUPABASE_SERVICE_ROLE_KEY"), authorization: `Bearer ${requireEnv("SUPABASE_SERVICE_ROLE_KEY")}` } });
+      if (!lookup.ok) throw new Error("masters002_zoho_status_failed");
+      const rows: Array<{ organization_id?: string; contacts_url?: string; connected_at?: string; updated_at?: string }> = await lookup.json();
+      return json(response, 200, rows[0] ? { connected: true, organizationId: rows[0].organization_id, contactsUrl: rows[0].contacts_url, connectedAt: rows[0].connected_at, updatedAt: rows[0].updated_at } : { connected: false });
     }
     return json(response, 400, { error: "unknown_zoho_action" });
   } catch (error) { return json(response, 503, { error: error instanceof Error ? error.message : "zoho_unavailable" }); }
