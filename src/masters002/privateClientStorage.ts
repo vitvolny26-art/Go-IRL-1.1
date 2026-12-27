@@ -80,6 +80,25 @@ export const exportMasters002LocalCards = (
   storage: Pick<Storage, "getItem"> = localStorage,
 ): string => JSON.stringify({ schemaVersion: 1, exportedAt: new Date().toISOString(), cards: loadMasters002LocalCards(storage) }, null, 2);
 
+export const importMasters002LocalCards = (
+  serialized: string,
+  storage: Pick<Storage, "getItem" | "setItem"> = localStorage,
+): number => {
+  const parsed: unknown = JSON.parse(serialized);
+  if (!parsed || typeof parsed !== "object" || (parsed as Record<string, unknown>).schemaVersion !== 1 || !Array.isArray((parsed as Record<string, unknown>).cards)) {
+    throw new Error("masters002_invalid_backup");
+  }
+  const incoming = (parsed as { cards: unknown[] }).cards.filter(isMasters002LocalCard);
+  if (incoming.length !== (parsed as { cards: unknown[] }).cards.length) throw new Error("masters002_invalid_backup");
+  const merged = [...loadMasters002LocalCards(storage)];
+  incoming.forEach((card) => {
+    const index = merged.findIndex((item) => item.envelope.bookingId === card.envelope.bookingId);
+    if (index >= 0) merged[index] = card; else merged.push(card);
+  });
+  storage.setItem(STORAGE_KEY, JSON.stringify(merged));
+  return incoming.length;
+};
+
 export const masters002StorageKey = STORAGE_KEY;
 
 export type Masters002ClientDirectoryTarget = Readonly<{
