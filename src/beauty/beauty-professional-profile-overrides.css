@@ -411,3 +411,35 @@ html.go-irl-guest-app .app:has([data-public-master]) {
       url('/services/viktor-approved-massage-9x16.webp') center center / cover no-repeat !important;
   }
 }
+
+/* Compact three-column facts only for Viktor's public massage page. */
+[data-public-master="viktor"] .beauty-pro-profile-details {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+[data-public-master="viktor"] .beauty-pro-profile-details article {
+  display: block;
+  min-width: 0;
+  padding: 10px 8px;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+[data-public-master="viktor"] .beauty-pro-profile-details article > svg {
+  width: 17px;
+  height: 17px;
+  margin-bottom: 4px;
+}
+[data-public-master="viktor"] .beauty-pro-profile-details strong {
+  font-size: .68rem;
+  line-height: 1.2;
+  letter-spacing: .015em;
+}
+[data-public-master="viktor"] .beauty-pro-profile-details p {
+  font-size: .78rem;
+  line-height: 1.35;
+}
+@media (max-width: 360px) {
+  [data-public-master="viktor"] .beauty-pro-profile-details {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
