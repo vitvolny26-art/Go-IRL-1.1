@@ -1,5 +1,4 @@
-import { isValidBeautyPublicSlug } from "./beauty/beautyPublicSlug";
-import { isValidMasterPublicSlug } from "./masters/masterPublicSlug";
+import { isValidBeautyPublicSlug, isValidMasterPublicSlug } from "./beauty/beautyPublicSlug";
 import { getTelegramInitData, getTelegramWebApp } from "./telegram";
 import type { Language } from "./types";
 import type { PreparedTelegramShareResult } from "./telegramPreparedShare";
@@ -14,7 +13,7 @@ const beautySlugFromUrl = (value: string) => {
     const pathname = new URL(value, origin).pathname;
     const match = pathname.match(/^\/(?:beauty|master)(?:\/[^/?#]+)?\/([^/?#]+)\/?$/i);
     const slug = String(match?.[1] ? decodeURIComponent(match[1]) : "").trim().toLowerCase();
-    return isValidBeautyPublicSlug(slug) || (pathname.toLowerCase().startsWith("/master/") && isValidMasterPublicSlug(slug)) ? slug : "";
+    return isValidBeautyPublicSlug(slug) || (isMasterRoute && isValidMasterPublicSlug(slug)) ? slug : "";
   } catch {
     return "";
   }
