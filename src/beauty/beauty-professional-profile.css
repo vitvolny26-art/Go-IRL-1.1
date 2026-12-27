@@ -160,3 +160,33 @@
     margin:16px 0 0!important;
   }
 }
+
+/* MASTERS000D mini-app identity: use the full-width master name instead of category artwork. */
+@media (max-width: 959px){
+  html:not([data-go-irl-client="web"]) .beauty-pro-profile-hero>img{
+    display:none!important;
+  }
+  html:not([data-go-irl-client="web"]) .beauty-pro-profile-hero-copy{
+    grid-template-rows:auto auto auto auto!important;
+  }
+  html:not([data-go-irl-client="web"]) .beauty-pro-profile-hero-copy h1{
+    grid-column:1 / -1!important;
+    grid-row:1!important;
+    width:100%!important;
+    margin:0 0 14px!important;
+    text-align:center!important;
+  }
+  html:not([data-go-irl-client="web"]) .beauty-pro-profile-hero-copy .beauty-pro-profile-professional-photo{
+    grid-column:1!important;
+    grid-row:2 / span 2!important;
+  }
+  html:not([data-go-irl-client="web"]) .beauty-pro-profile-hero-copy>p{
+    grid-column:2!important;
+    grid-row:2!important;
+    align-self:center!important;
+  }
+  html:not([data-go-irl-client="web"]) .beauty-pro-profile-hero-copy>button:not(.beauty-pro-profile-professional-photo){
+    grid-column:1 / -1!important;
+    grid-row:4!important;
+  }
+}
