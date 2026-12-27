@@ -410,7 +410,7 @@ export function BeautyProfessionalProfileContent({
     { label: text.bookingNotes, value: professional.bookingNotes, icon: BookOpen },
   ].filter((item) => item.value.trim());
   const showAbout = Boolean(professional.description.trim() || details.length);
-  const professionalPhoto = professional.portfolio.find((item) => item.id === beautyProfessionalPhotoPortfolioId) || null;
+  const professionalPhoto = professional.portfolio.find((item) => item.id === beautyProfessionalPhotoPortfolioId && item.imageUrl.trim()) || null;
   const workPortfolio = professional.portfolio.filter((item) => item.id !== beautyProfessionalPhotoPortfolioId);
   const showPortfolio = workPortfolio.length > 0;
   const openPriceList = onPriceListClick || (() => triggerCardAction(".services-professional-actions .secondary"));
@@ -439,6 +439,9 @@ export function BeautyProfessionalProfileContent({
               >
                 <img src={profilePortrait} alt={professionalPhoto?.alt || professional.displayName} loading="lazy" decoding="async" />
               </button>}
+              {!professionalPhoto && artwork?.icon && <div className="beauty-pro-profile-portrait-fallback" aria-hidden="true">
+                <img src={artwork.icon} alt="" decoding="async" />
+              </div>}
               {standalone && profileProfession === "massage" && !professionalPhoto && artwork?.card &&
                 <img className="beauty-pro-profile-category-cover" src={artwork.card} alt="" aria-hidden="true" decoding="async" />}
             </div>
