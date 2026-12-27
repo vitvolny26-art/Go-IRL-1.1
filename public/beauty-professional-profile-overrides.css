@@ -105,3 +105,24 @@
     padding:132px 20px 28px!important;
   }
 }
+
+/* MASTERS000D: bundled profession-aware sheet is the mobile profile backdrop. */
+@media(max-width:959px){
+  html:not([data-go-irl-client="web"]) .beauty-pro-profile-shell .beauty-pro-profile-hero>img{
+    display:block!important;
+    position:absolute!important;
+    inset:0!important;
+    width:100%!important;
+    height:100%!important;
+    object-fit:cover!important;
+    object-position:center top!important;
+    opacity:.72!important;
+    z-index:0!important;
+  }
+  html:not([data-go-irl-client="web"]) .beauty-pro-profile-shell .beauty-pro-profile-hero-shade{
+    z-index:1!important;
+  }
+  html:not([data-go-irl-client="web"]) .beauty-pro-profile-shell .beauty-pro-profile-hero-copy{
+    z-index:2!important;
+  }
+}
