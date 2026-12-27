@@ -75,3 +75,27 @@ export const revokeMasters002ZohoToken = async (input: {
   });
   if (!response.ok) throw new Error("masters002_zoho_revoke_failed");
 };
+
+export type Masters002ZohoConnectionStore = {
+  save: (input: { masterKey: string; token: Masters002ZohoTokenSet }) => Promise<{ organizationId?: string; contactsUrl?: string }>;
+};
+
+export const handleMasters002ZohoCallback = async (input: {
+  code: string;
+  state: string;
+  masterKey: string;
+  stateSecret: string;
+  tokenEndpoint: string;
+  clientId: string;
+  clientSecret: string;
+  redirectUri: string;
+  store: Masters002ZohoConnectionStore;
+  now?: number;
+  fetchImpl?: typeof fetch;
+}) => {
+  if (!await verifyMasters002ZohoState({ state: input.state, masterKey: input.masterKey, secret: input.stateSecret, now: input.now })) throw new Error("masters002_zoho_invalid_state");
+  if (!input.code || input.code.length > 4096) throw new Error("masters002_zoho_invalid_code");
+  const token = await exchangeMasters002ZohoCode({ tokenEndpoint: input.tokenEndpoint, clientId: input.clientId, clientSecret: input.clientSecret, code: input.code, redirectUri: input.redirectUri, fetchImpl: input.fetchImpl });
+  const metadata = await input.store.save({ masterKey: input.masterKey, token });
+  return { connected: true, ...(metadata.organizationId ? { organizationId: metadata.organizationId } : {}), ...(metadata.contactsUrl ? { contactsUrl: metadata.contactsUrl } : {}) };
+};
