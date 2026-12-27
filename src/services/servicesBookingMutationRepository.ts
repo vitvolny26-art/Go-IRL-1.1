@@ -7,6 +7,7 @@ import {
   type CreateServiceBookingInput,
   type ServiceBooking,
 } from "./servicesBookingRepository";
+import { getCurrentUserKey } from "../authSession";
 
 export type ServiceAvailabilitySource = "server" | "browser-local" | "local-fallback";
 
@@ -303,6 +304,33 @@ export const submitServiceBooking = async (
     startsAt: typeof row?.starts_at === "string" ? row.starts_at : undefined,
     updatedAt: typeof row?.updated_at === "string" ? row.updated_at : undefined,
   };
+};
+
+/** MASTERS002-A entry point. It never sends a client name or contact. */
+export const submitMasters002TechnicalBooking = async (
+  input: SubmitServiceBookingInput,
+  dependencies: AvailabilityDependencies & { initializeAuth?: () => Promise<{ source?: string } | null> } = {},
+): Promise<SubmitServiceBookingResult> => {
+  if (dependencies.browserMock ?? isBrowserMockMode()) return { result: "local_created", source: "browser-local" };
+  if (!isServerIdentifier(input.profileId) || !isServerIdentifier(input.serviceId)) throw new Error("masters002_invalid_technical_ids");
+  const identity = await (dependencies.initializeAuth || initializeTrustedAuth)();
+  if (!isTrustedBookingIdentity(identity)) throw new Error("masters002_trusted_auth_required");
+  const client = dependencies.client || (supabase as unknown as BookingRpcClient);
+  const startsAt = pragueLocalDateTimeToIso(input.date, input.time);
+  const endsAt = new Date(new Date(startsAt).getTime() + input.durationMinutes * 60_000).toISOString();
+  const response = await client.rpc("go_irl_masters002_create_dispatch", {
+    p_booking_id: globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`,
+    p_client_id: getCurrentUserKey(),
+    p_master_id: input.profileId,
+    p_service_id: input.serviceId,
+    p_starts_at: startsAt,
+    p_ends_at: endsAt,
+    p_key_version: "masters002-v1",
+    p_idempotency_key: input.idempotencyKey,
+  });
+  if (response.error) throw response.error;
+  const row = Array.isArray(response.data) ? response.data[0] as CreateBookingRow | undefined : undefined;
+  return { result: "created", source: "server", bookingId: typeof row?.booking_id === "string" ? row.booking_id : undefined, bookingStatus: typeof row?.booking_status === "string" ? row.booking_status : undefined, startsAt: typeof row?.starts_at === "string" ? row.starts_at : startsAt, updatedAt: typeof row?.updated_at === "string" ? row.updated_at : undefined };
 };
 
 export const serviceBookingMutationRepositoryInternals = {
