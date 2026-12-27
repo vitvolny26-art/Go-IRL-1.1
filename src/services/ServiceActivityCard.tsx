@@ -620,7 +620,7 @@ export function ServiceActivityCard({ professional: initialProfessional, service
   </div>, document.body) : null;
 
   return <>
-    <article className="services-professional-card service-activity-card">
+    <article className="services-professional-card service-activity-card" data-artwork-variant={artworkVariant}>
       <div className="services-professional-artwork" aria-hidden="true">{cardArtwork ? <img src={cardArtwork} alt="" decoding="async" /> : <span>{avatar}</span>}</div>
       <div className="services-professional-top-actions">
         <ServiceReminderAction professional={professional} date={cardDate} time={nextSlot} language={language} />

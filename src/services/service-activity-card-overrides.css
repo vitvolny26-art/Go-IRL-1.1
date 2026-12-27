@@ -638,3 +638,15 @@
     right:18px!important;
   }
 }
+
+/* Services feed/catalog visual parity; public profile retains its default layout. */
+.service-activity-card[data-artwork-variant="sheet"] {
+  aspect-ratio: 9 / 16 !important;
+  min-height: 0 !important;
+  height: auto !important;
+}
+.service-activity-card[data-artwork-variant="card"] {
+  aspect-ratio: 1 / 1 !important;
+  min-height: 0 !important;
+  height: auto !important;
+}
