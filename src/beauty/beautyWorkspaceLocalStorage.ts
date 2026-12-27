@@ -184,6 +184,22 @@ export const rebaseLocalBeautyWorkspaceDraft = (baseUpdatedAt: string | null, sc
 export const clearLocalBeautyWorkspaceDraft = (scope = captureBeautyWorkspaceScope()) =>
   enqueueDraftStateMutation(() => writeLocalBeautyWorkspaceDraftState(false, null, scope));
 
+/** Preserve incompatible device data separately before switching to the owner’s canonical profile. */
+export const archiveLocalBeautyWorkspaceConflict = async (workspace: BeautyWorkspace, draft: BeautyWorkspaceDraftState | undefined, scope: BeautyWorkspaceScope) => {
+  assertBeautyWorkspaceScope(scope);
+  const key = `conflict:${scope.key}:${encodeURIComponent(workspace.updatedAt)}:${encodeURIComponent(draft?.updatedAt ?? "")}`;
+  const snapshot = { workspace, draft, archivedAt: new Date().toISOString() };
+  if (typeof indexedDB !== "undefined") {
+    try {
+      await runTransaction<IDBValidKey>("readwrite", store => store.put(snapshot, key), scope);
+      return;
+    } catch { assertBeautyWorkspaceScope(scope); }
+  }
+  // Never replace the active draft unless at least one durable backup succeeds.
+  localStorage.setItem(`go-irl-beauty-${key}`, JSON.stringify(snapshot));
+  assertBeautyWorkspaceScope(scope);
+};
+
 export const hasLocalBeautyWorkspaceDraft = async (scope = captureBeautyWorkspaceScope()) =>
   Boolean((await loadLocalBeautyWorkspaceDraftState(scope))?.dirty);
 

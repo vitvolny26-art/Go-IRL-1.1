@@ -6,6 +6,9 @@ import { getCity } from "../config/cities";
 import { beautyWorkspaceSupabase } from "./beautyWorkspaceSupabase";
 import {
   emptyBeautyLocalizedText,
+  createDefaultBeautyWorkspace,
+  primaryBeautySpecialization,
+  type BeautyServiceSpecialization,
   normalizeBeautyServiceSpecialization,
   resolveBeautyLocalizedText,
   withBeautyServices,
@@ -18,6 +21,8 @@ import {
 import { buildBeautyPublicLink, isValidBeautyPublicSlug, normalizeBeautyPublicSlug } from "./beautyPublicSlug";
 import {
   loadLocalBeautyWorkspaceDraftState,
+  archiveLocalBeautyWorkspaceConflict,
+  clearLocalBeautyWorkspaceDraft,
   loadLocalBeautyWorkspace,
   rebaseLocalBeautyWorkspaceDraft,
   resetLocalBeautyWorkspace,
@@ -96,6 +101,11 @@ type BeautyAvailabilityRuleInput = {
 };
 
 const serverRevisions = new Map<string, string | null>();
+const serverProfessions = new WeakMap<BeautyWorkspaceScope, BeautyServiceSpecialization>();
+export const getBeautyWorkspaceServerProfession = (scope = captureBeautyWorkspaceScope()) => {
+  assertBeautyWorkspaceScope(scope);
+  return serverProfessions.get(scope);
+};
 const revisionFor = (scope: BeautyWorkspaceScope) => {
   assertBeautyWorkspaceScope(scope);
   return serverRevisions.get(scope.key) ?? null;
@@ -242,6 +252,47 @@ const mapServerProfile = (base: BeautyWorkspace, row: BeautyProfileRow, language
   return withBeautyServices(workspace, services);
 };
 
+type CanonicalRule = { weekday: number; start_time: string; end_time: string; timezone: string; slot_interval_minutes: number };
+/** Only round-trip schedules the existing editor can represent without losing rules. */
+export const mapCanonicalBeautyAvailability = (rules: CanonicalRule[], defaults: BeautyWorkspace["availability"]): BeautyWorkspace["availability"] => {
+  if (!rules.length) return { ...defaults, weekdays: [], breakEnabled: false };
+  const grouped = new Map<number, Array<[string, string]>>();
+  for (const rule of rules) {
+    if (!Number.isInteger(rule.weekday) || rule.weekday < 1 || rule.weekday > 7 || rule.timezone !== "Europe/Prague" || rule.slot_interval_minutes !== 30
+      || !/^\d{2}:\d{2}(:00)?$/.test(rule.start_time) || !/^\d{2}:\d{2}(:00)?$/.test(rule.end_time)) throw new Error("beauty_canonical_schedule_not_representable");
+    const start = rule.start_time.slice(0, 5), end = rule.end_time.slice(0, 5);
+    if (start >= end) throw new Error("beauty_canonical_schedule_not_representable");
+    const segments = grouped.get(rule.weekday) ?? [];
+    segments.push([start, end]);
+    grouped.set(rule.weekday, segments);
+  }
+  const days = [...grouped.keys()].sort((a,b)=>a-b);
+  const first = grouped.get(days[0])!.sort((a,b)=>a[0].localeCompare(b[0]));
+  if (first.length > 2 || (first.length === 2 && first[0][1] >= first[1][0]) ||
+      days.some(day=>JSON.stringify(grouped.get(day)!.sort((a,b)=>a[0].localeCompare(b[0]))) !== JSON.stringify(first))) throw new Error("beauty_canonical_schedule_not_representable");
+  const weekdays = days.map(day=> (Object.keys(weekdayNumber) as BeautyWeekday[]).find(key=>weekdayNumber[key]===day)!);
+  return { ...defaults, weekdays, startTime:first[0][0], endTime:first[first.length-1][1], breakEnabled:first.length===2,
+    ...(first.length===2 ? {breakStart:first[0][1],breakEnd:first[1][0]} : {}) };
+};
+
+const loadCanonicalBeautyWorkspace = async (row: BeautyProfileRow, language: Language, scope: BeautyWorkspaceScope) => {
+  const result = await beautyWorkspaceSupabase(scope).rpc("go_irl_get_my_beauty_workspace_schedule", {
+    p_profile_id: row.profile_id, p_expected_updated_at: row.updated_at,
+  });
+  assertBeautyWorkspaceScope(scope);
+  if (result.error) throw result.error;
+  const modeRow = (Array.isArray(result.data) ? result.data[0] : result.data) as { confirmation_mode?: string; rules?: CanonicalRule[] } | undefined;
+  if ((modeRow?.confirmation_mode !== "manual" && modeRow?.confirmation_mode !== "automatic") || !Array.isArray(modeRow.rules)) throw new Error("beauty_canonical_confirmation_mode_unavailable");
+  const defaults = createDefaultBeautyWorkspace(language);
+  const base = {
+    ...defaults,
+    currentStep: "pro_workspace" as const,
+    bookingMode: modeRow.confirmation_mode === "manual" ? "semi_automatic" as const : "automatic" as const,
+    availability: mapCanonicalBeautyAvailability(modeRow.rules, defaults.availability),
+  };
+  return mapServerProfile(base, row, language);
+};
+
 const getMyBeautyProfile = async (scope: BeautyWorkspaceScope) => {
   assertBeautyWorkspaceScope(scope);
   const expanded = await beautyWorkspaceSupabase(scope).rpc("get_my_beauty_profile_v3");
@@ -281,6 +332,7 @@ export const loadBeautyWorkspace = async (language: Language = "en", scope = cap
       } : {}),
     };
     setRevision(scope, null);
+    serverProfessions.delete(scope);
     if (localDraft?.dirty) await rebaseLocalBeautyWorkspaceDraft(null, scope);
     assertBeautyWorkspaceScope(scope);
     if (staleRegistration) await saveLocalBeautyWorkspace(recovered, scope);
@@ -288,6 +340,35 @@ export const loadBeautyWorkspace = async (language: Language = "en", scope = cap
     return recovered;
   }
 
+  // Canonical profile identity/status cannot be overridden by another device’s dirty template.
+  // Only use explicit server specialization; legacy rows without it retain historical behavior.
+  const serverServices = Array.isArray(row.services) ? row.services as ServerService[] : [];
+  const primary = serverServices.find(service => service.active !== false) ?? serverServices[0];
+  const explicitProfession = primary && ["nails", "barber", "massage", "hairdresser"].includes(String(primary.specialization))
+    ? primary.specialization as BeautyServiceSpecialization : undefined;
+  if (explicitProfession) serverProfessions.set(scope, explicitProfession);
+  else serverProfessions.delete(scope);
+  const professionMismatch = explicitProfession !== undefined && primaryBeautySpecialization(local) !== explicitProfession;
+  const statusMismatch = local.published !== (row.publication_state === "published");
+  // A stale draft can already have been relabelled Massage/Hairdresser while
+  // retaining Nails/Barber profile content, so profession alone is insufficient.
+  let linkMismatch = true;
+  try { linkMismatch = new URL(local.publicLink, "https://goirl.local").pathname.replace(/\/$/, "") !== `/beauty/${row.slug}`; } catch { /* invalid local link is not authoritative */ }
+  const staleDraft = Boolean(localDraft?.dirty && localDraft.baseUpdatedAt !== row.updated_at);
+  if (professionMismatch || statusMismatch || linkMismatch || staleDraft) {
+    const canonical = await loadCanonicalBeautyWorkspace(row, language, scope);
+    assertBeautyWorkspaceScope(scope);
+    if (localDraft?.dirty || local.published || (linkMismatch && local.currentStep !== "pro_setup_profile")) {
+      await archiveLocalBeautyWorkspaceConflict(local, localDraft, scope);
+      assertBeautyWorkspaceScope(scope);
+    }
+    if (localDraft?.dirty) await clearLocalBeautyWorkspaceDraft(scope);
+    assertBeautyWorkspaceScope(scope);
+    await saveLocalBeautyWorkspace(canonical, scope);
+    assertBeautyWorkspaceScope(scope);
+    setRevision(scope, row.updated_at);
+    return canonical;
+  }
   if (localDraft?.dirty) {
     setRevision(scope, localDraft.baseUpdatedAt);
     return local;
@@ -326,6 +407,8 @@ const saveLocalizedBeautyWorkspace = (workspace: BeautyWorkspace, scope: BeautyW
 
 export const saveBeautyWorkspace = async (workspace: BeautyWorkspace, scope = captureBeautyWorkspaceScope()) => {
   assertBeautyWorkspaceScope(scope);
+  const assigned = getBeautyWorkspaceServerProfession(scope);
+  if (assigned && primaryBeautySpecialization(workspace) !== assigned) throw new Error("beauty_profession_already_assigned");
   const hasStartingPrice = workspace.services.some(item => item.active && item.priceKind === "from");
   if (workspace.published && hasStartingPrice) {
     if (workspace.bookingMode !== "semi_automatic" || !usesTrustedBeautyStorage()) throw new Error("beauty_starting_price_manual_confirmation_required");
@@ -410,6 +493,7 @@ export const saveBeautyWorkspace = async (workspace: BeautyWorkspace, scope = ca
   if (!row) throw new Error("beauty_profile_save_empty_response");
   if (row.status === "conflict") throw new Error("beauty_profile_conflict");
   setRevision(scope, row.updated_at);
+  serverProfessions.set(scope, primaryBeautySpecialization(workspace));
   await rebaseLocalBeautyWorkspaceDraft(row.updated_at, scope);
   assertBeautyWorkspaceScope(scope);
 
@@ -460,4 +544,5 @@ export const resetBeautyWorkspace = async (scope = captureBeautyWorkspaceScope()
   await resetLocalBeautyWorkspace(scope);
   assertBeautyWorkspaceScope(scope);
   serverRevisions.delete(scope.key);
+  serverProfessions.delete(scope);
 };
