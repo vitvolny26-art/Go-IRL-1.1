@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { getTrustedAccessToken } from "../authSession";
 import {
   createMasters002ZohoAuthorizationUrl,
   disconnectMasters002Zoho,
@@ -9,8 +10,12 @@ const authorizationEndpoint = "https://accounts.zoho.eu/oauth/v2/auth";
 const redirectUri = `${window.location.origin}/masters/zoho/callback`;
 const clientId = import.meta.env.VITE_ZOHO_PERSONAL_CLIENT_ID as string | undefined;
 
-export function Masters002ZohoConnectionPanel() {
+export function Masters002ZohoConnectionPanel({ masterKey }: { masterKey?: string }) {
   const [connection, setConnection] = useState(() => readMasters002ZohoConnection());
+  useEffect(() => {
+    if (!masterKey) return;
+    void (async () => { try { const token = await getTrustedAccessToken(); if (!token) return; const response = await fetch(`/api/masters/zoho?action=status&masterKey=${encodeURIComponent(masterKey)}`, { headers: { Authorization: `Bearer ${token}` } }); if (response.ok) { const status = await response.json(); if (status.connected) setConnection({ provider: "zoho", status: "connected", organizationId: status.organizationId, contactsUrl: status.contactsUrl, connectedAt: status.connectedAt }); } } catch { /* local status remains safe */ } })();
+  }, [masterKey]);
   const connect = () => {
     if (!clientId) return;
     const state = crypto.randomUUID();
