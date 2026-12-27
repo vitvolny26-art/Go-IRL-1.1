@@ -26,7 +26,9 @@ concurrency:
 jobs:
   verify:
     if: github.repository == 'vitvolny26-art/Go-IRL-1.1'
-    runs-on: [self-hosted, Linux, X64, goirl]
+    # Keep this workflow name/id stable for AUTO125 and existing required checks.
+    # Code verification must not occupy the production VPS runner.
+    runs-on: ubuntu-latest
     timeout-minutes: 20
 
     steps:

@@ -3,33 +3,34 @@ title: GO IRL Self-Hosted Runner Operations
 owner: Tech Lead
 status: Active
 source_of_truth: false
-last_review: 2026-07-20
-next_review: 2026-08-20
+last_review: 2026-12-27
+next_review: 2027-01-27
 ---
 
 # GO IRL Self-Hosted Runner Operations
 
 ## Purpose
 
-Run repository verification on the dedicated GO IRL server without using Termius for every check.
+Separate repository verification from VPS operations. Ordinary branch checks and AUTO125 exact-SHA verification run on GitHub-hosted Linux. The dedicated VPS runner handles deployment and host-specific operations.
 
 ```text
-ChatGPT -> GitHub -> GitHub Actions -> self-hosted runner -> pnpm checks
+ChatGPT -> GitHub -> GitHub-hosted runner -> pnpm checks
+Green exact-main CI -> GitHub Actions -> VPS runner -> deployment
 ```
 
-GitHub remains the source of truth. The runner executes checks only; it does not become a code or documentation authority.
+GitHub remains the source of truth; neither runner becomes a code or documentation authority.
 
 ## Installed runner
 
 ```text
-Repository: vitvolny26-art/GO-IRL-1.0
+Repository: vitvolny26-art/Go-IRL-1.1
 Runner name: dedirock-goirl-1
 Runner group: Default
 Labels: self-hosted, Linux, X64, goirl
 Install directory: /opt/actions-runner
 Work directory: /opt/actions-runner/_work
 Service user: goirl-runner
-Service: actions.runner.vitvolny26-art-GO-IRL-1.0.dedirock-goirl-1.service
+Service: actions.runner.vitvolny26-art-Go-IRL-1.1.dedirock-goirl-1.service
 ```
 
 The runner must not run as `root`.
@@ -38,9 +39,10 @@ The runner must not run as `root`.
 
 ```text
 Workflow file: .github/workflows/self-hosted-verify.yml
-Workflow name: Self-hosted verification
-Trigger: workflow_dispatch only
-Checked branch: main
+Workflow name: Self-hosted verification (historical stable name)
+Execution: GitHub-hosted ubuntu-latest
+Trigger: push fix/**, feat/**, chore/**, test/** or explicit workflow_dispatch
+Checkout: exact requested ref/SHA; verify HEAD
 Permissions: contents: read
 ```
 
@@ -84,7 +86,11 @@ Active: active (running)
 GitHub runner status: Idle
 ```
 
-During a job, GitHub may show the runner as Active.
+During a job, GitHub may show the runner as Active or Busy. Inspect current jobs and the actual Runner.Worker before restarting. Do not restart just because a deployment is queued.
+
+### 2026-12-27 incident
+
+The sole matching VPS runner was busy with the `verify` job (09:36:05–09:45:44 Europe/Prague); JobDispatcher renewed its lease every minute. Restarting the service canceled a progressing verification, then the deploy immediately started and succeeded (#475, `17a59b2`). The connection was alive; this was queue contention, not a stuck listener. Ordinary branch and exact-SHA verification now target `ubuntu-latest`, while the production deployment workflow keeps its original labels, exact-main CI gate and publish/health checks. Host-specific installation and maintenance jobs still serialize on the VPS. Do not deploy a watchdog that kills an active Runner.Worker. Alert on a prolonged queue and verify job identity before intervention.
 
 ## Known setup failures
 
