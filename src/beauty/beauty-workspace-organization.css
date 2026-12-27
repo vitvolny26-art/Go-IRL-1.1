@@ -1,0 +1,158 @@
+/* Keep the active workspace first; private tools remain mounted across tab changes. */
+.beauty-workspace-shell .beauty-workspace-main-column { min-width: 0; }
+.beauty-workspace-shell .beauty-workspace-content { display: flex; flex-direction: column; gap: 14px; min-width: 0; max-width: 100%; grid-area: content; }
+.beauty-workspace-shell .beauty-private-panels { display: grid; gap: 12px; min-width: 0; }
+.beauty-workspace-shell .beauty-private-panels [hidden] { display: none !important; }
+.beauty-workspace-shell .beauty-private-panels:not(:has(> :not([hidden]))) { display: none; }
+.beauty-workspace-shell .beauty-workspace-request-detail[hidden] { display: none !important; }
+.beauty-workspace-shell .beauty-workspace-content.is-calendar-handoff .beauty-private-panels { order: -1; }
+
+.beauty-workspace-shell :is(.masters002-my-clients,.masters002-my-bookings,.beauty-google-calendar-sync) {
+  margin: 0; padding: 14px; min-width: 0; border: 1px solid var(--beauty-line);
+  border-radius: 14px; background: var(--beauty-surface); color: var(--beauty-text);
+  overflow-wrap: anywhere; box-sizing: border-box;
+}
+.beauty-workspace-shell :is(.masters002-my-clients,.masters002-my-bookings,.beauty-google-calendar-sync) > summary {
+  cursor: pointer; font-size: 16px; font-weight: 750; line-height: 1.4;
+  min-height: 24px;
+}
+.beauty-workspace-shell .masters002-panel-count { margin-inline-start: 8px; color: var(--beauty-muted); font-size: 13px; }
+.beauty-workspace-shell :is(.masters002-my-clients,.masters002-my-bookings,.beauty-google-calendar-sync) p {
+  color: var(--beauty-muted); font-size: 13px; line-height: 1.5; margin: 10px 0;
+}
+.beauty-workspace-shell .masters002-private-inbox h2 { font-size: 17px; }
+.beauty-workspace-shell .masters002-panel-actions { display: grid; gap: 10px; margin: 10px 0; }
+.beauty-workspace-shell :is(.masters002-my-clients,.masters002-my-bookings,.beauty-google-calendar-sync) :is(button,input,textarea) {
+  box-sizing: border-box; min-width: 0; max-width: 100%; font: inherit; font-size: 13px; color: var(--beauty-text);
+  border: 1px solid var(--beauty-line); border-radius: 10px; background: var(--beauty-surface-2);
+}
+.beauty-workspace-shell :is(.masters002-my-clients,.masters002-my-bookings,.beauty-google-calendar-sync) button {
+  padding: 9px 12px; min-height: 42px; cursor: pointer; font-weight: 650;
+}
+.beauty-workspace-shell :is(.masters002-my-clients,.masters002-my-bookings,.beauty-google-calendar-sync) button:disabled { opacity: .5; cursor: not-allowed; }
+.beauty-workspace-shell :is(.masters002-my-clients,.masters002-my-bookings,.beauty-google-calendar-sync) label {
+  display: grid; gap: 6px; min-width: 0; font-size: 13px; color: var(--beauty-muted);
+}
+.beauty-workspace-shell :is(.masters002-my-clients,.masters002-my-bookings,.beauty-google-calendar-sync) input:not([type="checkbox"]),
+.beauty-workspace-shell .masters002-my-clients textarea { width: 100%; padding: 10px; min-height: 42px; }
+.beauty-workspace-shell input[type="file"]::file-selector-button {
+  padding: 6px 8px; margin-inline-end: 8px; border: 0; border-radius: 6px; color: var(--beauty-text); background: var(--beauty-surface); cursor: pointer;
+}
+.beauty-workspace-shell .beauty-google-calendar-sync { display: block; }
+.beauty-workspace-shell .beauty-google-calendar-sync > :is(button,label,a) { margin-top: 10px; }
+.beauty-workspace-shell .beauty-google-calendar-sync > button { display: block; width: 100%; }
+.beauty-workspace-shell .beauty-google-calendar-sync label:has(input[type="checkbox"]) { display: flex; gap: 8px; align-items: center; }
+.beauty-workspace-shell .beauty-google-calendar-sync a { display: inline-block; color: var(--beauty-gold); }
+.beauty-workspace-shell .beauty-google-calendar-sync strong { overflow-wrap: anywhere; }
+.beauty-workspace-shell .beauty-google-calendar-sync:not([open]) > :not(summary) { display: none !important; }
+
+@media (max-width: 979px) {
+  .beauty-workspace-shell[data-beauty-master-route] { padding-inline: 8px; padding-top: 8px; }
+  .beauty-workspace-shell .beauty-header-controls { gap: 6px; justify-content: flex-start; padding: 6px; margin-bottom: 8px; }
+  .beauty-workspace-shell .beauty-header-controls .beauty-profession-options.is-assigned { flex: 1 1 110px; min-width: 0; }
+  .beauty-workspace-shell .beauty-header-controls .beauty-profession-options.is-assigned button { flex-direction: row; justify-content: flex-start; min-height: 42px; padding: 5px 7px; }
+  .beauty-workspace-shell .beauty-header-controls .beauty-profession-options.is-assigned .beauty-profession-label { font-size: 12px; }
+  .beauty-workspace-shell .beauty-header-controls .beauty-header-save { min-height: 42px; padding: 6px 8px; }
+  .beauty-workspace-shell .beauty-header-controls .beauty-header-settings { flex: 0 0 42px; }
+  .beauty-workspace-shell .beauty-header-controls .profile-sign-out { width: 42px; min-width: 42px; height: 42px; padding: 0; display: grid; place-items: center; font-size: 0; gap: 0; }
+  .beauty-workspace-shell .beauty-header-controls .profile-sign-out svg { width: 18px; height: 18px; }
+  .beauty-workspace-shell .beauty-workspace-page { padding: 12px; border-radius: 15px; }
+  .beauty-workspace-shell .beauty-workspace-view { gap: 12px; }
+  .beauty-workspace-shell .beauty-workspace-section-head { gap: 8px; }
+  .beauty-workspace-shell .beauty-workspace-section-head h2 { font-size: 25px; line-height: 1.15; }
+  .beauty-workspace-shell .beauty-workspace-section-head p { font-size: 12px; }
+  .beauty-workspace-shell .beauty-workspace-summary { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+  .beauty-workspace-shell .beauty-workspace-summary > :is(button,div) { grid-template-columns: 20px minmax(0,1fr); gap: 6px; padding: 9px; min-height: 72px; }
+  .beauty-workspace-shell .beauty-workspace-summary svg { width: 18px; }
+  .beauty-workspace-shell .beauty-workspace-summary strong { grid-column: 2; text-align: left; overflow-wrap: anywhere; }
+  .beauty-workspace-shell .beauty-workspace-empty { padding: 12px 8px; font-size: 13px; }
+  .beauty-workspace-shell .beauty-workspace-subsection-head h3 { font-size: 17px; }
+  .beauty-workspace-shell .beauty-workspace-content { position: relative; isolation: isolate; z-index: 0; grid-area: auto; }
+  .beauty-workspace-shell .beauty-pilot > .beauty-pilot-nav { box-sizing: border-box; position: fixed; z-index: 90; }
+  .beauty-workspace-shell .beauty-workspace-requests-view .beauty-workspace-section-head { flex-direction: row; }
+  .beauty-workspace-shell .beauty-workspace-count { min-width: 40px; height: 40px; }
+  html:has(.beauty-workspace-shell[data-beauty-master-route]) .assistant-launcher { min-width: 40px; width: 40px; height: 40px; padding: 0; justify-content: center; border-radius: 12px; }
+  html:has(.beauty-workspace-shell[data-beauty-master-route]) .assistant-launcher span { display: none; }
+}
+
+/* A wide editor tab must not widen the phone's layout viewport or displace the fixed footer. */
+@media (max-width: 979px) {
+  .beauty-workspace-shell .beauty-pilot,
+  .beauty-workspace-shell .beauty-workspace-view,
+  .beauty-workspace-shell .beauty-workspace-page-editor,
+  .beauty-workspace-shell .beauty-workspace-business-card-editor {
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+  }
+  .beauty-workspace-shell .beauty-workspace-view > *,
+  .beauty-workspace-shell .beauty-workspace-page-editor > *,
+  .beauty-workspace-shell .beauty-workspace-business-card-editor > *,
+  .beauty-workspace-shell .beauty-workspace-content-editor :is(header,label,article,div),
+  .beauty-workspace-shell .beauty-workspace-head-actions > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .beauty-workspace-shell .beauty-workspace-head-actions { grid-template-columns: repeat(2,minmax(0, 1fr)); }
+  .beauty-workspace-shell .beauty-workspace-head-actions button { white-space: normal; overflow-wrap: anywhere; }
+  .beauty-workspace-shell .beauty-workspace-content-editor :is(.beauty-workspace-content-tabs,.beauty-workspace-language-tabs) { max-width: 100%; }
+  .beauty-workspace-shell :is(.beauty-workspace-content-editor,.beauty-share-card-editor) img { max-width: 100%; }
+}
+
+/* Shared master workspace control system; scope excludes public profiles and catalog. */
+.beauty-workspace-shell[data-beauty-master-route] {
+  --workspace-control-radius: 12px;
+  --workspace-control-height: 44px;
+  --workspace-control-font: 14px;
+  --workspace-control-outline: color-mix(in srgb, var(--beauty-gold) 40%, var(--beauty-line));
+}
+.beauty-workspace-shell[data-beauty-master-route] :is(
+  .beauty-primary,.beauty-secondary,.beauty-danger,.beauty-home-button,
+  .beauty-workspace-row-actions button,.beauty-workspace-add-button,.beauty-workspace-upload-button,
+  .beauty-share-card-upload-row > button,.beauty-share-card-upload-row > label:not(:has(input[type="range"],input[type="color"])),
+  .beauty-share-card-actions a,.beauty-share-card-delete,
+  .beauty-workspace-content-tabs button,.beauty-workspace-language-tabs button
+) {
+  box-sizing: border-box; min-height: var(--workspace-control-height); min-width: 0;
+  padding: 9px 12px; border-radius: var(--workspace-control-radius);
+  font-family: inherit; font-size: var(--workspace-control-font); font-weight: 750;
+  line-height: 1.25; display: inline-flex; gap: 7px; align-items: center; justify-content: center;
+  text-align: center; text-decoration: none; overflow-wrap: anywhere;
+}
+.beauty-workspace-shell[data-beauty-master-route] :is(
+  .beauty-secondary,.beauty-home-button,.beauty-workspace-row-actions button:not(.danger),
+  .beauty-workspace-add-button,.beauty-workspace-upload-button,.beauty-share-card-upload-row > button,
+  .beauty-share-card-upload-row > label:not(:has(input[type="range"],input[type="color"])),.beauty-share-card-actions a,
+  .beauty-workspace-content-tabs button,.beauty-workspace-language-tabs button
+) {
+  border: 1px solid var(--workspace-control-outline); background: var(--beauty-surface-2); color: var(--beauty-text);
+}
+.beauty-workspace-shell[data-beauty-master-route] :is(.beauty-primary,.masters002-my-clients .beauty-primary,.masters002-private-inbox .beauty-primary,.beauty-google-calendar-sync .beauty-primary) {
+  border: 1px solid transparent; color: #20150c;
+  background: linear-gradient(135deg, #f4dc9a, #d8b15a); box-shadow: none;
+}
+.beauty-workspace-shell[data-beauty-master-route] :is(.beauty-danger,.beauty-share-card-delete,.beauty-workspace-row-actions button.danger) {
+  color: #ffb9c6; background: rgba(255,95,118,.10); border: 1px solid rgba(255,95,118,.45);
+}
+.beauty-workspace-shell[data-beauty-master-route] :is(.beauty-workspace-content-tabs,.beauty-workspace-language-tabs) button.is-active {
+  border-color: var(--beauty-gold); color: var(--beauty-gold); background: color-mix(in srgb, var(--beauty-gold) 12%, var(--beauty-surface));
+}
+.beauty-workspace-shell[data-beauty-master-route] :is(input:not([type="checkbox"],[type="radio"],[type="range"],[type="color"],[type="hidden"]),textarea,select) {
+  box-sizing: border-box; min-width: 0; max-width: 100%; min-height: var(--workspace-control-height);
+  font-family: inherit; font-size: var(--workspace-control-font);
+  border-radius: var(--workspace-control-radius); border: 1px solid var(--workspace-control-outline);
+  background: var(--beauty-surface); color: var(--beauty-text);
+}
+.beauty-workspace-shell[data-beauty-master-route] :is(input[type="checkbox"],input[type="radio"],input[type="range"]) { accent-color: var(--beauty-gold); }
+.beauty-workspace-shell[data-beauty-master-route] :is(button,input,select,textarea,summary,a):focus-visible {
+  outline: 2px solid var(--beauty-gold); outline-offset: 2px;
+}
+.beauty-workspace-shell[data-beauty-master-route] button:disabled { cursor: not-allowed; opacity: .5; }
+.beauty-workspace-shell[data-beauty-master-route] .beauty-profession-options.is-assigned button:disabled { opacity: 1; cursor: default; }
+.beauty-workspace-shell[data-beauty-master-route] .beauty-header-controls .profile-sign-out { font-weight: 750; border-radius: var(--workspace-control-radius); }
+.beauty-workspace-shell[data-beauty-master-route] .beauty-google-calendar-sync > button { display: flex; width: 100%; }
+.beauty-workspace-shell[data-beauty-master-route] .beauty-google-calendar-sync > a { color: var(--beauty-gold); text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 979px) {
+  .beauty-workspace-shell[data-beauty-master-route] .beauty-header-controls .beauty-header-save { min-height: 42px; font-size: 12px; padding: 6px 8px; }
+  .beauty-workspace-shell[data-beauty-master-route] :is(.beauty-workspace-content-tabs,.beauty-workspace-language-tabs) button { flex: 0 0 auto; white-space: nowrap; }
+  .beauty-workspace-shell[data-beauty-master-route] .beauty-workspace-row-actions > :is(button,label) { max-width: 100%; }
+}
