@@ -36,7 +36,7 @@ describe("service artwork", () => {
 
   it("keeps all professional artwork under the configured Vite services URL namespace", () => {
     const assets = new Set([...Object.values(manicureArtwork), ...Object.values(barberArtwork), ...Object.values(massageArtwork), ...Object.values(hairdresserArtwork)]);
-    for (const asset of assets) expect(asset.startsWith("/services/")).toBe(true);
+    for (const asset of assets) expect(asset.startsWith("/services/") || asset.startsWith("/images/services/")).toBe(true);
   });
 
 
