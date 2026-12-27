@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { BeautyWorkspaceScope } from "../beauty/beautyWorkspaceAccountScope";
+import { Masters002ZohoConnectionPanel } from "./Masters002ZohoConnectionPanel";
 
 type LocalClient = { id: string; name: string; contact: string; notes: string; updatedAt: string };
 
@@ -41,6 +42,7 @@ export function Masters002MyClientsPanel({ scope }: { scope: BeautyWorkspaceScop
     } catch { setMessage("Не удалось восстановить: файл повреждён или имеет неверный формат"); }
   };
   return <section className="masters002-my-clients" aria-labelledby="masters002-my-clients-title">
+    <Masters002ZohoConnectionPanel />
     <div><h2 id="masters002-my-clients-title">Мои клиенты</h2><p>Локальная база на этом устройстве. Эти данные не отправляются на сервер.</p><button type="button" onClick={exportClients}>Экспортировать локальную базу</button><label>Восстановить из файла<input type="file" accept="application/json" onChange={(event) => { const file = event.target.files?.[0]; if (file) void importClients(file); event.currentTarget.value = ""; }} /></label>{message && <p role="status">{message}</p>}</div>
     <div className="masters002-client-form"><input aria-label="Имя клиента" placeholder="Имя клиента" value={name} onChange={(event) => setName(event.target.value)} /><input aria-label="Контакт клиента" placeholder="Телефон или другой контакт" value={contact} onChange={(event) => setContact(event.target.value)} /><textarea aria-label="Заметка о клиенте" placeholder="Заметка" value={notes} onChange={(event) => setNotes(event.target.value)} /><button type="button" onClick={addClient}>Добавить локально</button></div>
     {clients.length === 0 ? <p>Пока нет клиентов. Добавьте первую карточку — она останется только на этом устройстве.</p> : <ul>{clients.map((client) => <li key={client.id}><strong>{client.name}</strong>{client.contact && <span> · {client.contact}</span>}{client.notes && <p>{client.notes}</p>}</li>)}</ul>}
