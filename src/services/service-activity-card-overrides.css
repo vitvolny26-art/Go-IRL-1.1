@@ -680,3 +680,37 @@
     gap: 4px !important;
   }
 }
+
+
+/* MASTERS mobile parity: reserve independent rows for facts and actions.
+   Do not compress a 9:16 master sheet to a viewport-dependent fixed height. */
+@media (max-width: 959px) {
+  .services-for-you-view .service-activity-card {
+    aspect-ratio: 9 / 16 !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: hidden !important;
+  }
+  .services-for-you-view .service-activity-card .services-professional-meta {
+    right: 14px !important;
+    bottom: 92px !important;
+    left: 14px !important;
+    z-index: 4 !important;
+  }
+  .services-for-you-view .service-activity-card .services-professional-actions {
+    right: 14px !important;
+    bottom: 14px !important;
+    left: 14px !important;
+    z-index: 5 !important;
+    margin: 0 !important;
+  }
+  .services-for-you-view .service-activity-card .services-professional-actions button {
+    min-height: 54px !important;
+  }
+}
+@media (max-width: 420px) {
+  .services-for-you-view .service-activity-card .services-professional-meta {
+    bottom: 88px !important;
+  }
+}
