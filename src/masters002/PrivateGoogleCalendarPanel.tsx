@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getTrustedAccessToken, trustedAuthSessionChangedEvent } from "../authSession";
+import { beginGoogleWebAuth } from "../auth/googleWebAuth";
+import { calendarHandoffMatches, isEmbeddedCalendarContext, openPrivateCalendarBrowser, privateCalendarBrowserUrl, readCalendarBrowserHandoff } from "./googleCalendarBrowserHandoff";
 import { assertBeautyWorkspaceScope } from "../beauty/beautyWorkspaceAccountSession";
 import type { BeautyWorkspaceScope } from "../beauty/beautyWorkspaceAccountScope";
 import type { Language } from "../types";
@@ -8,7 +10,7 @@ import { readPrivateHandoffs } from "./privateHandoff";
 import type { Masters002TechnicalBooking } from "./technicalBookingContract";
 import { GOOGLE_CALENDAR_SCOPES, getGoogleCalendarAccount, syncPrivateGoogleBooking, type GoogleCalendarAccess } from "./privateGoogleCalendar";
 
-type BrowserConfig={enabled?:boolean;clientId?:string;legacyConnection?:boolean;error?:string};
+type BrowserConfig={enabled?:boolean;profileId?:string;clientId?:string;legacyConnection?:boolean;error?:string};
 type TokenReply={access_token?:string;expires_in?:number|string;scope?:string;error?:string};
 type TokenClient={requestAccessToken:(config:{prompt:string})=>void};
 type Gis={accounts:{oauth2:{initTokenClient:(config:{client_id:string;scope:string;include_granted_scopes:boolean;callback:(r:TokenReply)=>void;error_callback:()=>void})=>TokenClient}}};
@@ -43,12 +45,26 @@ const labels={
  sk:{title:"Synchronizácia s Google Calendar",hint:"Potvrdené rezervácie s menom, kontaktom, službou a časom sa posielajú priamo z tohto zariadenia do kalendára. GO IRL nedostáva kartu ani token Google.",connect:"Vybrať účet Google",sync:"Synchronizovať rezervácie",auto:"Automatická synchronizácia pri otvorenom kabinete",disconnect:"Odpojiť na tomto zariadení",revoke:"Správa povolení Google",unavailable:"Integrácia je zatiaľ len pre testovacie účty.",legacy:"Najprv odpojte predchádzajúcu serverovú integráciu.",oldDisconnect:"Odpojiť predchádzajúce spojenie",error:"Synchronizácia zlyhala.",expired:"Platnosť prístupu Google vypršala. Pripojte sa znova.",done:"Synchronizované",skipped:"Chýba lokálna karta alebo služba",account:"Kalendár účtu"},
 } satisfies Record<Language,Record<string,string>>;
 
+const browserCopy={
+  ru:{open:"Подключить в браузере",hint:"Google не разрешает вход внутри Telegram. Откроется защищённый веб-кабинет. Войдите в тот же аккаунт GO IRL и подтвердите доступ к календарю. Для синхронизации держите веб-кабинет открытым; при необходимости импортируйте туда исходные приватные карточки из файлов. Они не передаются через сервер.",manual:"Если переход не сработал, скопируйте этот адрес и откройте в системном браузере:",wrong:"Открыт другой кабинет или не удалось подтвердить его владельца. Войдите в аккаунт, связанный с исходным кабинетом.",switch:"Выбрать аккаунт GO IRL"},
+  uk:{open:"Підключити в браузері",hint:"Google не дозволяє вхід у Telegram. Відкриється захищений веб-кабінет. Увійдіть у той самий акаунт GO IRL та підтвердьте доступ до календаря. Залиште веб-кабінет відкритим; за потреби імпортуйте початкові приватні картки з файлів. Вони не передаються через сервер.",manual:"Якщо перехід не спрацював, скопіюйте цю адресу в системний браузер:",wrong:"Відкрито інший кабінет або власника не підтверджено. Увійдіть у пов’язаний акаунт.",switch:"Вибрати акаунт GO IRL"},
+  cs:{open:"Připojit v prohlížeči",hint:"Google nepovoluje přihlášení v Telegramu. Otevře se zabezpečený webový kabinet. Přihlaste se stejným účtem GO IRL a potvrďte přístup ke kalendáři. Kabinet ponechte otevřený a podle potřeby importujte soukromé karty ze souborů. Neodesílají se na server.",manual:"Pokud se stránka neotevře, zkopírujte adresu do systémového prohlížeče:",wrong:"Je otevřen jiný kabinet nebo nelze ověřit vlastníka. Přihlaste se správným účtem.",switch:"Vybrat účet GO IRL"},
+  en:{open:"Connect in browser",hint:"Google sign-in is not supported inside Telegram. Open the secure web workspace, sign in to the same GO IRL account and grant calendar access. Keep the browser workspace open; import the original private cards from files if needed. They never pass through the server.",manual:"If the link did not open, copy this address into your system browser:",wrong:"A different workspace is open or ownership could not be verified. Sign in to the account linked to the original workspace.",switch:"Choose GO IRL account"},
+  pl:{open:"Połącz w przeglądarce",hint:"Google nie obsługuje logowania w Telegramie. Otwórz bezpieczny panel WWW, zaloguj się na to samo konto GO IRL i potwierdź dostęp. Pozostaw panel otwarty; w razie potrzeby zaimportuj oryginalne prywatne karty z plików. Nie są wysyłane na serwer.",manual:"Jeśli link się nie otworzył, skopiuj adres do przeglądarki systemowej:",wrong:"Otwarty jest inny panel lub nie udało się zweryfikować właściciela. Zaloguj się na właściwe konto.",switch:"Wybierz konto GO IRL"},
+  sk:{open:"Pripojiť v prehliadači",hint:"Google nepodporuje prihlásenie v Telegrame. Otvorí sa zabezpečený webový kabinet. Prihláste sa rovnakým účtom GO IRL a potvrďte prístup. Nechajte kabinet otvorený; podľa potreby importujte pôvodné súkromné karty zo súborov. Neprechádzajú cez server.",manual:"Ak sa odkaz neotvoril, skopírujte adresu do systémového prehliadača:",wrong:"Je otvorený iný kabinet alebo vlastníka nemožno overiť. Prihláste sa správnym účtom.",switch:"Vybrať účet GO IRL"},
+} satisfies Record<Language,Record<string,string>>;
+
 export function PrivateGoogleCalendarPanel({scope,services,language,refresh}:{scope:BeautyWorkspaceScope;services:readonly BeautyService[];language:Language;refresh:()=>Promise<Masters002TechnicalBooking[]>}){
-  const copy=labels[language];const [config,setConfig]=useState<BrowserConfig|null>(null);
+  const copy=labels[language];const browserText=browserCopy[language];
+  const embedded=isEmbeddedCalendarContext();
+  const expectedProfile=readCalendarBrowserHandoff(window.location.pathname,window.location.hash);
+  const [config,setConfig]=useState<BrowserConfig|null>(null);
+  const mismatch=Boolean(config)&&!calendarHandoffMatches(expectedProfile,config?.profileId);
+  const [manualLink,setManualLink]=useState(false);
   const [ready,setReady]=useState(false),[access,setAccess]=useState<GoogleCalendarAccess|null>(null),[busy,setBusy]=useState(false),[auto,setAuto]=useState(false),[message,setMessage]=useState("");
   const session=useRef<GoogleCalendarAccess|null>(null),work=useRef(false),generation=useRef(0),synced=useRef(new Map<string,string>());
   const disconnect=useCallback(()=>{generation.current++;session.current=null;synced.current.clear();setAccess(null);setAuto(false);setBusy(false);},[]);
-  const getConfig=useCallback(async()=>{assertBeautyWorkspaceScope(scope);const result=await calendarConfig();assertBeautyWorkspaceScope(scope);setConfig(result);if(result.enabled){await prepareGoogleIdentity();assertBeautyWorkspaceScope(scope);setReady(true);}},[scope]);
+  const getConfig=useCallback(async()=>{assertBeautyWorkspaceScope(scope);const result=await calendarConfig();assertBeautyWorkspaceScope(scope);setConfig(result);if(result.enabled&&!embedded&&calendarHandoffMatches(expectedProfile,result.profileId)){await prepareGoogleIdentity();assertBeautyWorkspaceScope(scope);setReady(true);}},[scope,embedded,expectedProfile]);
   useEffect(()=>{
     let active=true;const invalidate=()=>disconnect();
     window.addEventListener(trustedAuthSessionChangedEvent,invalidate);
@@ -56,7 +72,7 @@ export function PrivateGoogleCalendarPanel({scope,services,language,refresh}:{sc
     return()=>{active=false;generation.current++;session.current=null;synced.current.clear();window.removeEventListener(trustedAuthSessionChangedEvent,invalidate);};
   },[getConfig,disconnect]);
   const connect=()=>{
-    if(!ready||!config?.enabled||!config.clientId||!gis()||work.current||busy)return;
+    if(embedded||mismatch||!ready||!config?.enabled||!config.clientId||!gis()||work.current||busy)return;
     try{assertBeautyWorkspaceScope(scope);const epoch=++generation.current;setBusy(true);setMessage("");
       const client=gis()!.accounts.oauth2.initTokenClient({client_id:config.clientId,scope:GOOGLE_CALENDAR_SCOPES,include_granted_scopes:false,
         callback:r=>{void(async()=>{
@@ -69,7 +85,7 @@ export function PrivateGoogleCalendarPanel({scope,services,language,refresh}:{sc
     }catch{setBusy(false);setMessage(copy.error);}
   };
   const sync=useCallback(async(force:boolean)=>{
-    const current=session.current;if(!current||work.current)return;work.current=true;setBusy(true);
+    const current=session.current;if(embedded||mismatch||!current||work.current)return;work.current=true;setBusy(true);
     const epoch=generation.current;const guard=()=>{assertBeautyWorkspaceScope(scope);if(epoch!==generation.current||session.current!==current)throw Error("google_calendar_session_changed");};
     try{
       guard();const rows=await refresh();guard();const cards=readPrivateHandoffs(scope.key,localStorage);
@@ -87,10 +103,19 @@ export function PrivateGoogleCalendarPanel({scope,services,language,refresh}:{sc
       if(force||count||skipped)setMessage(`${copy.done}: ${count}. ${copy.skipped}: ${skipped}.`);
     }catch(e){if(epoch===generation.current){if(e instanceof Error&&e.message==="google_calendar_token_expired"){disconnect();setMessage(copy.expired);}else setMessage(copy.error);}}
     finally{work.current=false;if(epoch===generation.current)setBusy(false);}
-  },[scope,refresh,services,language,copy,disconnect]);
+  },[scope,refresh,services,language,copy,disconnect,embedded,mismatch]);
   useEffect(()=>{if(!auto||!access)return;void sync(false);const timer=window.setInterval(()=>void sync(false),60000);return()=>window.clearInterval(timer);},[auto,access,sync]);
-  return <details className="beauty-google-calendar-sync"><summary>{copy.title}</summary><p>{copy.hint}</p>
-    {config?.legacyConnection?<><p>{copy.legacy}</p><button type="button" onClick={()=>void calendarConfig("disconnect").then(getConfig).catch(()=>setMessage(copy.error))}>{copy.oldDisconnect}</button></>:!config?.enabled?<p>{copy.unavailable}</p>:!access?<button type="button" disabled={!ready||busy} onClick={connect}>{copy.connect}</button>:<>
+  const switchAccount=()=>{
+    if(embedded||busy)return;
+    setBusy(true);setMessage("");
+    void beginGoogleWebAuth(window.location.href,"sign-in").catch(()=>{setBusy(false);setMessage(copy.error);});
+  };
+  const openBrowser=()=>{
+    try{assertBeautyWorkspaceScope(scope);if(config?.enabled&&config.profileId&&!openPrivateCalendarBrowser(config.profileId))setManualLink(true);}
+    catch{setMessage(copy.error);}
+  };
+  return <details className="beauty-google-calendar-sync" open={expectedProfile&&!embedded?true:undefined}><summary>{copy.title}</summary><p>{copy.hint}</p>
+    {mismatch&&!embedded?<><p role="alert">{browserText.wrong}</p><button type="button" disabled={busy} onClick={switchAccount}>{browserText.switch}</button></>:embedded&&config?.enabled&&config.profileId?<><p>{browserText.hint}</p><button type="button" onClick={openBrowser}>{browserText.open}</button><details open={manualLink?true:undefined}><summary>{browserText.manual}</summary><input readOnly value={privateCalendarBrowserUrl(config.profileId)} onFocus={e=>e.currentTarget.select()} aria-label={browserText.manual}/></details></>:config?.legacyConnection?<><p>{copy.legacy}</p><button type="button" onClick={()=>void calendarConfig("disconnect").then(getConfig).catch(()=>setMessage(copy.error))}>{copy.oldDisconnect}</button></>:!config?.enabled||embedded?<p>{copy.unavailable}</p>:!access?<button type="button" disabled={!ready||busy} onClick={connect}>{copy.connect}</button>:<>
       <p>{copy.account}: <strong>{access.email}</strong></p>
       <button type="button" disabled={busy} onClick={()=>void sync(true)}>{copy.sync}</button>
       <label><input type="checkbox" checked={auto} disabled={busy} onChange={e=>setAuto(e.target.checked)}/>{copy.auto}</label>
