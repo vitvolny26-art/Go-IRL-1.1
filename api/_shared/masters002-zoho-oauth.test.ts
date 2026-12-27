@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { exchangeMasters002ZohoCode, revokeMasters002ZohoToken } from "./masters002-zoho-oauth";
+import { createMasters002ZohoState, exchangeMasters002ZohoCode, revokeMasters002ZohoToken, verifyMasters002ZohoState } from "./masters002-zoho-oauth";
 
 describe("MASTERS002B server Zoho OAuth", () => {
   it("exchanges a code without exposing secrets in the result", async () => {
@@ -17,5 +17,12 @@ describe("MASTERS002B server Zoho OAuth", () => {
     await revokeMasters002ZohoToken({ revokeEndpoint: "https://accounts.zoho.eu/oauth/v2/token/revoke", token: "refresh-token-123456", fetchImpl });
     expect(fetchImpl).toHaveBeenCalledOnce();
     await expect(revokeMasters002ZohoToken({ revokeEndpoint: "https://example.invalid", token: "short" })).rejects.toThrow("masters002_zoho_invalid_token");
+  });
+
+  it("signs and expires the OAuth state for one master", async () => {
+    const state = await createMasters002ZohoState({ masterKey: "master-1", secret: "state-secret", now: 1000, nonce: "nonce-1" });
+    await expect(verifyMasters002ZohoState({ state, masterKey: "master-1", secret: "state-secret", now: 1200 })).resolves.toBe(true);
+    await expect(verifyMasters002ZohoState({ state, masterKey: "master-2", secret: "state-secret", now: 1200 })).resolves.toBe(false);
+    await expect(verifyMasters002ZohoState({ state, masterKey: "master-1", secret: "state-secret", now: 1701 })).resolves.toBe(false);
   });
 });
