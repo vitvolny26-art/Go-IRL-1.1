@@ -1,3 +1,4 @@
+import "./master001-collapsible.css";
 import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import {
   parseBeautyMasterApprovedPayload,
@@ -102,6 +103,7 @@ export function BeautyMasterOnboardingPanel() {
   const selectedRequest = requests.find((request) => request.requestId === requestId) || null;
 
   return <section className="admin-tab-panel admin-tab-stack">
+    <details className="admin-collapsible-section"><summary>Заявка мастера → кабинет</summary>
     <section className="admin-login-card admin-role-invitations admin-master-onboarding">
       <div className="admin-section-heading">
         <div>
@@ -137,7 +139,8 @@ export function BeautyMasterOnboardingPanel() {
       </div> : null}
       {error ? <div className="admin-role-invitation-error">{error}</div> : null}
     </section>
-    <Master001CabinetPriceDraftPanel />
-    <BeautyOwnerTransferPanel />
+    </details>
+    <details className="admin-collapsible-section"><summary>Цены кабинета</summary><Master001CabinetPriceDraftPanel /></details>
+    <details className="admin-collapsible-section"><summary>Передача кабинета мастера</summary><BeautyOwnerTransferPanel /></details>
   </section>;
 }
