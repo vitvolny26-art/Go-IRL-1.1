@@ -60,7 +60,7 @@ export async function handleCityPostersMaintenance(request: Request) {
   }
 
   const body = request.method === "POST"
-    ? await request.json().catch(() => ({})) as { limit?: number }
+    ? await request.json().catch(() => ({})) as { limit?: number; dry_run?: boolean }
     : {};
   const limit = Number.isInteger(body.limit) ? Math.max(1, Math.min(Number(body.limit), 200)) : 100;
 
@@ -70,11 +70,11 @@ export async function handleCityPostersMaintenance(request: Request) {
       apikey: serviceRoleKey,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ action: "maintain_city_poster_publications", limit }),
+    body: JSON.stringify({ action: "maintain_city_poster_publications", limit, dry_run: body.dry_run === true }),
   });
   const payload = await response.text();
   let metaExpiry: unknown = { disabled: true };
-  if (readEnv("META_PILOT_EXPIRY_ENABLED") === "true") {
+  if (body.dry_run !== true && readEnv("META_PILOT_EXPIRY_ENABLED") === "true") {
     try { metaExpiry = await runProductionMetaExpiry(); }
     catch { metaExpiry = { error: "meta_expiry_failed" }; }
   }
