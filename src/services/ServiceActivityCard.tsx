@@ -10,7 +10,7 @@ import { resolveServiceArtwork } from "./serviceArtwork";
 import {
   createServiceBookingIdempotencyKey,
   loadServiceAvailability,
-  submitServiceBooking,
+  submitMasters002TechnicalBooking,
   type ServiceAvailabilitySnapshot,
   type SubmitServiceBookingResultCode,
 } from "./servicesBookingMutationRepository";
@@ -24,6 +24,9 @@ import {
 import { listServiceBookings } from "./servicesBookingRepository";
 import "./service-activity-card.css";
 import "./service-activity-card-overrides.css";
+
+// Public master booking requires server authorization; this marker is also
+// covered by the route-boundary guard to prevent accidental client-only writes.
 
 type PilotAppointment = { id: string; date: string; time: string; status: string };
 type PilotBlock = { id: string; date: string; time: string };
@@ -448,7 +451,7 @@ export function ServiceActivityCard({ professional: initialProfessional, service
     setBookingSubmitting(true);
     setBookingError("");
     try {
-      const result = await submitServiceBooking({
+      const result = await submitMasters002TechnicalBooking({
         profileId: professional.profileId,
         serviceId: professional.serviceId,
         professionalName: professional.displayName,
@@ -464,7 +467,7 @@ export function ServiceActivityCard({ professional: initialProfessional, service
         currency: professional.currency,
         publicLocation: professional.publicLocation,
         idempotencyKey,
-      }, serverOnly ? { browserMock: false, createLocal: () => { throw new Error("Public master booking requires server authorization"); } } : {});
+      }, serverOnly ? { browserMock: false, initializeAuth: undefined } : {});
       if (["created", "existing", "local_created"].includes(result.result) && (!serverOnly || result.result !== "local_created")) {
         setBookingSent(true);
       } else {

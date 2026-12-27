@@ -10,7 +10,7 @@ describe("Beauty service card server booking wiring", () => {
   });
 
   it("submits the selected slot through the transactional booking RPC repository", () => {
-    expect(cardSource).toContain("submitServiceBooking({");
+    expect(cardSource).toContain("submitMasters002TechnicalBooking({");
     expect(cardSource).toContain("serviceId: professional.serviceId");
     expect(cardSource).toContain("idempotencyKey");
     expect(cardSource).toContain('["created", "existing", "local_created"]');

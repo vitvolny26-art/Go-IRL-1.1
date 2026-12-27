@@ -23,6 +23,8 @@ import { buildBeautyShareCardFingerprint } from "./beautyShareCardModel";
 import { clearBeautyWorkspaceDraft, hasBeautyWorkspaceDraft, loadBeautyWorkspace, saveBeautyWorkspace, saveBeautyWorkspaceDraft } from "./beautyWorkspaceStorage";
 import { getBeautyWorkspaceServerProfession } from "./beautyWorkspaceRepository";
 import { canShowBeautyWorkspaceEntry } from "./servicesRoleNavigation";
+import { Masters002MyClientsPanel } from "../masters002/Masters002MyClientsPanel";
+import { Masters002MyBookingsPanel } from "../masters002/Masters002MyBookingsPanel";
 import "./beauty-setup.css";
 import "./beauty-multilingual-editor.css";
 import "./beauty-master-mobile-nav.css";
@@ -279,6 +281,9 @@ function BeautyMasterWorkspaceContent({ scope }: { scope: BeautyWorkspaceScope }
           <button type="button" aria-label="Activity" title="Activity" onClick={() => window.location.assign("/activities")}><Zap /><span>Activity</span></button>
           <button className="is-active" type="button" aria-label="Services" aria-current="page" title="Services" onClick={() => window.location.assign("/services")}><Sparkles /><span>Services</span></button>
         </nav>
+        <div className="beauty-workspace-main-column">
+        <Masters002MyClientsPanel scope={scope} />
+        <Masters002MyBookingsPanel scope={scope} />
         <BeautyPilotWorkspace
           scope={scope}
           setup={workspace}
@@ -303,6 +308,7 @@ function BeautyMasterWorkspaceContent({ scope }: { scope: BeautyWorkspaceScope }
             </Suspense>
           }
         />
+        </div>
       </section>
       {settingsOpen && <BeautyWorkspaceSettingsDialog
         workspace={workspace}
