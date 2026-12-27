@@ -730,3 +730,24 @@
     bottom: 108px !important;
   }
 }
+
+
+/* MASTERS mobile viewport: show both facts and action row above the fixed app navigation. */
+@media (max-width: 959px) {
+  .services-for-you-view .service-activity-card {
+    aspect-ratio: auto !important;
+    height: clamp(390px, calc(100dvh - 250px), 620px) !important;
+    max-height: calc(100dvh - 215px) !important;
+  }
+  .services-for-you-view .service-activity-card .services-professional-meta {
+    bottom: 136px !important;
+  }
+  .services-for-you-view .service-activity-card .services-professional-actions {
+    bottom: 46px !important;
+  }
+}
+@media (max-width: 420px) {
+  .services-for-you-view .service-activity-card .services-professional-meta {
+    bottom: 130px !important;
+  }
+}
