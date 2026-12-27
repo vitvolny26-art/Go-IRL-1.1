@@ -76,6 +76,10 @@ export const receiveMasters002LocalCard = (
   return card;
 };
 
+export const exportMasters002LocalCards = (
+  storage: Pick<Storage, "getItem"> = localStorage,
+): string => JSON.stringify({ schemaVersion: 1, exportedAt: new Date().toISOString(), cards: loadMasters002LocalCards(storage) }, null, 2);
+
 export const masters002StorageKey = STORAGE_KEY;
 
 export type Masters002ClientDirectoryTarget = Readonly<{
