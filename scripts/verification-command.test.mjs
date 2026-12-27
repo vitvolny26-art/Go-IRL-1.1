@@ -137,6 +137,20 @@ describe("AUTO125 workflow guardrails", () => {
     expect(patchJob).not.toMatch(/actions:\s*write/);
   });
 
+  it("keeps ordinary and exact-SHA verification off the production VPS runner", () => {
+    const verify = fs.readFileSync(new URL("../.github/workflows/self-hosted-verify.yml", import.meta.url), "utf8");
+    const deploy = fs.readFileSync(new URL("../.github/workflows/vps-deploy.yml", import.meta.url), "utf8");
+    expect(verify).toMatch(/^ {4}runs-on: ubuntu-latest$/m);
+    expect(verify).not.toMatch(/^\s*runs-on:.*self-hosted/m);
+    expect(verify).toContain("name: Self-hosted verification");
+    expect(verify).toContain("    timeout-minutes: 20");
+    for (const check of ["repo:check", "test", "typecheck", "lint", "build", "bundle:check"]) {
+      expect(verify).toContain("pnpm run " + check);
+    }
+    expect(verify).toContain("RESOLVED_SHA=$(git rev-parse HEAD)");
+    expect(deploy).toMatch(/^ {4}runs-on: \[self-hosted, Linux, X64, goirl\]$/m);
+  });
+
   it("dispatches only the existing verifier and never a deploy workflow", () => {
     expect(workflow).toContain("gh workflow run self-hosted-verify.yml");
     expect(workflow).not.toContain("vps-deploy.yml");
