@@ -34,7 +34,7 @@ export const hairdresserArtwork = {
   sheet: "/services/sheets-9x16/s-04-hairdresser.webp",
   share: "/services/share-6x5/s-04-hairdresser.webp",
   icon: "/services/icons/s-04-hairdresser.webp",
-  portfolio: "/services/cards-3x4/s-04-hairdresser.webp",
+  portfolio: "/services/cards-4x3/s-04-hairdresser.webp",
 } as const;
 
 export const serviceArtworkByProfession = { nails: manicureArtwork, barber: barberArtwork, massage: massageArtwork, hairdresser: hairdresserArtwork } satisfies Record<ServiceArtworkProfession, ServiceArtwork>;
