@@ -25,6 +25,7 @@
     .language-switcher button[aria-pressed="true"] { border-color:#c9ff33; background:#1b2510; color:#dfff86; }
     .language-switcher button:focus-visible { outline:2px solid #c9ff33; outline-offset:2px; }
     footer { margin-top:48px; padding-top:24px; border-top:1px solid #252b30; color:#899198; }
+    code { overflow-wrap: anywhere; }
   </style>
 </head>
 <body data-legal-page="privacy" data-related-page="terms">
@@ -32,7 +33,7 @@
     <header>
       <div class="brand">GO IRL</div>
       <h1 id="legal-title">Zásady ochrany osobních údajů</h1>
-      <p class="meta" id="legal-meta">Verze 1.0 · Datum dokumentu: 11. srpna 2026 · Účinné dnem zveřejnění této verze na go-irl.fun</p>
+      <p class="meta" id="legal-meta">Verze 1.1 · Datum dokumentu: 27. prosince 2026 · Účinné dnem zveřejnění této verze na go-irl.fun</p>
       <p class="translation-note" id="translation-note">České znění je rozhodující. Anglický, ruský a ukrajinský překlad slouží pro pohodlí uživatelů.</p>
     </header>
 
@@ -80,12 +81,21 @@
 
     <h2>7. Přihlášení přes externí poskytovatele</h2>
     <p>Při přihlášení přes podporovaného externího poskytovatele, například Google, Facebook nebo Telegram, GO IRL obdrží pouze údaje, které jsou skutečně součástí povoleného a ověřeného přihlašovacího toku. Externí poskytovatel zpracovává údaje také pro své vlastní účely podle svých podmínek a zásad.</p>
-    <p>Přesný seznam aktivních provider scopes a vracených polí musí odpovídat skutečné produkční konfiguraci; tyto Zásady jej nepředstírají bez runtime ověření.</p>
+
+    <h2>7a. Kalendář Google a uživatelské údaje Google</h2>
+    <p>Přihlášení přes Google slouží k ověření totožnosti a propojení účtu GO IRL pomocí stabilního identifikátoru Google, e-mailu a zobrazovaného jména, pokud jsou poskytnuty. Přístup ke Kalendáři je samostatné volitelné oprávnění pro poskytovatele služeb, kteří si zvolí synchronizaci rezervací; pro běžné přihlášení není nutný.</p>
+    <p>Integrace žádá o oprávnění <code>https://www.googleapis.com/auth/calendar.events.owned</code>. Po připojení a ručním spuštění synchronizace vytváří, aktualizuje a odstraňuje události rezervací GO IRL ve vlastním kalendáři připojeného uživatele, zpravidla v primárním kalendáři. Googlu předává jméno zákazníka, název služby, standardní popis události, veřejné místo poskytování služby, čas začátku a konce, časové pásmo a interní identifikátor rezervace. Neimportuje nesouvisející události kalendáře.</p>
+    <p>Google zajišťuje autorizaci účtu a službu kalendáře. Supabase poskytuje autentizaci, databázi a serverové zpracování pro GO IRL. Pro synchronizaci GO IRL ukládá údaje o připojení, udělené oprávnění, šifrovaný obnovovací token a vazbu mezi identifikátory rezervace a události kalendáře. Kalendář můžete odpojit v GO IRL a přístup odvolat ve svém účtu Google. Odpojení odstraní uložené připojení; již vytvořené události mohou zůstat v Kalendáři Google a lze je odstranit přímo tam. Pro další žádosti o přístup či výmaz využijte výše uvedený kontakt.</p>
+    <p>GO IRL bude při používání informací získaných z Google API dodržovat pravidla <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, včetně požadavků Limited Use, a <a href="https://developers.google.com/workspace/workspace-api-user-data-developer-policy">Google Workspace user data and developer policy</a>. Údaje uživatelů Google se smí používat pouze k poskytování nebo zlepšování požadované funkce viditelné uživateli v souladu s těmito pravidly. Nesmí být prodávány, používány pro reklamu ani používány, předávány nebo uchovávány za účelem trénování obecných modelů AI nebo strojového učení. Předávání a přístup lidí jsou omezeny na okolnosti povolené těmito pravidly.</p>
+    <p>Veřejná integrace Kalendáře Google nepředává údaje Kalendáře ani přihlašovací údaje OAuth poskytovatelům AI. Oddělené katalogové automatizace provozovatele používají n8n, Google Sheets a OpenRouter ke zpracování filmových metadat z veřejných zdrojů, například názvů a popisů, uložených ve vlastních tabulkách provozovatele. Tyto automatizace nemají přístup ke Kalendáři veřejného uživatele. Údaje Google Workspace nesmí být směrovány poskytovatelům, kteří je používají pro trénování obecných modelů.</p>
 
     <h2>8. Příjemci a poskytovatelé</h2>
     <p>Osobní údaje mohou být podle skutečně aktivní produkční konfigurace zpracovávány poskytovateli potřebnými pro provoz GO IRL, zejména backend/databázovou a autentizační infrastrukturou, hostingovou infrastrukturou a aktivními poskytovateli identity nebo integračními platformami.</p>
     <p>Aktuálně identifikované technické služby zahrnují Supabase; canonical VPS/hosting infrastrukturu; Vercel v omezeném rozsahu preview/share/meta transport funkcí, pokud jsou v konkrétním toku použity; a podporované externí platformy identity, pokud je příslušná integrace aktivní.</p>
     <p>n8n, Google Drive, ClickUp nebo AI poskytovatelé nejsou tímto textem automaticky schváleny jako obecné produkční kanály pro uživatelská osobní data.</p>
+
+    <p>Pokud se rozhodnete odeslat kontaktní formulář GO IRL Beauty na našem webu Webflow, společnost Webflow obdrží kontaktní údaje a dotaz, které zadáte, a může uchovávat záznam podání. Od 27. prosince 2026 předává n8n nové žádosti do Zoho CRM (jméno, telefon, e-mail, specializace, komentář a jazyk) a provozovateli zasílá prostřednictvím Telegramu pouze obecné upozornění bez údajů žadatele. Tato automatizace nepředává nové žádosti do OpenRouteru, Google Sheets ani Klaviyo a neukládá údaje o průběhu úspěšných či neúspěšných spuštění. Před touto změnou mohla automatizace ukládat žádosti v Google Sheets a Zoho CRM, vytvářet či aktualizovat profil v Klaviyo a předávat komentář, specializaci a jazyk do OpenRouteru pro klasifikaci; dřívější záznamy mohou zůstat uchovány. Do obecného dotazu prosím nevkládejte citlivé údaje. Vstup tohoto formuláře není získáván z uživatelského Kalendáře Google ani z účtu přihlašovaného přes Google.</p>
+    <p>Pokud se rozhodnete použít asistenta GO IRL na obrazovce, aplikace odešle váš zadaný dotaz, identifikátor konverzace a aktuální kontext rozhraní (obrazovku, cestu, roli, jazyk, příslušné identifikátory položek a validační zprávy) na rozhraní asistenta GO IRL. Nezadávejte hesla ani zbytečné citlivé informace. Tato dobrovolná interakce neopravňuje AI k přístupu k vašemu kalendáři nebo tokenům Google OAuth.</p>
 
     <h2>9. Předávání mimo EHP</h2>
     <p>Někteří externí poskytovatelé mohou zpracovávat údaje mimo Evropský hospodářský prostor. Pokud se na takový přenos vztahuje kapitola V GDPR, GO IRL použije odpovídající mechanismus podle konkrétního poskytovatele a toku, například rozhodnutí o odpovídající ochraně nebo vhodné záruky včetně standardních smluvních doložek, pokud jsou vyžadovány.</p>
