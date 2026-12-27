@@ -50,6 +50,6 @@ describe("MASTERS002 local client storage", () => {
 
   it("keeps the My Clients destination local or personal-Zoho only", () => {
     expect(getMasters002ClientDirectoryTarget(null).mode).toBe("local");
-    expect(getMasters002ClientDirectoryTarget({ mode: "zoho", url: "https://crm.zoho.eu/crm/org1/tab/Contacts" })).toMatchObject({ mode: "zoho", url: "https://crm.zoho.eu/crm/org1/tab/Contacts" });
+    expect(getMasters002ClientDirectoryTarget({ mode: "zoho", url: "https://crm.zoho.eu/crm/org1/tab/Contacts", label: "Zoho" })).toMatchObject({ mode: "zoho", url: "https://crm.zoho.eu/crm/org1/tab/Contacts" });
   });
 });
