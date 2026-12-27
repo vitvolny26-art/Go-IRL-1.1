@@ -39,6 +39,7 @@ export type TelegramEventCardInput = {
 
 export type TelegramBeautyCardInput = Omit<TelegramEventCardInput, "language"> & {
   language: BeautyShareLanguage;
+  textColor?: string;
 };
 
 const copy = {

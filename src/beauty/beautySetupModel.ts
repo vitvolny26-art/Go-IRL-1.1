@@ -78,6 +78,7 @@ export type BeautyShareCard = {
   backgroundImageDataUrl: string;
   logoImageDataUrl: string;
   backgroundPositionY: number;
+  textColor: string;
   serviceIds: string[];
   status: BeautyShareCardStatus;
   generatedImageDataUrl: string;
@@ -130,6 +131,7 @@ export const createDefaultBeautyShareCard = (serviceIds: string[] = []): BeautyS
   backgroundImageDataUrl: "",
   logoImageDataUrl: "",
   backgroundPositionY: 50,
+  textColor: "#ffffff",
   serviceIds: serviceIds.slice(0, 3),
   status: "updating",
   generatedImageDataUrl: "",
@@ -148,6 +150,9 @@ const normalizeBeautyShareCard = (
     ? value.serviceIds.filter((id): id is string => typeof id === "string" && activeIds.includes(id))
     : defaults.serviceIds;
   const status = value?.status;
+  const textColor = typeof value?.textColor === "string" && /^#[0-9a-f]{6}$/iu.test(value.textColor)
+    ? value.textColor.toLowerCase()
+    : defaults.textColor;
   return {
     ...defaults,
     ...value,
@@ -157,6 +162,7 @@ const normalizeBeautyShareCard = (
     backgroundPositionY: Number.isFinite(value?.backgroundPositionY)
       ? Math.min(100, Math.max(0, Number(value?.backgroundPositionY)))
       : defaults.backgroundPositionY,
+    textColor,
     serviceIds: Array.from(new Set(selectedIds)).slice(0, 3),
     status: status === "ready" || status === "updating" || status === "error" || status === "deleted"
       ? status

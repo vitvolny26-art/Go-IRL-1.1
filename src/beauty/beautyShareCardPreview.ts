@@ -58,6 +58,7 @@ export const buildBeautyShareCardPreviewInput = (
     environment: publicLocation,
     isSport: false,
     language,
+    textColor: workspace.shareCard.textColor,
   };
 };
 
