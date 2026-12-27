@@ -21,6 +21,7 @@ import { resolveBeautySpecializationPresentation } from "./beautySpecializationP
 import { getBeautyShareCardGeneratedBatch } from "./beautyShareCardBatchCache";
 import { buildBeautyShareCardFingerprint } from "./beautyShareCardModel";
 import { clearBeautyWorkspaceDraft, hasBeautyWorkspaceDraft, loadBeautyWorkspace, saveBeautyWorkspace, saveBeautyWorkspaceDraft } from "./beautyWorkspaceStorage";
+import { getBeautyWorkspaceServerProfession } from "./beautyWorkspaceRepository";
 import { canShowBeautyWorkspaceEntry } from "./servicesRoleNavigation";
 import "./beauty-setup.css";
 import "./beauty-multilingual-editor.css";
@@ -138,6 +139,8 @@ function BeautyMasterWorkspaceContent({ scope }: { scope: BeautyWorkspaceScope }
   const presentation = resolveBeautySpecializationPresentation(workspace);
   const translation = getTranslation(language);
   const professionId = resolveBeautyProfessionId(workspace);
+  const assignedProfession = getBeautyWorkspaceServerProfession(scope);
+  const visibleProfessions = assignedProfession ? [assignedProfession] : beautyProfessionIds;
   const shareCardFingerprint = buildBeautyShareCardFingerprint(workspace);
   const shareCardBatchReady = Boolean(getBeautyShareCardGeneratedBatch(shareCardFingerprint));
   const shareCardRenderPending = workspace.shareCard.enabled
@@ -161,7 +164,10 @@ function BeautyMasterWorkspaceContent({ scope }: { scope: BeautyWorkspaceScope }
     if (persistenceRequired) setSaveDirty(true);
     setWorkspace(next);
   };
-  const changeProfession = (profession: BeautyServiceSpecialization) => changeWorkspace(applyBeautyProfession(workspace, profession, language));
+  const changeProfession = (profession: BeautyServiceSpecialization) => {
+    if (getBeautyWorkspaceServerProfession(scope)) return;
+    changeWorkspace(applyBeautyProfession(workspace, profession, language));
+  };
   const openSettings = () => setSettingsOpen(true);
   const saveWorkspace = async () => {
     if (!saveDirty || shareCardRenderPending || persistenceActionRef.current) return;
@@ -258,10 +264,10 @@ function BeautyMasterWorkspaceContent({ scope }: { scope: BeautyWorkspaceScope }
     />
     <main className="beauty-shell beauty-workspace-shell" data-service-specialization={presentation.specialization} data-beauty-master-route="/services/beauty/master">
       <div className="beauty-header-controls">
-        <div className="beauty-profession-options" role="group" aria-label={professionCopy[language].label}>{beautyProfessionIds.map((profession) => {
+        <div className={`beauty-profession-options${assignedProfession ? " is-assigned" : ""}`} role="group" aria-label={professionCopy[language].label}>{visibleProfessions.map((profession) => {
           const definition = beautyProfessionRegistry[profession];
           const label = profession === "hairdresser" ? ({ ru: "Парикмахер", uk: "Перукар", cs: "Kadeřnictví", en: "Hairdresser", pl: "Fryzjer", sk: "Kaderníctvo" }[language]) : definition.publicLabel;
-          return <button key={profession} className={professionId === profession ? "is-active" : ""} type="button" onClick={() => changeProfession(profession)} disabled={workspace.published && profession === "hairdresser" && professionId !== profession} title={label} aria-label={label} aria-pressed={professionId === profession}><span className="beauty-profession-icon"><Scissors aria-hidden="true" /><img src={definition.defaultIcon} alt="" onError={event => {event.currentTarget.hidden = true;}} /></span> <span className="beauty-profession-label">{label}</span></button>;
+          return <button key={profession} className={professionId === profession ? "is-active" : ""} type="button" onClick={() => changeProfession(profession)} disabled={Boolean(assignedProfession) || (workspace.published && profession === "hairdresser" && professionId !== profession)} title={label} aria-label={label} aria-pressed={professionId === profession}><span className="beauty-profession-icon"><Scissors aria-hidden="true" /><img src={definition.defaultIcon} alt="" onError={event => {event.currentTarget.hidden = true;}} /></span> <span className="beauty-profession-label">{label}</span></button>;
         })}</div>
         <button className="beauty-secondary beauty-header-save" type="button" onClick={() => { void saveWorkspace(); }} disabled={!saveDirty || shareCardRenderPending || saveBusy || publicationBusy} aria-label={saveLabel} title={saveLabel}><Save aria-hidden="true" /> <span>{saveLabel}</span></button>
         <button className="header-icon-button beauty-header-settings" type="button" onClick={openSettings} aria-label={accessibilityCopy[language].settings}><Settings2 /></button>

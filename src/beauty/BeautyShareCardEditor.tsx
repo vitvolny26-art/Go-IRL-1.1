@@ -389,6 +389,8 @@ export function BeautyShareCardController({ workspace, language, onChange }: Bea
               ...current.shareCard,
               status: "error",
               sourceFingerprint: expectedFingerprint,
+              generatedImageDataUrl: "",
+              generatedAt: "",
               errorMessage: error instanceof Error ? error.message : "beauty_share_generation_failed",
             },
           });
@@ -430,6 +432,11 @@ export function BeautyShareCardEditor({
     [language, workspace],
   );
   const activeServices = workspace.services.filter((service) => service.active);
+  const currentFingerprint = buildBeautyShareCardFingerprint(workspace);
+  // A previous bitmap never represents the current owner’s profile/price list.
+  const hasCurrentGeneratedCard = Boolean(workspace.shareCard.generatedImageDataUrl
+    && workspace.shareCard.sourceFingerprint === currentFingerprint
+    && (workspace.shareCard.status === "ready" || (workspace.shareCard.status === "updating" && getBeautyShareCardGeneratedBatch(currentFingerprint))));
 
   const updateShareCard = (patch: Partial<BeautyShareCard>) => {
     const current = workspaceRef.current;
@@ -494,7 +501,7 @@ export function BeautyShareCardEditor({
     <div className="beauty-share-card-layout">
       <div className="beauty-share-card-preview-column">
         <div className="beauty-share-card-preview" aria-label={text.title}>
-          {workspace.shareCard.generatedImageDataUrl
+          {hasCurrentGeneratedCard
             ? <img src={workspace.shareCard.generatedImageDataUrl} alt={text.title} />
             : <div className="beauty-share-card-empty"><ImagePlus /><span>{statusText}</span></div>}
           {workspace.shareCard.status === "updating" && <div className="beauty-share-card-updating"><RefreshCw />{text.updating}</div>}
@@ -542,7 +549,7 @@ export function BeautyShareCardEditor({
             ? <button className="beauty-primary" type="button" onClick={() => updateShareCard({ enabled: true, status: "updating", sourceFingerprint: "" })}>{text.create}</button>
             : <>
               {!onSave && <button className="beauty-primary" type="button" onClick={() => updateShareCard({ status: "updating", sourceFingerprint: "", errorMessage: "" })}><RefreshCw />{text.update}</button>}
-              {workspace.shareCard.generatedImageDataUrl && (resolveBeautySpecializationPresentation(workspace).specialization !== "hairdresser" || workspace.published) && <a href={workspace.shareCard.generatedImageDataUrl} download="go-irl-beauty-card.jpg"><Download />{text.download}</a>}
+              {hasCurrentGeneratedCard && (resolveBeautySpecializationPresentation(workspace).specialization !== "hairdresser" || workspace.published) && <a href={workspace.shareCard.generatedImageDataUrl} download="go-irl-beauty-card.jpg"><Download />{text.download}</a>}
               <button className="beauty-share-card-delete" type="button" onClick={() => { clearBeautyShareCardGeneratedBatch(); updateShareCard({ enabled: false, status: "deleted", generatedImageDataUrl: "", generatedAt: "", sourceFingerprint: "", errorMessage: "" }); }}><Trash2 />{text.remove}</button>
             </>}
         </div>

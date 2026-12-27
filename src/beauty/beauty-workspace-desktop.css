@@ -422,3 +422,6 @@
   .beauty-profession-label { display:block; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:10px; }
   .beauty-header-controls .beauty-header-save,.beauty-header-controls .profile-sign-out { font-size:11px; padding:6px 9px; }
 }
+/* A persisted owner cabinet has one canonical profession, not a template picker. */
+.beauty-header-controls .beauty-profession-options.is-assigned { grid-template-columns: minmax(0, 1fr); width:auto; }
+.beauty-header-controls .beauty-profession-options.is-assigned button:disabled { opacity:1; cursor:default; }
