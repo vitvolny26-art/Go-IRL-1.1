@@ -1,5 +1,34 @@
 type ZohoTokenResponse = { access_token?: unknown; refresh_token?: unknown; expires_in?: unknown; api_domain?: unknown };
 
+const base64Url = (bytes: Uint8Array) => { let binary = ""; bytes.forEach((byte) => { binary += String.fromCharCode(byte); }); return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", ""); };
+const hmac = async (value: string, secret: string) => {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
+  return { key, signature: await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(value)) };
+};
+
+export const createMasters002ZohoState = async (input: { masterKey: string; secret: string; now?: number; nonce?: string }) => {
+  const issuedAt = input.now ?? Math.floor(Date.now() / 1000);
+  const nonce = input.nonce ?? base64Url(crypto.getRandomValues(new Uint8Array(18)));
+  const payload = `${input.masterKey}.${issuedAt}.${nonce}`;
+  const { signature } = await hmac(payload, input.secret);
+  return `${payload}.${base64Url(new Uint8Array(signature))}`;
+};
+
+export const verifyMasters002ZohoState = async (input: { state: string; masterKey: string; secret: string; now?: number; maxAgeSeconds?: number }) => {
+  const parts = input.state.split(".");
+  if (parts.length !== 4 || parts[0] !== input.masterKey || !/^\d+$/.test(parts[1]) || !parts[2] || !parts[3]) return false;
+  const issuedAt = Number(parts[1]);
+  const now = input.now ?? Math.floor(Date.now() / 1000);
+  if (!Number.isSafeInteger(issuedAt) || issuedAt > now + 30 || now - issuedAt > (input.maxAgeSeconds ?? 600)) return false;
+  const payload = parts.slice(0, 3).join(".");
+  const { key } = await hmac(payload, input.secret);
+  try {
+    const encoded = parts[3].replaceAll("-", "+").replaceAll("_", "/");
+    const padded = encoded.padEnd(Math.ceil(encoded.length / 4) * 4, "=");
+    return await crypto.subtle.verify("HMAC", key, Uint8Array.from(atob(padded), (char) => char.charCodeAt(0)), new TextEncoder().encode(payload));
+  } catch { return false; }
+};
+
 export type Masters002ZohoTokenSet = Readonly<{
   accessToken: string;
   refreshToken?: string;
