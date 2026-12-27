@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createMasters002Envelope, exportMasters002LocalCards, getMasters002ClientDirectoryTarget, loadMasters002LocalCards, receiveMasters002LocalCard, saveMasters002LocalCard } from "./privateClientStorage";
+import { createMasters002Envelope, exportMasters002LocalCards, getMasters002ClientDirectoryTarget, importMasters002LocalCards, loadMasters002LocalCards, receiveMasters002LocalCard, saveMasters002LocalCard } from "./privateClientStorage";
 
 const storage = () => {
   const values = new Map<string, string>();
@@ -36,6 +36,16 @@ describe("MASTERS002 local client storage", () => {
     const exported = JSON.parse(exportMasters002LocalCards(local)) as { cards: unknown[] };
     expect(exported.cards).toHaveLength(1);
     expect(JSON.stringify(exported)).toContain("ciphertext");
+  });
+
+  it("restores a local backup and rejects malformed backups", () => {
+    const source = storage();
+    const envelope = createMasters002Envelope({ bookingId: "backup-1", clientId: "c1", masterId: "m1", serviceId: "s1", startsAtUtc: "2026-12-27T09:00:00Z", endsAtUtc: "2026-12-27T10:00:00Z", keyVersion: "k1" });
+    saveMasters002LocalCard({ envelope, encryptedCard: "ciphertext", receivedAt: "2026-12-27T08:00:00Z" }, source);
+    const target = storage();
+    expect(importMasters002LocalCards(exportMasters002LocalCards(source), target)).toBe(1);
+    expect(loadMasters002LocalCards(target)[0]?.envelope.bookingId).toBe("backup-1");
+    expect(() => importMasters002LocalCards(JSON.stringify({ schemaVersion: 1, cards: [{ clientName: "PII" }] }), target)).toThrow("masters002_invalid_backup");
   });
 
   it("keeps the My Clients destination local or personal-Zoho only", () => {
