@@ -2,6 +2,19 @@
   display: none;
 }
 
+.masters002-my-clients { margin: 0 0 16px; padding: 18px; border: 1px solid rgba(45, 45, 45, .14); border-radius: 16px; background: var(--beauty-surface, #fff); }
+.masters002-my-bookings { margin: 0 0 16px; padding: 18px; border: 1px solid rgba(45, 45, 45, .14); border-radius: 16px; background: var(--beauty-surface, #fff); }
+.masters002-my-bookings h2 { margin: 0 0 4px; }
+.masters002-my-bookings p { margin: 4px 0 12px; }
+.masters002-my-bookings ul { margin: 12px 0 0; padding-left: 20px; }
+.masters002-my-clients h2 { margin: 0 0 4px; }
+.masters002-my-clients p { margin: 4px 0 12px; }
+.masters002-client-form { display: grid; gap: 8px; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; align-items: start; }
+.masters002-client-form input, .masters002-client-form textarea { min-width: 0; padding: 10px; border: 1px solid rgba(45, 45, 45, .2); border-radius: 8px; }
+.masters002-client-form textarea { min-height: 40px; resize: vertical; }
+.masters002-my-clients ul { margin: 12px 0 0; padding-left: 20px; }
+@media (max-width: 760px) { .masters002-client-form { grid-template-columns: 1fr; } }
+
 @media (min-width: 980px) {
   .beauty-workspace-shell {
     box-sizing: border-box;
