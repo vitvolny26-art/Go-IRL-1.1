@@ -15,7 +15,7 @@ type WebAuthNavigation = {
 export const navigateAfterWebSignIn = (navigation: WebAuthNavigation, returnTo: string): void => {
   // Standalone entry routes mount on a fresh document. Changing history first
   // can turn this navigation into a same-document (fragment-only) update.
-  if (/^\/(?:beauty\/claim|coach-invite|mcp\/connect)(?:[?#]|$)/.test(returnTo)) {
+  if (/^\/(?:beauty\/(?:claim|workspace)|coach-invite|mcp\/connect)(?:[?#]|$)/.test(returnTo)) {
     navigation.location.replace(returnTo);
     return;
   }

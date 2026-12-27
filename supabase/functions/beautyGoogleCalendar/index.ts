@@ -155,9 +155,10 @@ Deno.serve(async (request) => {
     if (connectionResult.error) throw connectionResult.error;
     const connection = connectionResult.data as CalendarConnection | null;
 
-    // Browser GIS receives the public client ID only, never backend secrets/tokens.
+    // Return the authenticated owner's profile ID for the browser handoff check,
+    // plus the public GIS client ID only when enabled; never backend secrets/tokens.
     if(action==="browser_config") {
-      return json({...connectionStatus(connection),enabled:canUsePrivateCalendar(userKey)&&!connection,
+      return json({...connectionStatus(connection),profileId,enabled:canUsePrivateCalendar(userKey)&&!connection,
         ...(canUsePrivateCalendar(userKey)&&!connection?{clientId:requiredEnv("GOOGLE_CALENDAR_CLIENT_ID")}:{})});
     }
     if(action==="status")return json(connectionStatus(connection));
