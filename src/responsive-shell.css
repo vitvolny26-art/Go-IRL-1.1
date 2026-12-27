@@ -154,7 +154,15 @@
   }
 
   html[data-go-irl-client="web"] .services-for-you-view .service-activity-card {
-    min-height: clamp(470px,132vw,585px);
+    min-height: 0;
+    height: min(calc(100% * 16 / 9), 780px);
+    max-height: 780px;
+    aspect-ratio: 9 / 16;
+  }
+
+  html[data-go-irl-client="web"] .services-catalog-view .service-activity-card {
+    aspect-ratio: 1 / 1;
+    min-height: 0;
   }
 
   html[data-go-irl-client="web"] .services-professional-card {
