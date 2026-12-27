@@ -6,13 +6,13 @@ const row = { bookingId: "b1", clientId: "c1", masterId: "m1", serviceId: "s1", 
 describe("MASTERS002 technical dispatch repository", () => {
   it("reads only the technical dispatch RPC", async () => {
     const rpc = vi.fn().mockResolvedValue({ data: [row], error: null });
-    const result = await loadMasters002Dispatches("m1", { rpc });
+    const result = await loadMasters002Dispatches({ rpc });
     expect(result).toEqual([row]);
-    expect(rpc).toHaveBeenCalledWith("go_irl_masters002_list_dispatches", { p_master_id: "m1" });
+    expect(rpc).toHaveBeenCalledWith("go_irl_masters002_list_dispatches", {});
   });
   it("hands technical rows to the local receipt", async () => {
     const receive = vi.fn();
-    const count = await receiveMasters002Dispatches("m1", { rpc: async () => ({ data: [row], error: null }) }, receive);
+    const count = await receiveMasters002Dispatches({ rpc: async () => ({ data: [row], error: null }) }, receive);
     expect(count).toBe(1);
     expect(receive).toHaveBeenCalledWith(row);
   });
