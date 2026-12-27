@@ -3,7 +3,6 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Check, Link2, Save } from "lucide-react";
 import {
   beautySlugFromPublicLink,
-  buildTelegramBeautyInviteUrl,
   buildTelegramMasterInviteStartParam,
   isValidBeautyPublicSlug,
   normalizeBeautyPublicSlug,
