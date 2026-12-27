@@ -1,3 +1,4 @@
+import { serviceQuoteCopy } from "../services/serviceQuotePricing";
 import { createPortal } from "react-dom";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -470,7 +471,7 @@ export function BeautyProfessionalProfileContent({
           <div className="beauty-pro-profile-heading"><div><small>02</small><h2>{text.services}</h2></div><Scissors /></div>
           <div className="beauty-pro-profile-price-list">{services.map((service) => <button type="button" key={service.serviceId} onClick={() => triggerCardAction(".services-professional-actions .secondary")}>
             <span><strong>{service.serviceName}</strong><small><Clock3 />{service.durationMinutes} {text.minutes}</small></span>
-            <b>{price(service.priceCzk, service.currency, language)}</b>
+            <b>{service.priceKind === "from" ? serviceQuoteCopy(language).from + " " : ""}{price(service.priceCzk, service.currency, language)}</b>
             <ChevronRight />
           </button>)}</div>
         </section>

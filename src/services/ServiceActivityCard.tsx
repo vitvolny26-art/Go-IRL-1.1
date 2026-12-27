@@ -1,3 +1,4 @@
+import { formatServicePrice, serviceQuoteCopy } from "./serviceQuotePricing";
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Bell, BellRing, CalendarDays, CalendarPlus, Check, ChevronLeft, ChevronRight, Clock3, MapPin, Scissors, Ticket, UserRound, UsersRound, X } from "lucide-react";
@@ -186,12 +187,13 @@ type ServiceActivityCardProps = {
   serverOnly?: boolean;
 };
 
-export function ServiceActivityCard({ professional: initialProfessional, serviceOptions = [], language, artworkVariant = "share", serverOnly = false }: ServiceActivityCardProps) {
+export function ServiceActivityCard({ professional: initialProfessional, serviceOptions = [], language, artworkVariant = "share", serverOnly: explicitServerOnly = false }: ServiceActivityCardProps) {
   const labels = text[language];
   const waitlistLabels = waitlistText[language];
   const options = useMemo(() => Array.from(new Map([initialProfessional, ...serviceOptions].map((item) => [serviceKey(item), item])).values()), [initialProfessional, serviceOptions]);
   const [selectedServiceKey, setSelectedServiceKey] = useState(() => serviceKey(initialProfessional));
   const professional = options.find((item) => serviceKey(item) === selectedServiceKey) || options[0] || initialProfessional;
+  const serverOnly = explicitServerOnly || professional.priceKind === "from";
   const todayDate = useTodayKey();
   const [cardDate, setCardDate] = useState(todayDate);
   const [compactCalendarOpen, setCompactCalendarOpen] = useState(false);
@@ -268,11 +270,12 @@ export function ServiceActivityCard({ professional: initialProfessional, service
         setAvailabilityLoading(false);
       });
     return () => { active = false; };
-  }, [availabilityRevision, calendarMonth, professional.profileId, professional.serviceId, serverOnly]);
+  }, [availabilityRevision, calendarMonth, professional.profileId, professional.serviceId, professional.priceKind, serverOnly]);
 
   useEffect(() => {
     let active = true;
     const { fromDate, toDate } = availabilityRange(calendarMonth);
+    if (professional.priceKind === "from") { setWaitlistable(null); setWaitlistLoading(false); setWaitlistLoadError(false); return; }
     setWaitlistLoading(true);
     setWaitlistLoadError(false);
     void loadServiceWaitlistableSlots(professional.profileId, professional.serviceId, fromDate, toDate, serverOnly ? { browserMock: false } : {})
@@ -288,22 +291,22 @@ export function ServiceActivityCard({ professional: initialProfessional, service
         setWaitlistLoading(false);
       });
     return () => { active = false; };
-  }, [availabilityRevision, calendarMonth, professional.profileId, professional.serviceId, serverOnly]);
+  }, [availabilityRevision, calendarMonth, professional.profileId, professional.serviceId, professional.priceKind, serverOnly]);
 
   const slotsForDate = useCallback((date: string, item: ServicesProfessional = professional) => {
     const localSlots = freeSlotsFor(date, item.profileId, item.serviceName);
     const currentService = item.profileId === professional.profileId && item.serviceId === professional.serviceId;
-    if (!currentService || date.slice(0, 7) !== availabilityMonth) return serverOnly ? [] : localSlots;
+    if (!currentService || date.slice(0, 7) !== availabilityMonth) return item.priceKind === "from" ? [] : serverOnly ? [] : localSlots;
     if (availabilityLoading || availabilityError) return [];
     if (availability?.source === "server") return availability.slotsByDate[date] || [];
     return serverOnly ? [] : localSlots;
   }, [availability, availabilityError, availabilityLoading, availabilityMonth, bookingSent, professional, serverOnly]);
 
   const waitlistSlotsForDate = useCallback((date: string) => {
-    if (date.slice(0, 7) !== availabilityMonth || waitlistLoading || waitlistLoadError) return [];
+    if (professional.priceKind === "from" || date.slice(0, 7) !== availabilityMonth || waitlistLoading || waitlistLoadError) return [];
     if (waitlistable?.source === "server") return waitlistable.slotsByDate[date] || [];
     return [];
-  }, [availabilityMonth, waitlistLoadError, waitlistLoading, waitlistable]);
+  }, [availabilityMonth, professional.priceKind, waitlistLoadError, waitlistLoading, waitlistable]);
 
   const cardSlots = useMemo(() => slotsForDate(cardDate), [cardDate, slotsForDate]);
   const bookingSlots = useMemo(() => slotsForDate(bookingDate), [bookingDate, slotsForDate]);
@@ -415,7 +418,7 @@ export function ServiceActivityCard({ professional: initialProfessional, service
   };
 
   const submitWaitlist = async () => {
-    if (!waitlistTime || waitlistSubmitting || waitlistSent || waitlistable?.source !== "server") return;
+    if (professional.priceKind === "from" || !waitlistTime || waitlistSubmitting || waitlistSent || waitlistable?.source !== "server") return;
     setWaitlistSubmitting(true);
     setWaitlistActionError("");
     try {
@@ -457,6 +460,7 @@ export function ServiceActivityCard({ professional: initialProfessional, service
         time,
         durationMinutes: professional.durationMinutes,
         priceCzk: professional.priceCzk,
+        priceKind: professional.priceKind,
         currency: professional.currency,
         publicLocation: professional.publicLocation,
         idempotencyKey,
@@ -489,7 +493,7 @@ export function ServiceActivityCard({ professional: initialProfessional, service
       <div className="service-sheet-grid">
         <div><UserRound /><span><small>{labels.master}</small><strong>{professional.displayName}</strong></span></div>
         <div><CalendarDays /><span><small>{labels.date}</small><strong>{formatCompactDate(cardDate, language)}</strong></span></div>
-        <div><Ticket /><span><small>{labels.price}</small><strong>{professional.priceCzk} {professional.currency}</strong></span></div>
+        <div><Ticket /><span><small>{labels.price}</small><strong>{formatServicePrice(professional.priceCzk, professional.currency, professional.priceKind, language)}</strong></span></div>
         <button type="button" onClick={openMap}><MapPin /><span><small>{labels.address}</small><strong>{localizedLocation}</strong></span></button>
         <div><Clock3 /><span><small>{labels.duration}</small><strong>{professional.durationMinutes} min</strong></span></div>
         <div><UsersRound /><span><small>{labels.slots}</small><strong>{slotSummary}</strong></span></div>
@@ -506,8 +510,9 @@ export function ServiceActivityCard({ professional: initialProfessional, service
       <button className="service-booking-service-select" type="button" onClick={() => { resetBookingAttempt(); setServicesOpen(true); }}>
         <span>{labels.selectService}</span>
         <strong>{professional.serviceName}</strong>
-        <small>{professional.durationMinutes} min · {professional.priceCzk} CZK</small>
+        <small>{professional.durationMinutes} min · {formatServicePrice(professional.priceCzk, professional.currency, professional.priceKind, language)}</small>
       </button>
+      {professional.priceKind === "from" && <p className="service-booking-empty">{serviceQuoteCopy(language).note}</p>}
       <div className="service-booking-contact-grid">
         <label><span>{labels.name} *</span><input required value={bookingName} onChange={(event) => { setBookingName(event.target.value); resetBookingAttempt(); }} placeholder={labels.required} /></label>
         <label><span>{labels.contact} *</span><input required value={bookingContact} onChange={(event) => { setBookingContact(event.target.value); resetBookingAttempt(); }} placeholder="Telegram / phone / email" /></label>
@@ -541,7 +546,7 @@ export function ServiceActivityCard({ professional: initialProfessional, service
       </>}
       {waitlistLoading && availability?.source === "server" && <div className="service-booking-empty">{waitlistLabels.loading}</div>}
       {waitlistLoadError && availability?.source === "server" && <div className="service-booking-empty">{waitlistLabels.unavailable}</div>}
-      {waitlistable?.source === "server" && bookingWaitlistSlots.length > 0 && <>
+      {professional.priceKind !== "from" && waitlistable?.source === "server" && bookingWaitlistSlots.length > 0 && <>
         <div className="service-booking-empty"><strong>{waitlistLabels.label}</strong><br />{waitlistLabels.hint} {waitlistLabels.notReserved}</div>
         <div className="service-booking-slots">{bookingWaitlistSlots.map((slot) => <button className={waitlistTime === slot ? "is-selected" : ""} type="button" key={"waitlist-" + slot} onClick={() => { setWaitlistTime(slot); resetWaitlistAttempt(); }}>{slot}</button>)}</div>
         {waitlistSent
@@ -563,7 +568,7 @@ export function ServiceActivityCard({ professional: initialProfessional, service
         const free = slotsForDate(cardDate, item).length;
         return <button className={active ? "is-selected" : ""} type="button" key={serviceKey(item)} onClick={() => selectService(item)}>
           <span><strong>{item.serviceName}</strong><small>{item.durationMinutes} min · {free} {labels.slots.toLowerCase()}</small></span>
-          <b>{item.priceCzk} {item.currency}</b>
+          <b>{formatServicePrice(item.priceCzk, item.currency, item.priceKind, language)}</b>
         </button>;
       })}</div>
     </section>
@@ -613,7 +618,7 @@ export function ServiceActivityCard({ professional: initialProfessional, service
       <div className="services-professional-meta service-professional-meta-row">
         <div className="service-master-avatar" aria-label={professional.displayName}>{artwork ? <img src={artwork.icon} alt="" decoding="async" /> : <span>{avatar}</span>}</div>
         <button className="service-meta-item service-meta-date-item" type="button" aria-expanded={compactCalendarOpen} onClick={() => { setCalendarMonth(cardDate.slice(0, 7)); setCompactCalendarOpen(true); }}><CalendarDays /><strong>{formatCompactDate(cardDate, language)}</strong></button>
-        <div className="service-meta-item service-price"><Ticket /><strong>{professional.priceCzk} {professional.currency}</strong></div>
+        <div className="service-meta-item service-price"><Ticket /><strong>{formatServicePrice(professional.priceCzk, professional.currency, professional.priceKind, language)}</strong></div>
         <button className="service-meta-item service-location" type="button" onClick={openMap}><MapPin /><strong><span className="service-location-city">{localizedCity}</span><span className="service-location-address">{locationDetail}</span></strong></button>
       </div>
       <div className="services-professional-actions"><button className="secondary" type="button" onClick={() => setServicesOpen(true)}><Scissors />{labels.services}</button><button className="primary" type="button" onClick={() => openBooking()}><CalendarPlus />{labels.book}</button></div>

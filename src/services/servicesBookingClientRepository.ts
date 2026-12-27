@@ -1,3 +1,4 @@
+import { normalizeServicePriceKind, optionalQuoteAmount, type ServicePriceKind } from "./serviceQuotePricing";
 import { initializeTrustedAuth, isBrowserMockMode } from "../authSession";
 import { supabase } from "../supabase";
 import type { Language } from "../types";
@@ -19,6 +20,9 @@ export type ClientServiceBooking = {
   startsAt: string;
   durationMinutes: number;
   priceCzk: number;
+  priceKind?: ServicePriceKind;
+  startingPriceCzk?: number;
+  finalPriceCzk?: number;
   currency: "CZK";
   publicLocation: string;
   exactAddress?: string;
@@ -55,6 +59,9 @@ type ServerBookingRow = {
   service_name?: unknown;
   duration_minutes?: unknown;
   price_czk?: unknown;
+  price_kind?: unknown;
+  starting_price_czk?: unknown;
+  final_price_czk?: unknown;
   currency?: unknown;
   public_location?: unknown;
   exact_address?: unknown;
@@ -185,6 +192,9 @@ const mapServerBooking = (
     startsAt,
     durationMinutes: Number.isFinite(Number(row.duration_minutes)) ? Number(row.duration_minutes) : 60,
     priceCzk: Number.isFinite(Number(row.price_czk)) ? Number(row.price_czk) : 0,
+    priceKind: normalizeServicePriceKind(row.price_kind),
+    startingPriceCzk: optionalQuoteAmount(row.starting_price_czk),
+    finalPriceCzk: optionalQuoteAmount(row.final_price_czk),
     currency: "CZK",
     publicLocation: typeof row.public_location === "string" ? row.public_location.trim() : "Olomouc",
     exactAddress,
@@ -214,7 +224,8 @@ export const loadClientServiceBookings = async (
   if (!isTrustedBookingIdentity(identity)) return localSnapshot("local-fallback", listLocal);
 
   const client = dependencies.client || (supabase as unknown as BookingRpcClient);
-  const result = await client.rpc("go_irl_list_my_beauty_bookings", { p_limit: 100 });
+  let result = await client.rpc("go_irl_list_my_beauty_bookings_v2", { p_limit: 100 });
+  if (result.error && isMissingRpc(result.error)) result = await client.rpc("go_irl_list_my_beauty_bookings", { p_limit: 100 });
   if (result.error) {
     if (isMissingRpc(result.error)) return localSnapshot("local-fallback", listLocal);
     throw result.error;

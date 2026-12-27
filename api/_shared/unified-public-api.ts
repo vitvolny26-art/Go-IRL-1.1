@@ -51,8 +51,8 @@ export function publicApi(rpc: Rpc) {
     return json(envelope(rows,raw.length>=100));
    }
    if(route==="services"){
-    const raw=await rpc("go_irl_list_public_beauty_professionals_v3",{p_requested_city_id:city.id,p_language:lang});
-    const rows=raw.filter(r=>r.city_id===city.id).map(r=>({display_name:r.display_name,service_name:r.service_name,public_location:r.public_location,price_czk:r.price_czk,currency:r.currency,duration_minutes:r.duration_minutes,specialization:r.service_specialization,slug:r.slug})).filter(r=>!q||normalize([r.display_name,r.service_name,r.specialization].join(" ")).includes(normalize(q)));
+    const raw=await rpc("go_irl_list_public_beauty_professionals_v4",{p_requested_city_id:city.id,p_language:lang});
+    const rows=raw.filter(r=>r.city_id===city.id).map(r=>({display_name:r.display_name,service_name:r.service_name,public_location:r.public_location,price_czk:r.price_czk,price_kind:r.price_kind==="from"?"from":"fixed",currency:r.currency,duration_minutes:r.duration_minutes,specialization:r.service_specialization,slug:r.slug})).filter(r=>!q||normalize([r.display_name,r.service_name,r.specialization].join(" ")).includes(normalize(q)));
     return json(envelope(rows,false));
    }
    if(route==="events"){const e=await events();return json(envelope(e.rows,e.sourceCapReached));}

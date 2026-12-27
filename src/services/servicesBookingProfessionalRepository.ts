@@ -1,3 +1,4 @@
+import { normalizeServicePriceKind, optionalQuoteAmount, type ServicePriceKind } from "./serviceQuotePricing";
 import { initializeTrustedAuth, isBrowserMockMode } from "../authSession";
 import { supabase } from "../supabase";
 import type { Language } from "../types";
@@ -41,6 +42,9 @@ export type ProfessionalServiceBooking = {
   startsAt: string;
   durationMinutes: number;
   priceCzk: number;
+  priceKind?: ServicePriceKind;
+  startingPriceCzk?: number;
+  finalPriceCzk?: number;
   currency: "CZK";
   publicLocation: string;
   exactAddress?: string;
@@ -59,6 +63,7 @@ export type TransitionProfessionalServiceBookingInput = {
   expectedStatus: ServiceBookingStatus;
   expectedUpdatedAt: string;
   targetStatus: ServiceBookingStatus;
+  finalPriceCzk?: number;
   source: ProfessionalServiceBookingSource;
 };
 
@@ -105,6 +110,9 @@ type ServerBookingRow = {
   service_name?: unknown;
   duration_minutes?: unknown;
   price_czk?: unknown;
+  price_kind?: unknown;
+  starting_price_czk?: unknown;
+  final_price_czk?: unknown;
   currency?: unknown;
   public_location?: unknown;
   exact_address?: unknown;
@@ -244,6 +252,9 @@ const mapServerBooking = (row: ServerBookingRow, language: Language): Profession
     startsAt,
     durationMinutes: Number.isFinite(Number(row.duration_minutes)) ? Number(row.duration_minutes) : 60,
     priceCzk: Number.isFinite(Number(row.price_czk)) ? Number(row.price_czk) : 0,
+    priceKind: normalizeServicePriceKind(row.price_kind),
+    startingPriceCzk: optionalQuoteAmount(row.starting_price_czk),
+    finalPriceCzk: optionalQuoteAmount(row.final_price_czk),
     currency: "CZK",
     publicLocation: typeof row.public_location === "string" ? row.public_location.trim() : "Olomouc",
     exactAddress: typeof row.exact_address === "string" && row.exact_address.trim() ? row.exact_address.trim() : undefined,
@@ -294,10 +305,11 @@ export const loadProfessionalServiceBookings = async (
   if (ownedProfile.missingRpc) return localSnapshot("local-fallback", listLocal);
   if (!ownedProfile.profileId) return { bookings: [], source: "server" };
 
-  const result = await client.rpc("go_irl_list_my_beauty_professional_bookings", {
+  let result = await client.rpc("go_irl_list_my_beauty_professional_bookings_v2", {
     p_profile_id: ownedProfile.profileId,
     p_limit: 200,
   });
+  if (result.error && isMissingRpc(result.error)) result = await client.rpc("go_irl_list_my_beauty_professional_bookings", { p_profile_id: ownedProfile.profileId, p_limit: 200 });
   if (result.error) {
     if (isMissingRpc(result.error)) return localSnapshot("local-fallback", listLocal);
     throw result.error;
@@ -316,6 +328,7 @@ export const transitionProfessionalServiceBooking = async (
   dependencies: RepositoryDependencies = {},
 ): Promise<TransitionProfessionalServiceBookingOutput> => {
   const updateLocal = dependencies.updateLocal || updateServiceBookingStatus;
+  if (input.finalPriceCzk !== undefined && (input.source !== "server" || (dependencies.browserMock ?? isBrowserMockMode()) || input.targetStatus !== "confirmed" || input.expectedStatus !== "pending")) throw new Error("beauty_quote_requires_server");
   if (input.source !== "server" || (dependencies.browserMock ?? isBrowserMockMode())) {
     updateLocal(input.bookingId, input.targetStatus);
     return {
@@ -338,7 +351,7 @@ export const transitionProfessionalServiceBooking = async (
   }
 
   const client = dependencies.client || (supabase as unknown as BookingRpcClient);
-  const result = await client.rpc("go_irl_transition_beauty_booking", {
+  const result = input.finalPriceCzk !== undefined ? await client.rpc("go_irl_confirm_beauty_booking_quote", { p_booking_id: input.bookingId, p_expected_updated_at: input.expectedUpdatedAt, p_final_price_czk: input.finalPriceCzk }) : await client.rpc("go_irl_transition_beauty_booking", {
     p_booking_id: input.bookingId,
     p_expected_status: input.expectedStatus,
     p_expected_updated_at: input.expectedUpdatedAt,

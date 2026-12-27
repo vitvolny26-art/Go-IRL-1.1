@@ -1,3 +1,4 @@
+import { formatServicePrice, validFinalQuote, serviceQuoteCopy, type ServicePriceKind } from "../services/serviceQuotePricing";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Ban, BellDot, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, CreditCard, House, MessageCircle, Plus, Scissors, UserRound, X, type LucideIcon } from "lucide-react";
 import type { BeautyWorkspaceScope } from "./beautyWorkspaceAccountScope";
@@ -31,6 +32,10 @@ type Appointment = {
   time: string;
   startsAt?: string;
   durationMinutes?: number;
+  priceCzk?: number;
+  priceKind?: ServicePriceKind;
+  startingPriceCzk?: number;
+  finalPriceCzk?: number;
   serviceName?: string;
   requestedTime?: string;
   contactBeforeConfirmation?: boolean;
@@ -114,6 +119,10 @@ const bookingAppointment = (
   time: booking.time,
   startsAt: booking.startsAt,
   durationMinutes: booking.durationMinutes,
+  priceCzk: booking.priceCzk,
+  priceKind: booking.priceKind,
+  startingPriceCzk: booking.startingPriceCzk,
+  finalPriceCzk: booking.finalPriceCzk,
   status: booking.status,
   source: "client",
 });
@@ -142,6 +151,7 @@ export function BeautyPilotWorkspace({ scope, setup, onEdit, onPublicationToggle
   const [transitioningId, setTransitioningId] = useState("");
   const [view, setView] = useState<View>("overview");
   const [selected, setSelected] = useState("");
+  const [quoteInputs, setQuoteInputs] = useState<Record<string,string>>({});
   const [dialog, setDialog] = useState<"appointment" | "block" | "booking" | "reschedule" | null>(null);
   const [form, setForm] = useState({ name: "", phone: "", date: today(), time: "09:00", label: "" });
   const [calendarMonth, setCalendarMonth] = useState(today().slice(0, 7));
@@ -188,6 +198,9 @@ export function BeautyPilotWorkspace({ scope, setup, onEdit, onPublicationToggle
   const upcomingBlocks = useMemo(() => serverBacked ? [] : data.blocks.filter((item) => item.date >= today()).sort((left, right) => `${left.date}T${left.time}`.localeCompare(`${right.date}T${right.time}`)), [data.blocks, serverBacked]);
   const todayBlocks = upcomingBlocks.filter((item) => item.date === today());
   const current = allAppointments.find((item) => item.id === selected);
+  const quoteRequired = current?.status === "pending" && current.priceKind === "from";
+  const currentQuote = current ? quoteInputs[current.id] || "" : "";
+  const quoteValid = Boolean(current && current.startingPriceCzk !== undefined && validFinalQuote(currentQuote,current.startingPriceCzk));
   const currentLifecycleAvailable = current ? appointmentLifecycleAvailable(current) : false;
   const transitionBusy = Boolean(current && transitioningId === current.id);
   const occupied = new Set([...allAppointments.filter((item) => ["pending", "confirmed"].includes(item.status)).map((item) => `${item.date}:${item.time}`), ...upcomingBlocks.map((item) => `${item.date}:${item.time}`)]);
@@ -210,6 +223,7 @@ export function BeautyPilotWorkspace({ scope, setup, onEdit, onPublicationToggle
 
   const updateStatus = async (status: ServiceBookingStatus) => {
     if (!current) return;
+    if (status === "confirmed" && quoteRequired && (!quoteValid || !current.bookingId || current.bookingSource !== "server")) { setBookingError(serviceQuoteCopy(language).enter); return; }
     if (!current.bookingId) {
       persist({ ...data, appointments: data.appointments.map((item) => item.id === selected ? { ...item, status, requestedTime: undefined } : item) });
       setSelected("");
@@ -224,10 +238,12 @@ export function BeautyPilotWorkspace({ scope, setup, onEdit, onPublicationToggle
         expectedStatus: current.status as ServiceBookingStatus,
         expectedUpdatedAt: current.updatedAt || new Date(0).toISOString(),
         targetStatus: status,
+        ...(status === "confirmed" && quoteRequired ? { finalPriceCzk: Number(currentQuote) } : {}),
         source: current.bookingSource || bookingSource,
       });
       await refreshProfessionalBookings();
       if (output.result === "changed") {
+        setQuoteInputs(previous => { const next={...previous};delete next[current.id];return next; });
         setSelected("");
       } else if (output.result === "stale") {
         setBookingError(text.staleError);
@@ -361,10 +377,12 @@ export function BeautyPilotWorkspace({ scope, setup, onEdit, onPublicationToggle
   const currentDetailContents = current ? <>
     <span className={`beauty-preview-badge status-${current.status}`}>{text.statuses[current.status]}</span>
     <h2>{current.clientName}</h2><p>{current.date} · {current.time}</p><p>{current.serviceName || setup.service.name}</p><p><MessageCircle size={16} /> {current.phone}</p>
+    {current.priceKind === "from" && current.finalPriceCzk !== undefined && <p>{serviceQuoteCopy(language).final}: {formatServicePrice(current.finalPriceCzk,"CZK","fixed",language)}</p>}
+    {quoteRequired && <div className="beauty-stack"><p>{serviceQuoteCopy(language).initial}: {current.startingPriceCzk} CZK</p><label>{serviceQuoteCopy(language).final} (CZK)<input type="number" min={current.startingPriceCzk} max="100000" step="1" value={currentQuote} onChange={event=>setQuoteInputs(previous=>({...previous,[current.id]:event.target.value}))} aria-label={serviceQuoteCopy(language).final} /></label><small>{serviceQuoteCopy(language).enter}</small></div>}
     {current.contactBeforeConfirmation && <div className="beauty-note"><strong>{text.contactBeforeConfirmation}</strong></div>}
     {current.requestedTime && <div className="beauty-note"><strong>{text.rescheduleRequested(current.requestedTime)}</strong><button className="beauty-primary" type="button" onClick={approveReschedule}>{text.approveReschedule}</button></div>}
     <div className="beauty-dialog-actions">
-      {current.status === "pending" && <><button className="beauty-primary" type="button" disabled={transitionBusy} onClick={() => { void updateStatus("confirmed"); }}><Check size={17} />{text.approve}</button><button className="beauty-secondary" type="button" disabled={transitionBusy} onClick={() => { void updateStatus("declined"); }}>{text.decline}</button></>}
+      {current.status === "pending" && <><button className="beauty-primary" type="button" disabled={transitionBusy || (quoteRequired && !quoteValid)} onClick={() => { void updateStatus("confirmed"); }}><Check size={17} />{text.approve}</button><button className="beauty-secondary" type="button" disabled={transitionBusy} onClick={() => { void updateStatus("declined"); }}>{text.decline}</button></>}
       {current.status === "confirmed" && <><button className="beauty-secondary" type="button" disabled={transitionBusy} onClick={() => { setDialog("reschedule"); setForm({ ...form, time: current.time, date: current.date }); }}>{text.reschedule}</button><button className="beauty-secondary" type="button" disabled={transitionBusy} onClick={() => calendarDownload(current)}>{text.addToCalendar}</button><button className="beauty-primary" type="button" disabled={transitionBusy || !currentLifecycleAvailable} onClick={() => { void updateStatus("completed"); }}>{text.complete}</button><button className="beauty-secondary" type="button" disabled={transitionBusy || !currentLifecycleAvailable} onClick={() => { void updateStatus("no_show"); }}>{text.noShow}</button><button className="beauty-danger" type="button" disabled={transitionBusy} onClick={() => { void updateStatus("cancelled"); }}>{text.cancel}</button></>}
     </div>
     {current.status === "confirmed" && !currentLifecycleAvailable && <div className="beauty-note"><span>{text.lifecycleLocked}</span></div>}
@@ -403,7 +421,7 @@ export function BeautyPilotWorkspace({ scope, setup, onEdit, onPublicationToggle
       {appointmentList(calendarAppointments, text.noSelectedDateAppointments)}
     </div>
     <div className="beauty-workspace-appointments-secondary">
-      <BeautyBookingConfirmationModeControl language={language} />
+      <BeautyBookingConfirmationModeControl language={language} quoteRequired={setup.services.some(item=>item.active && item.priceKind==="from")} />
       {bookingSyncNotice}
     </div>
     <div className="beauty-workspace-subsection"><div className="beauty-workspace-subsection-head"><div><h3>{text.futureConfirmed}</h3></div></div>{appointmentList(upcomingAppointments, text.noConfirmedAppointments)}</div>

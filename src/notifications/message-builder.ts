@@ -60,7 +60,9 @@ export const buildEventNotificationText = (delivery: EventNotificationDelivery) 
   const eventDate = delivery.payload.eventDate || delivery.payload.date;
   const eventTime = delivery.payload.eventTime || delivery.payload.time;
   const when = [eventDate, eventTime?.slice(0, 5)].filter(Boolean).join(" · ");
-  const details = [when, delivery.payload.cityName, delivery.payload.address, delivery.payload.counterpartName].filter(Boolean).join("\n");
+  const finalPriceLabel = ({ru:"Окончательная цена",uk:"Остаточна ціна",cs:"Konečná cena",en:"Final price",pl:"Cena końcowa",sk:"Konečná cena"})[delivery.language];
+  const finalPrice = delivery.kind === "services.booking_confirmed" && Number.isInteger(delivery.payload.finalPriceCzk) && delivery.payload.finalPriceCzk! > 0 ? `${finalPriceLabel}: ${delivery.payload.finalPriceCzk} CZK` : "";
+  const details = [finalPrice, when, delivery.payload.cityName, delivery.payload.address, delivery.payload.counterpartName].filter(Boolean).join("\n");
   const organizer = delivery.kind === "social.favorite_organizer_event_created" && delivery.payload.organizerName ? `\n${labels.organizerLabel}: ${delivery.payload.organizerName}` : "";
   const changes = delivery.kind === "event_changed" && delivery.payload.changedFields?.length ? `\n${labels.changedLabel}: ${delivery.payload.changedFields.join(", ")}` : "";
   const waitlistDisclaimer = delivery.kind === "services.waitlist_slot_available" && delivery.payload.reservationGuaranteed === false ? `\n\n${labels.waitlistDisclaimer}` : "";

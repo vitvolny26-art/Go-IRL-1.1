@@ -31,7 +31,7 @@ describe("exact public master page", () => {
   it("uses only requested real source and does not return a different slug or profession", async () => {
     const { client, rpc } = stub([row("one"), row("two"), row("wrong-slug", "studio-vita"), row("wrong-profession", "viktor", "nails")]);
     const result = await loadPublicMaster("viktor", "massage", "cs", client);
-    expect(rpc).toHaveBeenCalledExactlyOnceWith("go_irl_get_public_master", {
+    expect(rpc).toHaveBeenCalledExactlyOnceWith("go_irl_get_public_master_v2", {
       p_slug: "viktor", p_profession: "massage", p_language: "cs",
     });
     expect(result.map((item) => item.serviceId)).toEqual(["one", "two"]);

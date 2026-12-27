@@ -1,3 +1,4 @@
+import { formatServicePrice, serviceQuoteCopy } from "./serviceQuotePricing";
 import { useCallback, useEffect, useState } from "react";
 import { BellRing, CalendarDays, ChevronDown, Clock3, MapPin, RefreshCw, Ticket, XCircle } from "lucide-react";
 import type { Language } from "../types";
@@ -259,7 +260,7 @@ function BookingCard({
       <div className="services-booking-meta">
         <div><CalendarDays /><span><small>{formatDate(booking, language)}</small><strong>{booking.time}</strong></span></div>
         <div><Clock3 /><span><small>{text.duration}</small><strong>{booking.durationMinutes} min</strong></span></div>
-        <div><Ticket /><span><small>{booking.priceCzk} {booking.currency}</small><strong>{booking.serviceName}</strong></span></div>
+        <div><Ticket /><span><small>{booking.priceKind === "from" && booking.finalPriceCzk !== undefined ? `${serviceQuoteCopy(language).final}: ${formatServicePrice(booking.finalPriceCzk, booking.currency, "fixed", language)}` : formatServicePrice(booking.priceCzk, booking.currency, booking.priceKind, language)}</small><strong>{booking.serviceName}</strong></span></div>
         <div><MapPin /><span><small>{text.address}</small><strong>{location}</strong></span></div>
       </div>
       {cancellationStatus && <div className="services-booking-cancel">

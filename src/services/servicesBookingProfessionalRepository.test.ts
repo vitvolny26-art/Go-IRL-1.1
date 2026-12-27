@@ -65,7 +65,7 @@ describe("Beauty professional booking repository", () => {
     });
 
     expect(rpc).toHaveBeenNthCalledWith(1, "get_my_beauty_profile_v3");
-    expect(rpc).toHaveBeenNthCalledWith(2, "go_irl_list_my_beauty_professional_bookings", {
+    expect(rpc).toHaveBeenNthCalledWith(2, "go_irl_list_my_beauty_professional_bookings_v2", {
       p_profile_id: "profile-1",
       p_limit: 200,
     });

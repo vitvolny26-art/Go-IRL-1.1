@@ -88,6 +88,7 @@ export type PublicBeautyRow = {
   service_name: string;
   duration_minutes: number;
   price_czk: number;
+  price_kind?: "fixed" | "from" | null;
   currency: string;
 };
 
@@ -114,10 +115,11 @@ export async function loadPublicBeautyRows(
   client: SupabaseClient,
   language: BeautyShareLanguage,
 ): Promise<PublicBeautyRow[]> {
-  const expanded = await client.rpc("go_irl_list_public_beauty_professionals_v3", {
+  let expanded = await client.rpc("go_irl_list_public_beauty_professionals_v4", {
     p_requested_city_id: "olomouc",
     p_language: language,
   });
+  if (expanded.error && isMissingRpc(expanded.error)) expanded = await client.rpc("go_irl_list_public_beauty_professionals_v3", { p_requested_city_id: "olomouc", p_language: language });
   let result = expanded;
   if (expanded.error && isMissingRpc(expanded.error)) {
     const localized = await client.rpc("go_irl_list_public_beauty_professionals_v2", {
@@ -198,6 +200,7 @@ export function buildTrustedBeautyCardFromRows<L extends BeautyShareLanguage>(
     .map((item) => ({
       name: localizeBeautyServiceName(item.service_name, language),
       priceCzk: item.price_czk,
+      ...(item.price_kind ? {priceKind:item.price_kind}:{}),
     }));
   const primaryService = services[0] || {
     name: localizeBeautyServiceName(row.service_name, language),

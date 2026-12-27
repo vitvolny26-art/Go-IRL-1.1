@@ -1,3 +1,4 @@
+import { serviceQuoteCopy } from "../services/serviceQuotePricing";
 import { lazy, Suspense, useMemo, useState } from "react";
 import { Plus, Save, X } from "lucide-react";
 import type { Language } from "../types";
@@ -282,10 +283,10 @@ export function BeautyWorkspaceSettingsDialog({ workspace, language, onChange, o
 
         <div className="beauty-note"><strong>{bookingModeCopy[language].title}</strong></div>
         <div className="beauty-stack" role="radiogroup" aria-label={bookingModeCopy[language].title}>
-          <label className="beauty-checkbox"><input type="radio" name="booking-mode" checked={workspace.bookingMode === "call_only"} onChange={() => updateWorkspace({ ...workspace, bookingMode: "call_only" })} />{bookingModeCopy[language].call}</label>
+          <label className="beauty-checkbox"><input type="radio" name="booking-mode" checked={workspace.bookingMode === "call_only"} disabled={workspace.published && workspace.services.some(item=>item.active && item.priceKind==="from")} onChange={() => updateWorkspace({ ...workspace, bookingMode: "call_only" })} />{bookingModeCopy[language].call}</label>
           <label className="beauty-checkbox"><input type="radio" name="booking-mode" checked={workspace.bookingMode === "semi_automatic"} onChange={() => updateWorkspace({ ...workspace, bookingMode: "semi_automatic" })} />{bookingModeCopy[language].semi}</label>
           <label className="beauty-checkbox"><input type="radio" name="booking-mode" checked={workspace.bookingMode === "automatic"} disabled={!canEnableAutomaticBooking(workspace)} onChange={() => { if (canEnableAutomaticBooking(workspace)) updateWorkspace({ ...workspace, bookingMode: "automatic" }); }} />{bookingModeCopy[language].auto}</label>
-          {!canEnableAutomaticBooking(workspace) && <div className="beauty-note"><span>{bookingModeCopy[language].blocked}</span><button className="beauty-secondary" type="button" disabled title={bookingModeCopy[language].google}>{bookingModeCopy[language].google}</button></div>}
+          {!canEnableAutomaticBooking(workspace) && <div className="beauty-note">{workspace.services.some(item=>item.active && item.priceKind==="from") ? <span>{serviceQuoteCopy(language).manual}</span> : <><span>{bookingModeCopy[language].blocked}</span><button className="beauty-secondary" type="button" disabled title={bookingModeCopy[language].google}>{bookingModeCopy[language].google}</button></>}</div>}
         </div>
 
         <div className="beauty-note"><strong>{text.service}</strong></div>

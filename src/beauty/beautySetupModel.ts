@@ -529,6 +529,7 @@ export const canEnableAutomaticBooking = (workspace: Pick<BeautyWorkspace, "cale
   workspace.calendarSync.provider === "google"
   && workspace.calendarSync.connected
   && workspace.calendarSync.verified
+  && !workspace.services.some((service) => service.active && service.priceKind === "from")
   && workspace.services.some((service) => service.active && service.durationMinutes > 0)
   && workspace.availability.weekdays.length > 0
   && Boolean(workspace.profile.contact.trim());
