@@ -1,6 +1,7 @@
 import { requireEnv } from "../_shared/env.js";
 import { createMasters002ZohoAuthorizationUrl, createMasters002ZohoState, handleMasters002ZohoCallback } from "../_shared/masters002-zoho-oauth.js";
-import { createMasters002ZohoTokenStore } from "../_shared/masters002-zoho-token-store.js";
+import { createMasters002ZohoTokenStore, decryptMasters002ZohoToken } from "../_shared/masters002-zoho-token-store.js";
+import { revokeMasters002ZohoToken } from "../_shared/masters002-zoho-oauth.js";
 
 type VercelRequest = { method?: string; query?: Record<string, string | string[] | undefined>; headers?: Record<string, string | string[] | undefined>; body?: unknown };
 type VercelResponse = { end(body?: string): void; setHeader(name: string, value: string): void; status(code: number): VercelResponse };
@@ -43,6 +44,20 @@ export default async function handler(request: VercelRequest, response: VercelRe
       if (!code || !state) return json(response, 400, { error: "zoho_callback_parameters_required" });
       const store = createMasters002ZohoTokenStore({ upsert: async (row) => { const result = await fetch(`${requireEnv("SUPABASE_URL")}/rest/v1/masters002_zoho_connections`, { method: "POST", headers: { apikey: requireEnv("SUPABASE_SERVICE_ROLE_KEY"), authorization: `Bearer ${requireEnv("SUPABASE_SERVICE_ROLE_KEY")}`, "content-type": "application/json", Prefer: "resolution=merge-duplicates" }, body: JSON.stringify(row) }); if (!result.ok) throw new Error("masters002_zoho_store_failed"); } });
       return json(response, 200, await handleMasters002ZohoCallback({ code, state, masterKey, stateSecret: requireEnv("MASTERS002_ZOHO_STATE_SECRET"), tokenEndpoint: "https://accounts.zoho.eu/oauth/v2/token", clientId: requireEnv("MASTERS002_ZOHO_CLIENT_ID"), clientSecret: requireEnv("MASTERS002_ZOHO_CLIENT_SECRET"), redirectUri, store }));
+    }
+    if (action === "disconnect") {
+      const base = `${requireEnv("SUPABASE_URL")}/rest/v1/masters002_zoho_connections`;
+      const headers = { apikey: requireEnv("SUPABASE_SERVICE_ROLE_KEY"), authorization: `Bearer ${requireEnv("SUPABASE_SERVICE_ROLE_KEY")}` };
+      const lookup = await fetch(`${base}?select=refresh_token_ciphertext&master_key=eq.${encodeURIComponent(masterKey)}&limit=1`, { headers });
+      if (!lookup.ok) throw new Error("masters002_zoho_lookup_failed");
+      const rows: Array<{ refresh_token_ciphertext?: string | null }> = await lookup.json();
+      const encrypted = rows[0]?.refresh_token_ciphertext;
+      if (encrypted) {
+        try { await revokeMasters002ZohoToken({ revokeEndpoint: "https://accounts.zoho.eu/oauth/v2/token/revoke", token: await decryptMasters002ZohoToken(encrypted) }); } catch { /* local deletion still guarantees disconnect */ }
+      }
+      const removed = await fetch(`${base}?master_key=eq.${encodeURIComponent(masterKey)}`, { method: "DELETE", headers });
+      if (!removed.ok) throw new Error("masters002_zoho_disconnect_failed");
+      return json(response, 200, { connected: false });
     }
     return json(response, 400, { error: "unknown_zoho_action" });
   } catch (error) { return json(response, 503, { error: error instanceof Error ? error.message : "zoho_unavailable" }); }
