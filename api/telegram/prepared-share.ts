@@ -39,8 +39,7 @@ type PreparedShareKind = "event" | "beauty" | "city-posters";
 type PreparedShareBody = {
   initData?: unknown;
   eventId?: unknown;
-  slug?: unknown;
-  profession?: unknown;
+  slug?: unknown;\n  profession?: unknown;
   language?: unknown;
   date?: unknown;
   time?: unknown;
@@ -186,8 +185,7 @@ async function prepareBeautyShare(
   response: VercelResponse,
 ) {
   const slug = body.slug as string;
-  const language = body.language as Parameters<typeof loadTrustedTelegramBeautyCard>[1];
-  const profession = typeof body.profession === "string" ? body.profession.trim().toLowerCase() : "";
+  const language = body.language as Parameters<typeof loadTrustedTelegramBeautyCard>[1];\n  const profession = typeof body.profession === "string" ? body.profession.trim().toLowerCase() : "";
   const appOrigin = publicAppOrigin();
   const card = await loadTrustedTelegramBeautyCard(slug, language, body.date, body.time, appOrigin, profession);
   if (!card) return json(response, 404, { error: "beauty_profile_not_found" });
