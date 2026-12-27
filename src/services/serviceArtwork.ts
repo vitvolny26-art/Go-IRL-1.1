@@ -1,6 +1,11 @@
+import manicureSheet from "../../images/services/sheets-9x16/s-01-manicure.webp";
+import barberSheet from "../../images/services/sheets-9x16/s-02-barber.webp";
+import massageSheet from "../../images/services/sheets-9x16/s-03-massage.webp";
+import hairdresserSheet from "../../images/services/sheets-9x16/s-04-hairdresser.webp";
+
 export const manicureArtwork = {
   card: "/services/cards-3x4/s-01-manicure.webp",
-  sheet: "/services/sheets-9x16/s-01-manicure.webp",
+  sheet: manicureSheet,
   share: "/services/share-6x5/s-01-manicure.webp",
   icon: "/services/icons/s-01-manicure.webp",
   portfolio: "/services/portfolio-3x4/s-01-manicure.webp",
@@ -8,7 +13,7 @@ export const manicureArtwork = {
 
 export const barberArtwork = {
   card: "/services/cards-3x4/s-02-barber.webp",
-  sheet: "/services/sheets-9x16/s-02-barber.webp",
+  sheet: barberSheet,
   share: "/services/share-6x5/s-02-barber.webp",
   icon: "/services/icons/s-02-barber.webp",
   portfolio: "/services/cards-3x4/s-02-barber.webp",
@@ -23,7 +28,7 @@ export type ServiceArtworkProfession = "nails" | "barber" | "massage" | "hairdre
 export type ServiceArtwork = { readonly card: string; readonly sheet: string; readonly share: string; readonly icon: string; readonly portfolio: string };
 export const massageArtwork = {
   card: "/services/cards-4x3/s-03-massage.webp",
-  sheet: "/services/sheets-9x16/s-03-massage.webp",
+  sheet: massageSheet,
   share: "/services/share-6x5/s-03-massage.webp",
   icon: "/services/icons/s-03-massage.webp",
   portfolio: "/services/cards-4x3/s-03-massage.webp",
@@ -31,7 +36,7 @@ export const massageArtwork = {
 
 export const hairdresserArtwork = {
   card: "/services/cards-4x3/s-04-hairdresser.webp",
-  sheet: "/services/sheets-9x16/s-04-hairdresser.webp",
+  sheet: hairdresserSheet,
   share: "/services/share-6x5/s-04-hairdresser.webp",
   icon: "/services/icons/s-04-hairdresser.webp",
   portfolio: "/services/cards-4x3/s-04-hairdresser.webp",
