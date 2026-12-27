@@ -229,7 +229,7 @@ function KluciCinemaPublicationCard() {
 
 export function AdminPanelPage() {
   const [authorized, setAuthorized] = useState(false);
-  const [activeTab, setActiveTab] = useState<AdminTab>("overview");
+  const [activeTab, setActiveTab] = useState<AdminTab>(() => typeof window !== "undefined" && new URL(window.location.href).searchParams.has("beauty_transfer") ? "masters" : "overview");
   const [targetRole, setTargetRole] = useState<RoleInvitationTargetRole>("organizer");
   const [invitation, setInvitation] = useState<(CreatedRoleInvitation & { url: string }) | null>(null);
   const [invitationError, setInvitationError] = useState("");

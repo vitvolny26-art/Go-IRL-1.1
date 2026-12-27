@@ -11,7 +11,9 @@ import {
   requestedBeautyMasterRequestId,
   type BeautyMasterRequestSummary,
 } from "./beautyMasterRequests";
+import { Master001CabinetHandoffPanel } from "./Master001CabinetHandoffPanel";
 import { BeautyOwnerTransferPanel } from "./BeautyOwnerTransferPanel";
+import { requestedBeautyOwnerTransferId } from "./beautyOwnerTransfers";
 import { Master001CabinetPriceDraftPanel } from "./Master001CabinetPriceDraftPanel";
 
 const errorCopy = (error: unknown) => {
@@ -103,7 +105,7 @@ export function BeautyMasterOnboardingPanel() {
   const selectedRequest = requests.find((request) => request.requestId === requestId) || null;
 
   return <section className="admin-tab-panel admin-tab-stack">
-    <details className="admin-collapsible-section"><summary>Заявка мастера → кабинет</summary>
+    <details name="master001-admin-panel" className="admin-collapsible-section"><summary>Заявка мастера → кабинет</summary>
     <section className="admin-login-card admin-role-invitations admin-master-onboarding">
       <div className="admin-section-heading">
         <div>
@@ -140,7 +142,8 @@ export function BeautyMasterOnboardingPanel() {
       {error ? <div className="admin-role-invitation-error">{error}</div> : null}
     </section>
     </details>
-    <details className="admin-collapsible-section"><summary>Цены кабинета</summary><Master001CabinetPriceDraftPanel /></details>
-    <details className="admin-collapsible-section"><summary>Передача кабинета мастера</summary><BeautyOwnerTransferPanel /></details>
+    <details name="master001-admin-panel" className="admin-collapsible-section"><summary>Цены кабинета</summary><Master001CabinetPriceDraftPanel /></details>
+    <details name="master001-admin-panel" className="admin-collapsible-section"><summary>Кабинеты мастеров</summary><Master001CabinetHandoffPanel /></details>
+    <details name="master001-admin-panel" className="admin-collapsible-section" open={typeof window !== "undefined" && Boolean(requestedBeautyOwnerTransferId()) || undefined}><summary>Передача по заявке мастера</summary><BeautyOwnerTransferPanel /></details>
   </section>;
 }

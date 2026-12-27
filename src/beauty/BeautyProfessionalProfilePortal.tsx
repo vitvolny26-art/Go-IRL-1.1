@@ -25,7 +25,7 @@ import { loadProfessionalDirectory, type ServicesProfessional } from "../service
 import { useAppStore } from "../store";
 import type { Language } from "../types";
 import { buildBeautyProfessionalProfileSummary, type BeautyProfessionalProfileSummary } from "./beautyProfessionalProfileModel";
-import { beautyProfessionalPhotoPortfolioId, getBeautyWorkPortfolio } from "./beautyProfessionalPhoto";
+import { beautyProfessionalPhotoPortfolioId } from "./beautyProfessionalPhoto";
 import "./beauty-professional-profile.css";
 import "./beauty-portfolio-rail.css";
 
@@ -411,7 +411,8 @@ export function BeautyProfessionalProfileContent({
   ].filter((item) => item.value.trim());
   const showAbout = Boolean(professional.description.trim() || details.length);
   const professionalPhoto = professional.portfolio.find((item) => item.id === beautyProfessionalPhotoPortfolioId) || null;
-  const workPortfolio = getBeautyWorkPortfolio(professional.portfolio);\n  const showPortfolio = workPortfolio.length > 0;
+  const workPortfolio = professional.portfolio.filter((item) => item.id !== beautyProfessionalPhotoPortfolioId);
+  const showPortfolio = workPortfolio.length > 0;
   const openPriceList = onPriceListClick || (() => triggerCardAction(".services-professional-actions .secondary"));
   const heroArtwork = artwork?.sheet;
 

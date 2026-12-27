@@ -55,7 +55,9 @@ describe("WEB001-D3-R1 desktop Services density", () => {
     expect(professionalProfileSource).toContain("beautyProfessionalPhotoPortfolioId");
     expect(locationIndex).toBeGreaterThan(-1);
     expect(photoIndex).toBeGreaterThan(locationIndex);
-    expect(professionalProfileSource).toContain('"beauty-pro-profile-portfolio-professional-photo"');
+    expect(professionalProfileSource).toContain('professional.portfolio.filter((item) => item.id !== beautyProfessionalPhotoPortfolioId)');
+    expect(professionalProfileSource).toContain('workPortfolio.map((item, index)');
+    expect(professionalProfileSource).not.toContain('professional.portfolio.map((item, index)');
     expect(responsiveShellCss).toContain('html[data-go-irl-client="web"] .beauty-pro-profile-hero-copy .beauty-pro-profile-professional-photo');
     expect(responsiveShellCss).toContain('html[data-go-irl-client="web"] .beauty-pro-profile-portfolio-rail .beauty-pro-profile-portfolio-professional-photo');
   });
