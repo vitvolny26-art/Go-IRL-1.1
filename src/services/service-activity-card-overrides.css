@@ -714,3 +714,19 @@
     bottom: 88px !important;
   }
 }
+
+
+/* MASTERS mobile follow-up: facts above the bottom action row, not behind the app rail. */
+@media (max-width: 959px) {
+  .services-for-you-view .service-activity-card .services-professional-meta {
+    bottom: 112px !important;
+  }
+  .services-for-you-view .service-activity-card .services-professional-actions {
+    bottom: 12px !important;
+  }
+}
+@media (max-width: 420px) {
+  .services-for-you-view .service-activity-card .services-professional-meta {
+    bottom: 108px !important;
+  }
+}
