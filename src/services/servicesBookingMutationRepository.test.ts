@@ -61,7 +61,7 @@ describe("Beauty booking mutation repository", () => {
       { browserMock: false, client: { rpc } },
     );
 
-    expect(rpc).toHaveBeenCalledWith("go_irl_list_public_beauty_availability", {
+    expect(rpc).toHaveBeenCalledWith("go_irl_masters002_list_availability", {
       p_profile_id: profileId,
       p_service_id: serviceId,
       p_from_date: "2026-08-01",

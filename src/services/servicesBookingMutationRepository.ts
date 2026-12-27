@@ -186,7 +186,7 @@ export const loadServiceAvailability = async (
   if (!isServerIdentifier(profileId) || !isServerIdentifier(serviceId)) return localAvailability("local-fallback");
 
   const client = dependencies.client || (supabase as unknown as BookingRpcClient);
-  const response = await client.rpc("go_irl_list_public_beauty_availability", {
+  const response = await client.rpc("go_irl_masters002_list_availability", {
     p_profile_id: profileId,
     p_service_id: serviceId,
     p_from_date: fromDate,
@@ -317,19 +317,22 @@ export const submitMasters002TechnicalBooking = async (
   if (!isTrustedBookingIdentity(identity)) throw new Error("masters002_trusted_auth_required");
   const client = dependencies.client || (supabase as unknown as BookingRpcClient);
   const startsAt = pragueLocalDateTimeToIso(input.date, input.time);
-  const endsAt = new Date(new Date(startsAt).getTime() + input.durationMinutes * 60_000).toISOString();
   const response = await client.rpc("go_irl_masters002_create_dispatch", {
-    p_booking_id: globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`,
     p_client_id: getCurrentUserKey(),
     p_master_id: input.profileId,
     p_service_id: input.serviceId,
     p_starts_at: startsAt,
-    p_ends_at: endsAt,
     p_key_version: "masters002-v1",
     p_idempotency_key: input.idempotencyKey,
   });
-  if (response.error) throw response.error;
+  if (response.error) {
+    if (response.error.message?.includes("masters002a_slot_taken")) return { result: "slot_taken", source: "server" };
+    if (response.error.message?.includes("masters002a_slot_unavailable")) return { result: "slot_unavailable", source: "server" };
+    if (response.error.message?.includes("masters002a_service_unavailable")) return { result: "service_unavailable", source: "server" };
+    throw response.error;
+  }
   const row = Array.isArray(response.data) ? response.data[0] as CreateBookingRow | undefined : undefined;
+  if (!row || typeof row.booking_id !== "string" || !["pending", "confirmed"].includes(String(row.booking_status))) throw new Error("masters002_invalid_booking_response");
   return { result: "created", source: "server", bookingId: typeof row?.booking_id === "string" ? row.booking_id : undefined, bookingStatus: typeof row?.booking_status === "string" ? row.booking_status : undefined, startsAt: typeof row?.starts_at === "string" ? row.starts_at : startsAt, updatedAt: typeof row?.updated_at === "string" ? row.updated_at : undefined };
 };
 
