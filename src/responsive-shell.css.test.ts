@@ -107,3 +107,22 @@ describe("WEB001-D6-R1 desktop Root/Home preview typography", () => {
     expect(responsiveShellCss).toContain(`html[data-go-irl-client="web"] .launch-preview-card b {\n    font-size: 16px;`);
   });
 });
+
+
+describe("MASTERS #1754 mobile typography and For You viewport", () => {
+  const cardCss = readFileSync(new URL("./services/service-activity-card-overrides.css", import.meta.url), "utf8");
+
+  it("keeps the script hierarchy without reverting rectangular identity portraits", () => {
+    expect(professionalProfileOverridesCss).toContain('font-family: "GO IRL Beauty Script Web", "Great Vibes", "Segoe Script", cursive !important;');
+    expect(professionalProfileOverridesCss).toContain("font-weight: 400 !important;");
+    expect(professionalProfileOverridesCss).toContain("aspect-ratio: 3 / 4 !important;");
+    expect(professionalProfileOverridesCss).toContain("border-radius: 22px !important;");
+  });
+
+  it("limits For You card height using dynamic viewport units without changing Catalog", () => {
+    expect(cardCss).toContain(".services-for-you-view .service-activity-card {");
+    expect(cardCss).toContain("calc(100dvh - 240px)");
+    expect(cardCss).toContain("max-height: calc(100dvh - 190px) !important;");
+    expect(cardCss).toContain(".services-catalog-view .service-activity-card{");
+  });
+});
