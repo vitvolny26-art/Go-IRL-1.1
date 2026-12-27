@@ -29,6 +29,7 @@ import "./beauty-setup.css";
 import "./beauty-multilingual-editor.css";
 import "./beauty-master-mobile-nav.css";
 import "./beauty-workspace-desktop.css";
+import "./beauty-workspace-organization.css";
 
 const loadingCopy: Record<Language, string> = {
   ru: "Загружаем кабинет…",
@@ -281,9 +282,6 @@ function BeautyMasterWorkspaceContent({ scope }: { scope: BeautyWorkspaceScope }
           <button className="is-active" type="button" aria-label="Services" aria-current="page" title="Services" onClick={() => window.location.assign("/services")}><Sparkles /><span>Services</span></button>
         </nav>
         <div className="beauty-workspace-main-column">
-        <Masters002MyClientsPanel scope={scope} />
-        <Masters002MyBookingsPanel scope={scope} />
-        <Masters002PrivateInbox scope={scope} services={workspace.services} language={language} />
         <BeautyPilotWorkspace
           scope={scope}
           setup={workspace}
@@ -294,6 +292,15 @@ function BeautyMasterWorkspaceContent({ scope }: { scope: BeautyWorkspaceScope }
           publicationActionLabel={publicationBusy
             ? (workspace.published ? publicationCopy[language].unpublishing : publicationCopy[language].publishing)
             : (workspace.published ? publicationCopy[language].unpublish : publicationCopy[language].publish)}
+          privatePanels={(view) => <>
+            <div hidden={view !== "overview"}>
+              <Masters002MyClientsPanel scope={scope} />
+            </div>
+            <Masters002PrivateInbox scope={scope} services={workspace.services} language={language} view={view} />
+            <div hidden={view !== "appointments"}>
+              <Masters002MyBookingsPanel scope={scope} />
+            </div>
+          </>}
           pageEditor={<><MasterSocialLaunchPanel workspace={workspace} scope={scope} language={language} disabled={saveBusy||publicationBusy||shareCardRenderPending} /><BeautyWorkspaceContentEditor workspace={workspace} language={language} onChange={changeWorkspace} /></>}
           businessCardEditor={
             <Suspense fallback={<div className="beauty-loading">{loadingCopy[language]}</div>}>

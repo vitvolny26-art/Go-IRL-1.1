@@ -115,11 +115,11 @@ export function PrivateGoogleCalendarPanel({scope,services,language,refresh}:{sc
     catch{setMessage(copy.error);}
   };
   return <details className="beauty-google-calendar-sync" open={expectedProfile&&!embedded?true:undefined}><summary>{copy.title}</summary><p>{copy.hint}</p>
-    {mismatch&&!embedded?<><p role="alert">{browserText.wrong}</p><button type="button" disabled={busy} onClick={switchAccount}>{browserText.switch}</button></>:embedded&&config?.enabled&&config.profileId?<><p>{browserText.hint}</p><button type="button" onClick={openBrowser}>{browserText.open}</button><details open={manualLink?true:undefined}><summary>{browserText.manual}</summary><input readOnly value={privateCalendarBrowserUrl(config.profileId)} onFocus={e=>e.currentTarget.select()} aria-label={browserText.manual}/></details></>:config?.legacyConnection?<><p>{copy.legacy}</p><button type="button" onClick={()=>void calendarConfig("disconnect").then(getConfig).catch(()=>setMessage(copy.error))}>{copy.oldDisconnect}</button></>:!config?.enabled||embedded?<p>{copy.unavailable}</p>:!access?<button type="button" disabled={!ready||busy} onClick={connect}>{copy.connect}</button>:<>
+    {mismatch&&!embedded?<><p role="alert">{browserText.wrong}</p><button className="beauty-primary" type="button" disabled={busy} onClick={switchAccount}>{browserText.switch}</button></>:embedded&&config?.enabled&&config.profileId?<><p>{browserText.hint}</p><button className="beauty-primary" type="button" onClick={openBrowser}>{browserText.open}</button><details open={manualLink?true:undefined}><summary>{browserText.manual}</summary><input readOnly value={privateCalendarBrowserUrl(config.profileId)} onFocus={e=>e.currentTarget.select()} aria-label={browserText.manual}/></details></>:config?.legacyConnection?<><p>{copy.legacy}</p><button className="beauty-danger" type="button" onClick={()=>void calendarConfig("disconnect").then(getConfig).catch(()=>setMessage(copy.error))}>{copy.oldDisconnect}</button></>:!config?.enabled||embedded?<p>{copy.unavailable}</p>:!access?<button className="beauty-primary" type="button" disabled={!ready||busy} onClick={connect}>{copy.connect}</button>:<>
       <p>{copy.account}: <strong>{access.email}</strong></p>
-      <button type="button" disabled={busy} onClick={()=>void sync(true)}>{copy.sync}</button>
+      <button className="beauty-primary" type="button" disabled={busy} onClick={()=>void sync(true)}>{copy.sync}</button>
       <label><input type="checkbox" checked={auto} disabled={busy} onChange={e=>setAuto(e.target.checked)}/>{copy.auto}</label>
-      <button type="button" onClick={disconnect}>{copy.disconnect}</button>
+      <button className="beauty-secondary" type="button" onClick={disconnect}>{copy.disconnect}</button>
       <a href="https://myaccount.google.com/connections" target="_blank" rel="noopener noreferrer">{copy.revoke}</a></>}
     {message&&<p role="status">{message}</p>}
   </details>;

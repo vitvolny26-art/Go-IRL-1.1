@@ -12,9 +12,9 @@ export function Masters002MyBookingsPanel({ scope }: { scope: BeautyWorkspaceSco
   const receivedBookings = loadMasters002LocalCards().filter((card) => card.envelope.masterId === scope.key).map((card) => ({ id: card.envelope.bookingId, service: card.envelope.serviceId, startsAt: card.envelope.startsAtUtc, endsAt: card.envelope.endsAtUtc, status: card.envelope.status }));
   const bookings = [...receivedBookings, ...manualBookings.filter((booking) => !receivedBookings.some((received) => received.id === booking.id))];
   useEffect(() => { localStorage.setItem(key(scope), JSON.stringify(manualBookings)); }, [manualBookings, scope]);
-  return <section className="masters002-my-bookings" aria-labelledby="masters002-my-bookings-title">
-    <h2 id="masters002-my-bookings-title">Мои записи</h2>
+  return <details className="masters002-my-bookings" aria-labelledby="masters002-my-bookings-title">
+    <summary id="masters002-my-bookings-title">Мои записи <span className="masters002-panel-count">{bookings.length}</span></summary>
     <p>Локальный календарь записей мастера. В платформу не передаются имена, контакты или заметки.</p>
     {bookings.length === 0 ? <p>Записей пока нет.</p> : <ul>{bookings.map((booking) => <li key={booking.id}><strong>{booking.service}</strong><span> · {new Date(booking.startsAt).toLocaleString()}</span><small> · {booking.status}</small></li>)}</ul>}
-  </section>;
+  </details>;
 }

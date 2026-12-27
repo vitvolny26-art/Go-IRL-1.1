@@ -1,6 +1,7 @@
 import { formatServicePrice, validFinalQuote, serviceQuoteCopy, type ServicePriceKind } from "../services/serviceQuotePricing";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Ban, BellDot, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, CreditCard, House, MessageCircle, Plus, Scissors, UserRound, X, type LucideIcon } from "lucide-react";
+import { isCalendarBrowserHandoff } from "../masters002/googleCalendarBrowserHandoff";
 import type { BeautyWorkspaceScope } from "./beautyWorkspaceAccountScope";
 import { assertBeautyWorkspaceScope } from "./beautyWorkspaceAccountSession";
 import { useAppStore } from "../store";
@@ -47,7 +48,7 @@ type Appointment = {
 };
 type TimeBlock = { id: string; date: string; time: string; label: string };
 type PilotData = { appointments: Appointment[]; blocks: TimeBlock[] };
-type View = "overview" | "requests" | "appointments" | "page" | "business-card";
+export type BeautyWorkspaceView = "overview" | "requests" | "appointments" | "page" | "business-card";
 
 const pilotKey = (scope: BeautyWorkspaceScope) => `go-irl-beauty-pilot-v1:${scope.key}`;
 export const resetBeautyPilotWorkspace = (scope: BeautyWorkspaceScope) => {
@@ -137,9 +138,10 @@ type BeautyPilotWorkspaceProps = {
   publicationActionLabel?: string;
   pageEditor?: ReactNode;
   businessCardEditor?: ReactNode;
+  privatePanels?: (view: BeautyWorkspaceView) => ReactNode;
 };
 
-export function BeautyPilotWorkspace({ scope, setup, onEdit, onPublicationToggle, publicationBusy = false, publicationError = "", publicationActionLabel = "", pageEditor, businessCardEditor }: BeautyPilotWorkspaceProps) {
+export function BeautyPilotWorkspace({ scope, setup, onEdit, onPublicationToggle, publicationBusy = false, publicationError = "", publicationActionLabel = "", pageEditor, businessCardEditor, privatePanels }: BeautyPilotWorkspaceProps) {
   const language = useAppStore((state) => state.language);
   const text = beautyWorkspaceCopy[language];
   const weekdayLabels = text.weekdays;
@@ -149,7 +151,14 @@ export function BeautyPilotWorkspace({ scope, setup, onEdit, onPublicationToggle
   const [bookingLoading, setBookingLoading] = useState(true);
   const [bookingError, setBookingError] = useState("");
   const [transitioningId, setTransitioningId] = useState("");
-  const [view, setView] = useState<View>("overview");
+  const [view, setView] = useState<BeautyWorkspaceView>(() => isCalendarBrowserHandoff() ? "appointments" : "overview");
+  const [calendarHandoffActive, setCalendarHandoffActive] = useState(isCalendarBrowserHandoff);
+  const selectView = (next: BeautyWorkspaceView) => {
+    setCalendarHandoffActive(false);
+    setView(next);
+    if (next !== "requests") setSelected("");
+    if (window.matchMedia("(max-width: 979px)").matches) window.scrollTo({ top: 0, behavior: "instant" });
+  };
   const [selected, setSelected] = useState("");
   const [quoteInputs, setQuoteInputs] = useState<Record<string,string>>({});
   const [dialog, setDialog] = useState<"appointment" | "block" | "booking" | "reschedule" | null>(null);
@@ -363,14 +372,14 @@ export function BeautyPilotWorkspace({ scope, setup, onEdit, onPublicationToggle
     <div className="beauty-workspace-section-head"><div><span className="beauty-preview-badge">{text.workdayBadge}</span><h2>{text.overview}</h2><p>{text.overviewHint}</p></div><button className="beauty-primary" type="button" disabled={serverBacked} title={serverBacked ? text.manualServerTitle : undefined} onClick={() => setDialog("appointment")}><Plus size={18} />{text.addAppointment}</button></div>
     {bookingSyncNotice}
     <div className="beauty-workspace-summary">
-      <button type="button" onClick={() => { setView("requests"); setSelected(pendingAppointments[0]?.id || ""); }}><BellDot /><span>{text.newRequests}</span><strong>{pendingAppointments.length}</strong></button>
-      <button type="button" onClick={() => setView("appointments")}><CalendarDays /><span>{text.upcomingAppointments}</span><strong>{upcomingAppointments.length}</strong></button>
+      <button type="button" onClick={() => { selectView("requests"); setSelected(pendingAppointments[0]?.id || ""); }}><BellDot /><span>{text.newRequests}</span><strong>{pendingAppointments.length}</strong></button>
+      <button type="button" onClick={() => selectView("appointments")}><CalendarDays /><span>{text.upcomingAppointments}</span><strong>{upcomingAppointments.length}</strong></button>
       <div><Clock3 /><span>{text.today}</span><strong>{todayAppointments.length}</strong></div>
       <div><UserRound /><span>{text.nextAppointment}</span><strong>{nextAppointment ? `${nextAppointment.date} · ${nextAppointment.time}` : "—"}</strong></div>
     </div>
     <div className="beauty-workspace-overview-grid">
       <div className="beauty-workspace-subsection"><div className="beauty-workspace-subsection-head"><div><h3>{text.today}</h3><p>{text.todayHint}</p></div><button className="beauty-secondary" type="button" disabled={serverBacked} title={serverBacked ? text.serverBlocksTitle : undefined} onClick={() => setDialog("block")}>{text.blockTime}</button></div>{appointmentList(todayAppointments, text.noTodayAppointments)}{timeBlocks(todayBlocks)}</div>
-      <div className="beauty-workspace-subsection beauty-workspace-overview-requests"><div className="beauty-workspace-subsection-head"><div><h3>{text.requests}</h3><p>{text.requestsHint}</p></div><button className="beauty-secondary" type="button" onClick={() => { setView("requests"); setSelected(pendingAppointments[0]?.id || ""); }}>{text.requests}</button></div>{appointmentList(pendingAppointments.slice(0, 4), text.noRequests)}</div>
+      <div className="beauty-workspace-subsection beauty-workspace-overview-requests"><div className="beauty-workspace-subsection-head"><div><h3>{text.requests}</h3><p>{text.requestsHint}</p></div><button className="beauty-secondary" type="button" onClick={() => { selectView("requests"); setSelected(pendingAppointments[0]?.id || ""); }}>{text.requests}</button></div>{appointmentList(pendingAppointments.slice(0, 4), text.noRequests)}</div>
     </div>
   </section>;
 
@@ -393,7 +402,7 @@ export function BeautyPilotWorkspace({ scope, setup, onEdit, onPublicationToggle
     {bookingSyncNotice}
     <div className="beauty-workspace-requests-grid">
       <div className="beauty-workspace-requests-list">{appointmentList(pendingAppointments, text.noRequests)}</div>
-      <aside className="beauty-workspace-request-detail" aria-live="polite">
+      <aside className="beauty-workspace-request-detail" aria-live="polite" hidden={!pendingAppointments.length}>
         {current && current.status === "pending" ? currentDetailContents : <div className="beauty-workspace-empty">{pendingAppointments.length ? text.requestsHint : text.noRequests}</div>}
       </aside>
     </div>
@@ -452,13 +461,16 @@ export function BeautyPilotWorkspace({ scope, setup, onEdit, onPublicationToggle
           : businessCard;
 
   return <div className="beauty-pilot">
-    {currentView}
+    <div className={`beauty-workspace-content${calendarHandoffActive ? " is-calendar-handoff" : ""}`}>
+      {currentView}
+      {privatePanels && <div className="beauty-private-panels">{privatePanels(view)}</div>}
+    </div>
     <nav className="beauty-pilot-nav" aria-label={text.navigationLabel}>
-      <NavButton active={view === "overview"} icon={House} label={text.navOverview} onClick={() => setView("overview")} />
-      <NavButton active={view === "requests"} icon={BellDot} label={text.navRequests} badge={pendingAppointments.length} onClick={() => { setView("requests"); setSelected(pendingAppointments[0]?.id || ""); }} />
-      <NavButton active={view === "appointments"} icon={CalendarDays} label={text.navAppointments} onClick={() => setView("appointments")} />
-      <NavButton active={view === "page"} icon={UserRound} label={text.navPage} onClick={() => setView("page")} />
-      <NavButton active={view === "business-card"} icon={CreditCard} label={text.navBusinessCard} onClick={() => setView("business-card")} />
+      <NavButton active={view === "overview"} icon={House} label={text.navOverview} onClick={() => selectView("overview")} />
+      <NavButton active={view === "requests"} icon={BellDot} label={text.navRequests} badge={pendingAppointments.length} onClick={() => { selectView("requests"); setSelected(pendingAppointments[0]?.id || ""); }} />
+      <NavButton active={view === "appointments"} icon={CalendarDays} label={text.navAppointments} onClick={() => selectView("appointments")} />
+      <NavButton active={view === "page"} icon={UserRound} label={text.navPage} onClick={() => selectView("page")} />
+      <NavButton active={view === "business-card"} icon={CreditCard} label={text.navBusinessCard} onClick={() => selectView("business-card")} />
     </nav>
     {current && view !== "requests" && <div className="beauty-dialog-backdrop" role="presentation" onPointerDown={() => setSelected("")}><section className="beauty-dialog" role="dialog" aria-modal="true" onPointerDown={(event) => event.stopPropagation()}>
       <button className="beauty-dialog-close" type="button" disabled={transitionBusy} onClick={() => setSelected("")}><X /></button>{currentDetailContents}

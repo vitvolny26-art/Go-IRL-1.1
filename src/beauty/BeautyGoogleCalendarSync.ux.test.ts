@@ -7,10 +7,10 @@ import panelSource from "../masters002/PrivateGoogleCalendarPanel.tsx?raw";
 import apiSource from "../masters002/privateGoogleCalendar.ts?raw";
 const edge=readFileSync(new URL("../../supabase/functions/beautyGoogleCalendar/index.ts",import.meta.url),"utf8");
 describe("private Google Calendar UI and server boundary",()=>{
- it("moves real full sync to account-scoped inbound records",()=>{
-   expect(syncSource).toContain("Входящие записи");
+ it("moves real full sync to account-scoped appointments",()=>{
+   expect(syncSource).toContain("«Записи»");
    expect(masterSource).toContain("<Masters002PrivateInbox scope={scope} services={workspace.services} language={language}");
-   expect(inboxSource).toContain("<PrivateGoogleCalendarPanel");
+   expect(inboxSource).toContain('hidden={view!=="appointments"}><PrivateGoogleCalendarPanel');
    expect(panelSource).toContain("assertBeautyWorkspaceScope(scope)");
    expect(panelSource).toContain("trustedAuthSessionChangedEvent");
  });
