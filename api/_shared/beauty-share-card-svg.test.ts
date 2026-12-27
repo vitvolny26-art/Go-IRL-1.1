@@ -75,7 +75,7 @@ describe("Beauty share card SVG", () => {
     expect(svg).not.toContain("Услуги и запись");
   });
 
-  it("preserves explicit fixed and starting prices without changing legacy unknown labels", () => {
+  it("renders only explicit starting prices with the from qualifier", () => {
     const svg=buildTelegramBeautyShareCardSvg({...card, beautyServices:[
       {name:"Fixed fixture",priceCzk:650,priceKind:"fixed"},
       {name:"Starting fixture",priceCzk:1200,priceKind:"from"},
@@ -84,7 +84,7 @@ describe("Beauty share card SVG", () => {
     expect(svg).toContain('<tspan font-size="30" font-weight="800">650 Kč</tspan>');
     expect(svg).not.toContain('от </tspan><tspan font-size="30" font-weight="800">650 Kč');
     expect(svg).toContain('от </tspan><tspan font-size="30" font-weight="800">1200 Kč');
-    expect(svg).toContain('от </tspan><tspan font-size="30" font-weight="800">500 Kč');
+    expect(svg).not.toContain('от </tspan><tspan font-size="30" font-weight="800">500 Kč');
   });
 
   it("keeps the complete city plus area location away from Telegram's lower-right timestamp overlay", () => {
