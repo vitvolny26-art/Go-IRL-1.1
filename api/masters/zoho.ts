@@ -33,9 +33,13 @@ const ownedMaster = async (authorization: string, masterKey: string) => {
 export default async function handler(request: VercelRequest, response: VercelResponse) {
   const authorization = header(request, "authorization");
   const action = one(request.query?.action);
-  const masterKey = one(request.query?.masterKey);
-  if (!authorization || !masterKey) return json(response, 401, { error: "master_session_required" });
-  if (!(await ownedMaster(authorization, masterKey))) return json(response, 403, { error: "master_owner_required" });
+  const callbackState = one(request.query?.state);
+  const callbackMasterKey = action === "callback" ? callbackState.split(".")[0] : "";
+  const masterKey = one(request.query?.masterKey) || callbackMasterKey;
+  if (action !== "callback") {
+    if (!authorization || !masterKey) return json(response, 401, { error: "master_session_required" });
+    if (!(await ownedMaster(authorization, masterKey))) return json(response, 403, { error: "master_owner_required" });
+  } else if (!masterKey) return json(response, 400, { error: "zoho_callback_state_required" });
   try {
     const redirectUri = `${requireEnv("GO_IRL_PUBLIC_URL")}/api/masters/zoho?action=callback`;
     if (action === "authorize") {
@@ -46,7 +50,9 @@ export default async function handler(request: VercelRequest, response: VercelRe
       const code = one(request.query?.code); const state = one(request.query?.state);
       if (!code || !state) return json(response, 400, { error: "zoho_callback_parameters_required" });
       const store = createMasters002ZohoTokenStore({ upsert: async (row) => { const result = await fetch(`${requireEnv("SUPABASE_URL")}/rest/v1/masters002_zoho_connections`, { method: "POST", headers: { apikey: requireEnv("SUPABASE_SERVICE_ROLE_KEY"), authorization: `Bearer ${requireEnv("SUPABASE_SERVICE_ROLE_KEY")}`, "content-type": "application/json", Prefer: "resolution=merge-duplicates" }, body: JSON.stringify(row) }); if (!result.ok) throw new Error("masters002_zoho_store_failed"); } });
-      return json(response, 200, await handleMasters002ZohoCallback({ code, state, masterKey, stateSecret: requireEnv("MASTERS002_ZOHO_STATE_SECRET"), tokenEndpoint: "https://accounts.zoho.eu/oauth/v2/token", clientId: requireEnv("MASTERS002_ZOHO_CLIENT_ID"), clientSecret: requireEnv("MASTERS002_ZOHO_CLIENT_SECRET"), redirectUri, store }));
+      await handleMasters002ZohoCallback({ code, state, masterKey, stateSecret: requireEnv("MASTERS002_ZOHO_STATE_SECRET"), tokenEndpoint: "https://accounts.zoho.eu/oauth/v2/token", clientId: requireEnv("MASTERS002_ZOHO_CLIENT_ID"), clientSecret: requireEnv("MASTERS002_ZOHO_CLIENT_SECRET"), redirectUri, store });
+      response.setHeader("Location", `${requireEnv("GO_IRL_PUBLIC_URL")}/beauty/workspace?zoho=connected`);
+      return response.status(302).end();
     }
     if (action === "disconnect") {
       const base = `${requireEnv("SUPABASE_URL")}/rest/v1/masters002_zoho_connections`;
