@@ -1,5 +1,6 @@
 import { authorizeAdminRequest, productionAdminAuthorizationDependencies } from "../_shared/admin-authorization.js";
 import { executeAdminRoleAction, productionAdminRoleActionDependencies, type AdminRoleAction } from "../_shared/admin-role-actions.js";
+import { cabinetHandoffActions, handleCabinetHandoff } from "../_shared/master001-cabinet-handoff.js";
 import { decideBeautyOwnerTransfer, listPendingBeautyOwnerTransfers } from "../_shared/beauty-owner-transfers.js";
 import { fetchBeautyMasterRequests } from "../_shared/beauty-master-requests.js";
 import { checkInstagramPublisherReadiness } from "../_shared/instagram-publisher-readiness.js";
@@ -139,6 +140,10 @@ export async function handleAdminSession(request: Request) {
     const body = await request.json().catch(() => null) as Record<string, unknown> | null;
     const action = typeof body?.action === "string" ? body.action : "session";
     if (action === "session") return json(200, { authorized: true, user: { role: result.role } });
+    if (cabinetHandoffActions.has(action)) {
+      const handoff = await handleCabinetHandoff(body,result);
+      return json(handoff.status,handoff.payload);
+    }
     if (action === "master001_review_status" || action === "master001_review_draft") {
       const { handleMaster001CabinetAction } = await import("../_shared/master001-cabinet.js");
       return handleMaster001CabinetAction(body,result);

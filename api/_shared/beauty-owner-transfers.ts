@@ -66,7 +66,13 @@ export async function decideBeautyOwnerTransfer(
     p_decision: normalizedDecision,
     p_superadmin_user_key: authorization.userKey,
   }).single<DecisionRow>();
-  if (result.error || !result.data) throw result.error || new Error("beauty_owner_transfer_decision_failed");
+  if (result.error) {
+    const reason=result.error.message||"";
+    const blocked = reason.includes("master001_handoff_privacy_conflict") ? "private_activity_exists" : reason.includes("master001_handoff_conflict") ? "owner_changed" : reason.includes("master001_handoff_candidate_unavailable") ? "candidate_unavailable" : null;
+    if (blocked) return {status:409,payload:{beautyOwnerTransferDecision:{status:blocked,profileId:null,previousOwnerUserKey:null,currentOwnerUserKey:null}}};
+    throw result.error;
+  }
+  if (!result.data) throw new Error("beauty_owner_transfer_decision_failed");
   const row = result.data;
   const ok = row.status === "approved" || row.status === "rejected";
   return {
