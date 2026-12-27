@@ -12,7 +12,8 @@ describe("Services For You mobile orientation", () => {
     expect(css).toContain("scroll-snap-type: x mandatory");
     expect(css).toContain(".services-for-you-view .service-activity-card");
     expect(css).toContain("flex: 0 0 min(92vw, 420px) !important");
-    expect(css).toContain("min-height: clamp(440px, 112vw, 500px) !important");
+    expect(css).toContain("min-height: 0 !important");
+    expect(css).toContain("height: min(calc(min(92vw, 420px) * 16 / 9), 780px) !important");
     expect(css).not.toContain(".services-catalog-view");
     expect(css).not.toContain(".activity-stack");
   });
