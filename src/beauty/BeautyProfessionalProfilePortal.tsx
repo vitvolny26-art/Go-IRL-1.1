@@ -414,7 +414,7 @@ export function BeautyProfessionalProfileContent({
   const workPortfolio = professional.portfolio.filter((item) => item.id !== beautyProfessionalPhotoPortfolioId);
   const showPortfolio = workPortfolio.length > 0;
   const openPriceList = onPriceListClick || (() => triggerCardAction(".services-professional-actions .secondary"));
-  const heroArtwork = artwork?.sheet;
+  const heroArtwork = artwork?.sheet;\n  const profilePortrait = professionalPhoto?.imageUrl || artwork?.icon;
 
   return (
     <div className={backdropClassName + (standalone ? " beauty-pro-profile-backdrop--page" : "")} onPointerDown={standalone ? undefined : onClose}>
@@ -436,7 +436,7 @@ export function BeautyProfessionalProfileContent({
                 aria-label={professionalPhoto.alt || professional.displayName}
                 onClick={() => setSelectedImage({ url: professionalPhoto.imageUrl, alt: professionalPhoto.alt || professional.displayName })}
               >
-                <img src={professionalPhoto.imageUrl} alt={professionalPhoto.alt || professional.displayName} loading="lazy" decoding="async" />
+                <img src={profilePortrait} alt={professionalPhoto?.alt || professional.displayName} loading="lazy" decoding="async" />
               </button>}
               {standalone && profileProfession === "massage" && !professionalPhoto && artwork?.card &&
                 <img className="beauty-pro-profile-category-cover" src={artwork.card} alt="" aria-hidden="true" decoding="async" />}
