@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createMasters002ZohoState, exchangeMasters002ZohoCode, revokeMasters002ZohoToken, verifyMasters002ZohoState } from "./masters002-zoho-oauth";
+import { createMasters002ZohoState, exchangeMasters002ZohoCode, handleMasters002ZohoCallback, revokeMasters002ZohoToken, verifyMasters002ZohoState } from "./masters002-zoho-oauth";
 
 describe("MASTERS002B server Zoho OAuth", () => {
   it("exchanges a code without exposing secrets in the result", async () => {
@@ -24,5 +24,13 @@ describe("MASTERS002B server Zoho OAuth", () => {
     await expect(verifyMasters002ZohoState({ state, masterKey: "master-1", secret: "state-secret", now: 1200 })).resolves.toBe(true);
     await expect(verifyMasters002ZohoState({ state, masterKey: "master-2", secret: "state-secret", now: 1200 })).resolves.toBe(false);
     await expect(verifyMasters002ZohoState({ state, masterKey: "master-1", secret: "state-secret", now: 1701 })).resolves.toBe(false);
+  });
+
+  it("persists tokens only through the server-side store", async () => {
+    const state = await createMasters002ZohoState({ masterKey: "master-1", secret: "state-secret", now: 1000, nonce: "nonce-1" });
+    const save = vi.fn(async ({ token }: { masterKey: string; token: { accessToken: string } }) => { expect(token.accessToken).toBe("access-token-123456"); return { organizationId: "org-1" }; });
+    const result = await handleMasters002ZohoCallback({ code: "code", state, masterKey: "master-1", stateSecret: "state-secret", tokenEndpoint: "https://accounts.zoho.eu/oauth/v2/token", clientId: "client", clientSecret: "secret", redirectUri: "https://go-irl.fun/masters/zoho/callback", store: { save }, now: 1000, fetchImpl: async () => new Response(JSON.stringify({ access_token: "access-token-123456" }), { status: 200 }) });
+    expect(result).toEqual({ connected: true, organizationId: "org-1" });
+    expect(save).toHaveBeenCalledOnce();
   });
 });
