@@ -499,3 +499,30 @@ html.go-irl-guest-app .app:has([data-public-master]) {
   .beauty-pro-profile-portrait-fallback { display: none; }
 }
 html[data-go-irl-client="web"] .beauty-pro-profile-portrait-fallback { display: none; }
+
+
+/* Shared mobile master identity: same rectangular portrait and name treatment for all professions. */
+@media (max-width: 959px) {
+  html:not([data-go-irl-client="web"]) .beauty-pro-profile-shell .beauty-pro-profile-hero-copy h1 {
+    font-size: clamp(36px, 9.5vw, 52px) !important;
+    line-height: 1.08 !important;
+    font-weight: 800 !important;
+    letter-spacing: -.035em !important;
+    font-family: inherit !important;
+    font-style: normal !important;
+  }
+  html:not([data-go-irl-client="web"]) .beauty-pro-profile-shell .beauty-pro-profile-hero-copy .beauty-pro-profile-portrait-fallback {
+    width: 100% !important;
+    max-width: none !important;
+    height: 100% !important;
+    aspect-ratio: 3 / 4 !important;
+    border-radius: 22px !important;
+  }
+  html:not([data-go-irl-client="web"]) .beauty-pro-profile-shell .beauty-pro-profile-hero-copy .beauty-pro-profile-portrait-fallback img {
+    object-fit: cover !important;
+  }
+  html:not([data-go-irl-client="web"]) .beauty-pro-profile-shell .beauty-pro-profile-hero-copy .beauty-pro-profile-professional-photo {
+    border-radius: 22px !important;
+    overflow: hidden !important;
+  }
+}
