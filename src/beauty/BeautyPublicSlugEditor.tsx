@@ -61,7 +61,7 @@ export function BeautyPublicSlugEditor() {
   const telegramUrl = useMemo(() => {
     const bot = String(import.meta.env.VITE_GO_IRL_BOT_USERNAME || "GOirl_bot").replace(/^@/, "");
     const app = String(import.meta.env.VITE_GO_IRL_APP_NAME || "").replace(/^\/+|\/+$/g, "");
-    const profession = resolveBeautyProfessionId(workspace || undefined);
+    const profession = workspace ? resolveBeautyProfessionId(workspace) : null;
     const slug = beautySlugFromPublicLink(workspace?.publicLink || "").replace(/^beauty-/, "");
     const start = profession && slug ? buildTelegramMasterInviteStartParam(profession as "massage" | "barber" | "hairdresser" | "nails", slug) : "";
     return start && bot ? `https://t.me/${bot}${app ? `/${app}` : ""}?startapp=${encodeURIComponent(start)}` : null;
