@@ -674,12 +674,14 @@ actualServe(async (request) => {
   if (serviceRoleAuthorized && request.method === "POST") {
     const clone = request.clone();
     try {
-      const body = await clone.json() as { action?: string; limit?: number; userKeys?: unknown };
+      const body = await clone.json() as { action?: string; limit?: number; dry_run?: boolean; userKeys?: unknown };
       if (body.action === "maintain_city_poster_publications") {
         const supabase = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false } });
         const telegram = <T>(method: string, payload: TelegramRequestBody = {}) => telegramApi<T>(botToken, method, payload);
-        const publishResult = await publishDueCityPosterEvents({ supabase, telegramApi: telegram, limit: Number.isInteger(body.limit) ? Math.max(1, Math.min(Number(body.limit), 200)) : 50 });
-        const expiryResult = await maintainExpiredCityPosterPublications({ supabase, telegramApi: telegram, limit: Number.isInteger(body.limit) ? Math.max(1, Math.min(Number(body.limit), 200)) : 100 });
+        const publishResult = body.dry_run === true
+          ? { checked: 0, published: 0, reused: 0, skipped: 0, failed: 0, dryRun: true }
+          : await publishDueCityPosterEvents({ supabase, telegramApi: telegram, limit: Number.isInteger(body.limit) ? Math.max(1, Math.min(Number(body.limit), 200)) : 50 });
+        const expiryResult = await maintainExpiredCityPosterPublications({ supabase, telegramApi: telegram, limit: Number.isInteger(body.limit) ? Math.max(1, Math.min(Number(body.limit), 200)) : 100, dryRun: body.dry_run === true });
         return new Response(JSON.stringify({ ok: true, cityPosterMaintenance: { publish: publishResult, expiry: expiryResult } }), { status: 200, headers: { ...corsResponseHeaders(request), "Content-Type": "application/json; charset=utf-8" } });
       }
       if (body.action === "repair_telegram_webhook") {
