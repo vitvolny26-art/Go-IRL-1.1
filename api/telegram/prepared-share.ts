@@ -39,7 +39,8 @@ type PreparedShareKind = "event" | "beauty" | "city-posters";
 type PreparedShareBody = {
   initData?: unknown;
   eventId?: unknown;
-  slug?: unknown;\n  profession?: unknown;
+  slug?: unknown;
+  profession?: unknown;
   language?: unknown;
   date?: unknown;
   time?: unknown;
