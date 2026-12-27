@@ -12,7 +12,6 @@
     min-height: 0 !important;
     height: min(calc(min(92vw, 420px) * 16 / 9), 780px) !important;
     max-height: 780px !important;
-    aspect-ratio: 9 / 16 !important;
     scroll-snap-align: start !important;
   }
 }
