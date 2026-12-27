@@ -38,7 +38,7 @@ describe("WEB001-D3-R1 desktop Services density", () => {
   });
 
   it("matches the Services For You card height to the Activities For You contract", () => {
-    expect(responsiveShellCss).toContain(`html[data-go-irl-client="web"] .services-for-you-view .service-activity-card {\n    min-height: clamp(470px,132vw,585px);\n  }`);
+    expect(responsiveShellCss).toContain(`html[data-go-irl-client="web"] .services-for-you-view .service-activity-card {\n    min-height: 0;\n    height: min(calc(100% * 16 / 9), 780px);\n    max-height: 780px;\n  }`);
   });
 
   it("keeps the opened professional detail in a desktop-only two-column shell", () => {
