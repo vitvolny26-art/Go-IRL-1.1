@@ -414,7 +414,8 @@ export function BeautyProfessionalProfileContent({
   const workPortfolio = professional.portfolio.filter((item) => item.id !== beautyProfessionalPhotoPortfolioId);
   const showPortfolio = workPortfolio.length > 0;
   const openPriceList = onPriceListClick || (() => triggerCardAction(".services-professional-actions .secondary"));
-  const heroArtwork = artwork?.sheet;\n  const profilePortrait = professionalPhoto?.imageUrl || artwork?.icon;
+  const heroArtwork = artwork?.sheet;
+  const profilePortrait = professionalPhoto?.imageUrl || artwork?.icon;
 
   return (
     <div className={backdropClassName + (standalone ? " beauty-pro-profile-backdrop--page" : "")} onPointerDown={standalone ? undefined : onClose}>
