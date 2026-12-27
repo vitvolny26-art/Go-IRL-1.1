@@ -3,14 +3,14 @@ import { buildTelegramBeautyShareStartParam } from "../../src/beauty/beautyPubli
 import type { BeautyShareLanguage, TelegramBeautyCardInput } from "./telegram-event-card.js";
 import { readEnv } from "./env.js";
 
-const BEAUTY_SLUG_PATTERN = /^beauty-[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const BEAUTY_SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{1,46}[a-z0-9])?$/;
 const beautyShareCardBucket = "beauty-share-cards";
 const beautyGeneratedArtworkPattern = /^(.*\/beauty-share-card\/generated\/[^/]+\/telegram\/)(?:ru|uk|cs|en|pl|sk)\.jpg$/;
 
 export const isBeautyShareSlug = (value: unknown): value is string => {
   if (typeof value !== "string") return false;
   const slug = value.trim().toLowerCase();
-  return slug.length >= 10 && slug.length <= 48 && BEAUTY_SLUG_PATTERN.test(slug);
+  return slug.length >= 3 && slug.length <= 48 && BEAUTY_SLUG_PATTERN.test(slug);
 };
 
 export const isShareLanguage = (value: unknown): value is BeautyShareLanguage =>

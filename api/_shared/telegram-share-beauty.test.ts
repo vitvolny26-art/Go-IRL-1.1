@@ -12,7 +12,7 @@ describe("Beauty Telegram share", () => {
   it("accepts legacy and editable namespaced English slugs", () => {
     expect(isBeautyShareSlug("beauty-06b9689e8b1ee69a")).toBe(true);
     expect(isBeautyShareSlug("beauty-test-studio")).toBe(true);
-    expect(isBeautyShareSlug("test-studio")).toBe(false);
+    expect(isBeautyShareSlug("test-studio")).toBe(true);
     expect(isBeautyShareSlug("Beauty Test Studio")).toBe(false);
   });
 

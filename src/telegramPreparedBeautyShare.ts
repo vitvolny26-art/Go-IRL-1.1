@@ -1,9 +1,9 @@
-import { isValidBeautyPublicSlug } from "./beauty/beautyPublicSlug";
+import { isValidBeautyPublicSlug, isValidMasterPublicSlug } from "./beauty/beautyPublicSlug";
 import { getTelegramInitData, getTelegramWebApp } from "./telegram";
 import type { Language } from "./types";
 import type { PreparedTelegramShareResult } from "./telegramPreparedShare";
 
-export const preparedTelegramBeautyShareEndpoint = "https://go-irl-1-1.vercel.app/api/telegram/prepared-beauty-share";
+export const preparedTelegramBeautyShareEndpoint = "https://go-irl.fun/api/telegram/prepared-beauty-share";
 
 const beautySlugFromUrl = (value: string) => {
   try {
@@ -11,9 +11,10 @@ const beautySlugFromUrl = (value: string) => {
       ? "https://go-irl-1-0.vercel.app"
       : window.location.origin;
     const pathname = new URL(value, origin).pathname;
+    const isMasterRoute = /^\/master(?:\/|$)/i.test(pathname);
     const match = pathname.match(/^\/(?:beauty|master)(?:\/[^/?#]+)?\/([^/?#]+)\/?$/i);
     const slug = String(match?.[1] ? decodeURIComponent(match[1]) : "").trim().toLowerCase();
-    return isValidBeautyPublicSlug(slug) ? slug : "";
+    return isValidBeautyPublicSlug(slug) || (isMasterRoute && isValidMasterPublicSlug(slug)) ? slug : "";
   } catch {
     return "";
   }

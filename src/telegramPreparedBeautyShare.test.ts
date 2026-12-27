@@ -3,7 +3,7 @@ import { canPrepareBeautyTelegramShare, preparedTelegramBeautyShareEndpoint } fr
 
 describe("Beauty prepared Telegram share", () => {
   it("uses the same explicit Vercel transport pattern as Activity prepared share", () => {
-    expect(preparedTelegramBeautyShareEndpoint).toBe("https://go-irl-1-1.vercel.app/api/telegram/prepared-beauty-share");
+    expect(preparedTelegramBeautyShareEndpoint).toBe("https://go-irl.fun/api/telegram/prepared-beauty-share");
   });
 
   it("recognizes legacy and editable published Beauty links", () => {
