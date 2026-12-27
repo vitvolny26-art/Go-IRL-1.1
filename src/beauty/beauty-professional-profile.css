@@ -190,3 +190,39 @@
     grid-row:4!important;
   }
 }
+
+/* MASTERS000D compact mini-app identity block: portrait/logo left, identity and address right. */
+@media (max-width:959px){
+  html:not([data-go-irl-client="web"]) .beauty-pro-profile-hero-copy{
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;
+    grid-template-rows:auto auto auto!important;
+    column-gap:16px!important;
+    align-items:center!important;
+  }
+  html:not([data-go-irl-client="web"]) .beauty-pro-profile-hero-copy h1{
+    grid-column:2!important;
+    grid-row:1!important;
+    width:auto!important;
+    margin:0!important;
+    text-align:left!important;
+  }
+  html:not([data-go-irl-client="web"]) .beauty-pro-profile-hero-copy>p{
+    grid-column:2!important;
+    grid-row:2!important;
+    align-self:start!important;
+    margin:0!important;
+    text-align:left!important;
+  }
+  html:not([data-go-irl-client="web"]) .beauty-pro-profile-hero-copy .beauty-pro-profile-professional-photo{
+    grid-column:1!important;
+    grid-row:1 / span 3!important;
+    align-self:start!important;
+    height:clamp(220px,58vw,300px)!important;
+  }
+  html:not([data-go-irl-client="web"]) .beauty-pro-profile-hero-copy>button:not(.beauty-pro-profile-professional-photo){
+    grid-column:2!important;
+    grid-row:3!important;
+    align-self:start!important;
+    margin:12px 0 0!important;
+  }
+}
