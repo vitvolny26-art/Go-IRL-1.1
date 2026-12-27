@@ -1,6 +1,7 @@
 const beautySlugPattern = /^beauty-[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const masterSlugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const telegramBeautyMessageStartParamSuffix = "__tgmsg";
+export type MasterProfessionRoute = "massage" | "barber" | "hairdresser" | "nails";
 
 export type BeautyStartAttribution = {
   source?: "telegram";
@@ -60,6 +61,18 @@ export const parseBeautyStartAttribution = (
 export const buildBeautyPublicLink = (slug: string) => {
   const normalized = normalizeBeautyPublicSlug(slug);
   return isValidBeautyPublicSlug(normalized) ? `/beauty/${encodeURIComponent(normalized)}` : "/beauty";
+};
+
+export const normalizeMasterSlug = (value: string) => value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48);
+
+export const buildMasterPublicLink = (profession: MasterProfessionRoute, slug: string) => {
+  const normalized = normalizeMasterSlug(slug);
+  return isValidMasterPublicSlug(normalized) ? `/master/${profession}/${encodeURIComponent(normalized)}` : "/master";
+};
+
+export const buildTelegramMasterInviteStartParam = (profession: MasterProfessionRoute, slug: string) => {
+  const normalized = normalizeMasterSlug(slug);
+  return isValidMasterPublicSlug(normalized) ? `${profession}-${normalized}` : "";
 };
 
 const buildTelegramBeautyUrl = (

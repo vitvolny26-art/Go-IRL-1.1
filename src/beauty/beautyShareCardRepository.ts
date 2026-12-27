@@ -1,5 +1,6 @@
 import {
   getCurrentAuthIdentity,
+  getCurrentUserKey,
   getCurrentUserRole,
   initializeTrustedAuth,
   isBrowserMockMode,
@@ -122,7 +123,10 @@ export const saveRemoteBeautyShareCard = async (workspace: BeautyWorkspace, scop
   assertBeautyWorkspaceScope(scope);
   if (!trusted) return;
   const state = stateFor(scope);
-  const userKey = getUserKey(); const prefix = `${userKey}/beauty-share-card`; const card = workspace.shareCard;
+  const sessionUserKey = getCurrentUserKey();
+  const userKey = getUserKey();
+  if (!userKey || userKey === "unauthenticated" || sessionUserKey !== userKey) throw new Error("beauty_share_owner_identity_mismatch");
+  const prefix = `${userKey}/beauty-share-card`; const card = workspace.shareCard;
   const serviceIdentitySource = card.serviceIds.length > 0 ? await loadBeautyServiceIdentitySource(scope) : null;
   assertBeautyWorkspaceScope(scope);
   const serviceIds = resolveBeautyShareCardServiceIdsForPersistence(card.serviceIds, serviceIdentitySource);

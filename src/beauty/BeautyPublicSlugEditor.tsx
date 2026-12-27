@@ -3,13 +3,14 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Check, Link2, Save } from "lucide-react";
 import {
   beautySlugFromPublicLink,
-  buildTelegramBeautyInviteUrl,
+  buildTelegramMasterInviteStartParam,
   isValidBeautyPublicSlug,
   normalizeBeautyPublicSlug,
 } from "./beautyPublicSlug";
 import { readBeautyLanguage } from "./beautyI18n";
 import { loadBeautyWorkspace, updateBeautyPublicSlug } from "./beautyWorkspaceStorage";
 import type { BeautyWorkspace } from "./beautySetupModel";
+import { resolveBeautyProfessionId } from "./beautyProfessionRegistry";
 import "./beauty-public-slug.css";
 
 const copy = {
@@ -56,11 +57,14 @@ export function BeautyPublicSlugEditor() {
   }, []);
 
   const normalized = normalizeBeautyPublicSlug(draft);
-  const telegramUrl = useMemo(() => buildTelegramBeautyInviteUrl(
-    beautySlugFromPublicLink(workspace?.publicLink || ""),
-    String(import.meta.env.VITE_GO_IRL_BOT_USERNAME || "GOirl_bot"),
-    String(import.meta.env.VITE_GO_IRL_APP_NAME || ""),
-  ), [workspace?.publicLink]);
+  const telegramUrl = useMemo(() => {
+    const bot = String(import.meta.env.VITE_GO_IRL_BOT_USERNAME || "GOirl_bot").replace(/^@/, "");
+    const app = String(import.meta.env.VITE_GO_IRL_APP_NAME || "").replace(/^\/+|\/+$/g, "");
+    const profession = workspace ? resolveBeautyProfessionId(workspace) : null;
+    const slug = beautySlugFromPublicLink(workspace?.publicLink || "").replace(/^beauty-/, "");
+    const start = profession && slug ? buildTelegramMasterInviteStartParam(profession as "massage" | "barber" | "hairdresser" | "nails", slug) : "";
+    return start && bot ? `https://t.me/${bot}${app ? `/${app}` : ""}?startapp=${encodeURIComponent(start)}` : null;
+  }, [workspace]);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
