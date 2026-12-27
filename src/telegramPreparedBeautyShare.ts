@@ -11,7 +11,7 @@ const beautySlugFromUrl = (value: string) => {
       ? "https://go-irl-1-0.vercel.app"
       : window.location.origin;
     const pathname = new URL(value, origin).pathname;
-    const match = pathname.match(/^\/beauty\/([^/?#]+)\/?$/i);
+    const match = pathname.match(/^\/(?:beauty|master)(?:\/[^/?#]+)?\/([^/?#]+)\/?$/i);
     const slug = String(match?.[1] ? decodeURIComponent(match[1]) : "").trim().toLowerCase();
     return isValidBeautyPublicSlug(slug) ? slug : "";
   } catch {

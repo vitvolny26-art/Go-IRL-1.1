@@ -119,6 +119,11 @@ export function ServicesForYouView({ language, selectedCityId }: { language: Lan
       ...normalRows.filter((professional) => professional.profileId !== focusedProfessional.profileId),
     ];
   }, [baseInterestMatches, focusedProfessional, professionals]);
+  const interestProfileIds = useMemo(() => new Set(interestSectionProfessionals.map((item) => item.profileId)), [interestSectionProfessionals]);
+  const nearbyOnlyProfessionals = useMemo(
+    () => professionals.filter((item) => !interestProfileIds.has(item.profileId)).slice(0, 8),
+    [interestProfileIds, professionals],
+  );
   const labels = language === "ru"
     ? { search: "Найти мастера или услугу", filters: "Быстрые фильтры", matched: "Подходит вам", interests: "По вашим интересам", nearest: "Ближайшие мастера", newest: "Новые мастера", nearMe: "Рядом со мной", location: "Включить геолокацию", blocked: "Не удалось получить геолокацию" }
     : language === "uk"
@@ -126,7 +131,6 @@ export function ServicesForYouView({ language, selectedCityId }: { language: Lan
       : language === "cs"
         ? { search: "Najít profesionála nebo službu", filters: "Rychlé filtry", matched: "Pro vás", interests: "Podle vašich zájmů", nearest: "Nejbližší profesionálové", newest: "Noví profesionálové", nearMe: "V mém okolí", location: "Povolit polohu", blocked: "Polohu se nepodařilo získat" }
         : { search: "Find a professional or service", filters: "Quick filters", matched: "Matched for you", interests: "Based on your interests", nearest: "Nearest professionals", newest: "New professionals", nearMe: "Near me", location: "Enable location", blocked: "Location is unavailable" };
-  const newest = [...professionals].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 8);
 
   useEffect(() => {
     if (!targetSlug) return undefined;
@@ -177,10 +181,8 @@ export function ServicesForYouView({ language, selectedCityId }: { language: Lan
   return <section className="page-section services-client-view services-for-you-view discover-page">
     <div className="page-title"><Sparkles /><div><h1>{text.forYou}</h1><p>{text.forYouHint}</p></div></div>
     {state !== "ready" ? <ProfessionalCards professionals={[]} state={state} empty={text.empty} loading={text.loading} error={text.error} language={language} /> : <>
-      <div className="services-for-you-card-artwork-alt"><ProfessionalSection title={labels.interests} professionals={interestSectionProfessionals} language={language} artworkVariant="sheet" /></div>
-      <ProfessionalSection title={labels.nearest} professionals={professionals.slice(0, 8)} language={language} artworkVariant="sheet" />
-      <ProfessionalSection title={labels.newest} professionals={newest} language={language} artworkVariant="sheet" />
-      <section className="discover-section"><div className="section-title discover-section-title"><MapPin /><h2>{labels.nearMe}</h2>{locationState === "idle" && <button onClick={enableLocation} type="button">{labels.location}</button>}</div>{locationState === "blocked" && <div className="nearby-note">{labels.blocked}</div>}{locationState === "ready" && <ProfessionalCards professionals={professionals.slice(0, 8)} state="ready" empty={text.empty} loading={text.loading} error={text.error} language={language} artworkVariant="sheet" />}</section>
+      <ProfessionalSection title={labels.interests} professionals={interestSectionProfessionals} language={language} artworkVariant="share" />
+      {nearbyOnlyProfessionals.length > 0 && <section className="discover-section"><div className="section-title discover-section-title"><MapPin /><h2>{labels.nearMe}</h2>{locationState === "idle" && <button onClick={enableLocation} type="button">{labels.location}</button>}</div>{locationState === "blocked" && <div className="nearby-note">{labels.blocked}</div>}{locationState === "ready" && <ProfessionalCards professionals={nearbyOnlyProfessionals} state="ready" empty={text.empty} loading={text.loading} error={text.error} language={language} artworkVariant="share" />}</section>}
     </>}
   </section>;
 }
