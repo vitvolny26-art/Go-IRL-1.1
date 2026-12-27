@@ -15,10 +15,10 @@ export const loadMasters002Dispatches = async (
       clientId: row.clientId ?? row.client_id,
       masterId: row.masterId ?? row.master_id,
       serviceId: row.serviceId ?? row.service_id,
-      startsAtUtc: row.startsAtUtc ?? row.starts_at_utc,
-      endsAtUtc: row.endsAtUtc ?? row.ends_at_utc,
+      startsAtUtc: row.startsAtUtc ?? row.starts_at_utc ?? row.starts_at,
+      endsAtUtc: row.endsAtUtc ?? row.ends_at_utc ?? row.ends_at,
       status: row.status,
-      updatedAtUtc: row.updatedAtUtc ?? row.updated_at_utc,
+      updatedAtUtc: row.updatedAtUtc ?? row.updated_at_utc ?? row.updated_at,
     });
   });
 };

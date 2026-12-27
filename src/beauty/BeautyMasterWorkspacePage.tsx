@@ -24,6 +24,7 @@ import { clearBeautyWorkspaceDraft, hasBeautyWorkspaceDraft, loadBeautyWorkspace
 import { getBeautyWorkspaceServerProfession } from "./beautyWorkspaceRepository";
 import { canShowBeautyWorkspaceEntry } from "./servicesRoleNavigation";
 import { Masters002MyClientsPanel } from "../masters002/Masters002MyClientsPanel";
+import { Masters002PrivateInbox } from "../masters002/Masters002PrivateInbox";
 import { Masters002MyBookingsPanel } from "../masters002/Masters002MyBookingsPanel";
 import "./beauty-setup.css";
 import "./beauty-multilingual-editor.css";
@@ -284,6 +285,7 @@ function BeautyMasterWorkspaceContent({ scope }: { scope: BeautyWorkspaceScope }
         <div className="beauty-workspace-main-column">
         <Masters002MyClientsPanel scope={scope} />
         <Masters002MyBookingsPanel scope={scope} />
+        <Masters002PrivateInbox scope={scope} />
         <BeautyPilotWorkspace
           scope={scope}
           setup={workspace}

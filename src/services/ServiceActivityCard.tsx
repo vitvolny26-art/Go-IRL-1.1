@@ -1,3 +1,4 @@
+import { handoffFile, makePrivateHandoff, type PrivateHandoff } from "../masters002/privateHandoff";
 import { formatServicePrice, serviceQuoteCopy } from "./serviceQuotePricing";
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -203,6 +204,7 @@ export function ServiceActivityCard({ professional: initialProfessional, service
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [bookingOpen, setBookingOpen] = useState(false);
   const [bookingSent, setBookingSent] = useState(false);
+  const [privateHandoff, setPrivateHandoff] = useState<PrivateHandoff | null>(null);
   const [bookingSubmitting, setBookingSubmitting] = useState(false);
   const [bookingError, setBookingError] = useState("");
   const [slotsOpen, setSlotsOpen] = useState(false);
@@ -319,12 +321,13 @@ export function ServiceActivityCard({ professional: initialProfessional, service
   const slotSummary = availability?.source === "server" && availabilityMonth === cardDate.slice(0, 7)
     ? String(cardSlots.length)
     : serverOnly ? "—" : `${occupiedCount}/${defaultSlots.length}`;
-  const bookingFormValid = Boolean(time && bookingName.trim() && bookingContact.trim() && !bookingSubmitting);
+  const bookingFormValid = Boolean(time && bookingName.trim() && bookingName.trim().length <= 160 && bookingContact.trim() && bookingContact.trim().length <= 250 && !bookingSubmitting);
 
   useEffect(() => {
     setBookingDate(cardDate);
     setCalendarMonth(cardDate.slice(0, 7));
     setBookingSent(false);
+    setPrivateHandoff(null);
     setBookingError("");
     setSlotsOpen(false);
     setCompactCalendarOpen(false);
@@ -347,6 +350,7 @@ export function ServiceActivityCard({ professional: initialProfessional, service
 
   const resetBookingAttempt = () => {
     setBookingSent(false);
+    setPrivateHandoff(null);
     setBookingError("");
     setIdempotencyKey(createServiceBookingIdempotencyKey());
   };
@@ -469,6 +473,7 @@ export function ServiceActivityCard({ professional: initialProfessional, service
         idempotencyKey,
       }, serverOnly ? { browserMock: false, initializeAuth: undefined } : {});
       if (["created", "existing", "local_created"].includes(result.result) && (!serverOnly || result.result !== "local_created")) {
+        if (result.source === "server" && result.bookingId) setPrivateHandoff(makePrivateHandoff({bookingId:result.bookingId,masterId:professional.profileId,fullName:bookingName,contact:bookingContact,contactBeforeConfirmation}));
         setBookingSent(true);
       } else {
         setBookingError(bookingResultMessage(result.result));
@@ -482,6 +487,14 @@ export function ServiceActivityCard({ professional: initialProfessional, service
     }
   };
 
+  const sharePrivateCard = async () => {
+    if (!privateHandoff) return;
+    const file = handoffFile(privateHandoff);
+    try {
+      if (navigator.canShare?.({files:[file]})) await navigator.share({files:[file]});
+      else { const url=URL.createObjectURL(file); const link=document.createElement("a"); link.href=url; link.download=file.name; link.click(); setTimeout(()=>URL.revokeObjectURL(url),1000); }
+    } catch { /* Cancelled system share is not a delivery receipt. */ }
+  };
   const selectService = (item: ServicesProfessional) => {
     setSelectedServiceKey(serviceKey(item));
     setServicesOpen(false);
@@ -517,8 +530,8 @@ export function ServiceActivityCard({ professional: initialProfessional, service
       </button>
       {professional.priceKind === "from" && <p className="service-booking-empty">{serviceQuoteCopy(language).note}</p>}
       <div className="service-booking-contact-grid">
-        <label><span>{labels.name} *</span><input required value={bookingName} onChange={(event) => { setBookingName(event.target.value); resetBookingAttempt(); }} placeholder={labels.required} /></label>
-        <label><span>{labels.contact} *</span><input required value={bookingContact} onChange={(event) => { setBookingContact(event.target.value); resetBookingAttempt(); }} placeholder="Telegram / phone / email" /></label>
+        <label><span>{labels.name} *</span><input required maxLength={160} value={bookingName} onChange={(event) => { setBookingName(event.target.value); resetBookingAttempt(); }} placeholder={labels.required} /></label>
+        <label><span>{labels.contact} *</span><input required maxLength={250} value={bookingContact} onChange={(event) => { setBookingContact(event.target.value); resetBookingAttempt(); }} placeholder="Telegram / phone / email" /></label>
       </div>
       <label className="service-booking-contact-preference">
         <input type="checkbox" checked={contactBeforeConfirmation} onChange={(event) => { setContactBeforeConfirmation(event.target.checked); resetBookingAttempt(); }} />
@@ -558,7 +571,7 @@ export function ServiceActivityCard({ professional: initialProfessional, service
       </>}
       {waitlistActionError && <div className="service-booking-empty">{waitlistActionError}</div>}
       {bookingError && <div className="service-booking-empty">{bookingError}</div>}
-      {bookingSent ? <div className="service-booking-success"><Check />{labels.sent}</div> : <button className="service-sheet-book" type="button" onClick={() => void submitBooking()} disabled={!bookingFormValid || availabilityLoading || availabilityError}><CalendarPlus />{bookingSubmitting ? labels.sending : labels.send}</button>}
+      {bookingSent ? <div className="service-booking-success"><Check />{labels.sent}{privateHandoff&&<><p>Передайте карточку лично мастеру через свой мессенджер. До получения и подтверждения это только запрос.</p><button type="button" onClick={()=>void sharePrivateCard()}>Передать приватную карточку мастеру</button></>}</div> : <button className="service-sheet-book" type="button" onClick={() => void submitBooking()} disabled={!bookingFormValid || availabilityLoading || availabilityError}><CalendarPlus />{bookingSubmitting ? labels.sending : labels.send}</button>}
     </section>
   </div>, document.body) : null;
 
