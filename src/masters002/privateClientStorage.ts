@@ -1,0 +1,10 @@
+/** Browser-owned private client storage. No Supabase, server or AI imports. */
+export type Masters002DeliveryStatus="pending"|"delivered"|"accepted"|"declined"|"expired";
+export type Masters002BookingEnvelope=Readonly<{bookingId:string;clientId:string;masterId:string;serviceId:string;startsAtUtc:string;endsAtUtc:string;status:Masters002DeliveryStatus;keyVersion:string;}>;
+export type Masters002LocalCard=Readonly<{envelope:Masters002BookingEnvelope;encryptedCard:string;receivedAt:string;}>;
+const STORAGE_KEY="go-irl:masters002:private-client-cards:v1";
+const isEnvelope=(value:unknown):value is Masters002BookingEnvelope=>{if(!value||typeof value!=="object")return false;const c=value as Record<string,unknown>;return ["bookingId","clientId","masterId","serviceId","startsAtUtc","endsAtUtc","keyVersion"].every(k=>typeof c[k]==="string"&&c[k]);};
+export const isMasters002LocalCard=(value:unknown):value is Masters002LocalCard=>{if(!value||typeof value!=="object")return false;const c=value as Record<string,unknown>;return isEnvelope(c.envelope)&&typeof c.encryptedCard==="string"&&typeof c.receivedAt==="string";};
+export const createMasters002Envelope=(input:Omit<Masters002BookingEnvelope,"status">):Masters002BookingEnvelope=>({...input,status:"pending"});
+export const loadMasters002LocalCards=(storage:Pick<Storage,"getItem">=localStorage):Masters002LocalCard[]=>{try{const raw=storage.getItem(STORAGE_KEY);if(!raw)return[];const parsed:unknown=JSON.parse(raw);return Array.isArray(parsed)?parsed.filter(isMasters002LocalCard):[];}catch{return[];}};
+export const saveMasters002LocalCard=(card:Masters002LocalCard,storage:Pick<Storage,"getItem"|"setItem">=localStorage):void=>{if(!isMasters002LocalCard(card))throw new Error("masters002_invalid_local_card");const cards=loadMasters002LocalCards(storage).filter(item=>item.envelope.bookingId!==card.envelope.bookingId);storage.setItem(STORAGE_KEY,JSON.stringify([...cards,card]));};
