@@ -6,7 +6,7 @@ type LocalBooking = { id: string; service: string; startsAt: string; endsAt: str
 const key = (scope: BeautyWorkspaceScope) => `go-irl:masters002:local-bookings:v1:${scope.key}`;
 
 export function Masters002MyBookingsPanel({ scope }: { scope: BeautyWorkspaceScope }) {
-  const [manualBookings, setManualBookings] = useState<LocalBooking[]>(() => {
+  const [manualBookings] = useState<LocalBooking[]>(() => {
     try { const value: unknown = JSON.parse(localStorage.getItem(key(scope)) || "[]"); return Array.isArray(value) ? value : []; } catch { return []; }
   });
   const receivedBookings = loadMasters002LocalCards().filter((card) => card.envelope.masterId === scope.key).map((card) => ({ id: card.envelope.bookingId, service: card.envelope.serviceId, startsAt: card.envelope.startsAtUtc, endsAt: card.envelope.endsAtUtc, status: card.envelope.status }));
