@@ -269,4 +269,3 @@ export function ServicesClientProfileView({ language, selectedCityId }: { langua
   };
   return <section className="page-section services-client-view"><div className="page-title"><CircleUserRound /><div><h1>{text.profile}</h1><p>{city.name[language]}</p></div></div><form className="services-client-profile" onSubmit={submit}><label><span>{text.name}</span><input key={profile.name} name="name" defaultValue={profile.name} /></label><fieldset><legend>{text.preferences}</legend>{preferenceOptions.map((option) => <label key={option}><input type="checkbox" name="preferences" value={option} defaultChecked={profile.preferences.includes(option)} /><span>{option}</span></label>)}</fieldset>{profileError && <div role="alert">{text.saveError}</div>}<button type="submit" disabled={saving}><Save />{saved ? text.saved : text.save}</button></form></section>;
 }
-
