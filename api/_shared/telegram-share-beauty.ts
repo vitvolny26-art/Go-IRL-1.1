@@ -3,7 +3,7 @@ import { buildTelegramBeautyShareStartParam } from "../../src/beauty/beautyPubli
 import type { BeautyShareLanguage, TelegramBeautyCardInput } from "./telegram-event-card.js";
 import { readEnv } from "./env.js";
 
-const BEAUTY_SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{1,46}[a-z0-9])?$/;
+const BEAUTY_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const beautyShareCardBucket = "beauty-share-cards";
 const beautyGeneratedArtworkPattern = /^(.*\/beauty-share-card\/generated\/[^/]+\/telegram\/)(?:ru|uk|cs|en|pl|sk)\.jpg$/;
 
@@ -88,7 +88,6 @@ export type PublicBeautyRow = {
   service_name: string;
   duration_minutes: number;
   price_czk: number;
-  price_kind?: "fixed" | "from" | null;
   currency: string;
 };
 
@@ -115,11 +114,10 @@ export async function loadPublicBeautyRows(
   client: SupabaseClient,
   language: BeautyShareLanguage,
 ): Promise<PublicBeautyRow[]> {
-  let expanded = await client.rpc("go_irl_list_public_beauty_professionals_v4", {
+  const expanded = await client.rpc("go_irl_list_public_beauty_professionals_v3", {
     p_requested_city_id: "olomouc",
     p_language: language,
   });
-  if (expanded.error && isMissingRpc(expanded.error)) expanded = await client.rpc("go_irl_list_public_beauty_professionals_v3", { p_requested_city_id: "olomouc", p_language: language });
   let result = expanded;
   if (expanded.error && isMissingRpc(expanded.error)) {
     const localized = await client.rpc("go_irl_list_public_beauty_professionals_v2", {
@@ -200,7 +198,6 @@ export function buildTrustedBeautyCardFromRows<L extends BeautyShareLanguage>(
     .map((item) => ({
       name: localizeBeautyServiceName(item.service_name, language),
       priceCzk: item.price_czk,
-      ...(item.price_kind ? {priceKind:item.price_kind}:{}),
     }));
   const primaryService = services[0] || {
     name: localizeBeautyServiceName(row.service_name, language),
@@ -253,9 +250,20 @@ export async function loadTrustedTelegramBeautyCard<L extends BeautyShareLanguag
   selectedDate: unknown,
   _selectedTime: unknown,
   publicOrigin: string,
+  profession = "",
 ): Promise<(TelegramBeautyCardInput & { language: L }) | null> {
   void _selectedTime;
   const client = db();
+  if (profession && profession !== "beauty") {
+    const master = await client.rpc("go_irl_get_public_master", {
+      p_slug: slug,
+      p_profession: profession,
+      p_language: language,
+    });
+    if (master.error) throw master.error;
+    const rows = (master.data || []) as PublicBeautyRow[];
+    return buildTrustedBeautyCardFromRows(rows.filter((item) => item.slug === slug), slug, language, selectedDate, publicOrigin);
+  }
   const rows = await loadPublicBeautyRows(client, language);
   return buildTrustedBeautyCardFromRows(rows, slug, language, selectedDate, publicOrigin);
 }
