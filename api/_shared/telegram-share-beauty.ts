@@ -10,7 +10,7 @@ const beautyGeneratedArtworkPattern = /^(.*\/beauty-share-card\/generated\/[^/]+
 export const isBeautyShareSlug = (value: unknown): value is string => {
   if (typeof value !== "string") return false;
   const slug = value.trim().toLowerCase();
-  return slug.length >= 10 && slug.length <= 48 && BEAUTY_SLUG_PATTERN.test(slug);
+  return slug.length >= 3 && slug.length <= 48 && BEAUTY_SLUG_PATTERN.test(slug);
 };
 
 export const isShareLanguage = (value: unknown): value is BeautyShareLanguage =>
