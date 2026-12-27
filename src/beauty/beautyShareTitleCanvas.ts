@@ -44,7 +44,9 @@ export const drawBeautyShareTitle = async (
   context.save();
   context.font = `400 ${fontSize}px ${beautyShareTitleFontFamily}, ${beautyShareTitleFontFallback}`;
   context.textBaseline = "alphabetic";
-  context.fillStyle = "#fff";
+  context.fillStyle = /^#[0-9a-f]{6}$/iu.test(workspace.shareCard.textColor)
+    ? workspace.shareCard.textColor
+    : "#ffffff";
   context.fillText(title, 80, 150);
   context.restore();
 };

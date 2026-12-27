@@ -524,6 +524,19 @@ export function BeautyShareCardEditor({
               {workspace.shareCard.logoImageDataUrl && <button type="button" onClick={() => updateShareCard({ logoImageDataUrl: "", status: "updating", sourceFingerprint: "" })}>{text.reset}</button>}
             </div>
           </section>
+
+          <section>
+            <h3>Цвет имени и описания</h3>
+            <label className="beauty-share-card-color-control">
+              <span>Общий цвет текста</span>
+              <input
+                type="color"
+                value={/^#[0-9a-f]{6}$/iu.test(workspace.shareCard.textColor) ? workspace.shareCard.textColor : "#ffffff"}
+                onChange={(event) => updateShareCard({ textColor: event.target.value, status: "updating", sourceFingerprint: "", errorMessage: "" })}
+                aria-label="Цвет имени и описания"
+              />
+            </label>
+          </section>
         </div>
       </div>
 

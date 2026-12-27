@@ -1,4 +1,4 @@
-/* Beauty009-012: full-screen professional profile with profession-aware presentation. */
+/* MASTERS000C: saved 9:16 artwork is layer one; profile text is layer two. */
 .beauty-pro-profile-backdrop{
   align-items:stretch!important;
   padding:0!important;
@@ -14,13 +14,20 @@
   border-radius:0!important;
   background:
     linear-gradient(180deg,rgba(8,2,11,.22) 0%,rgba(10,3,13,.66) 36%,rgba(8,2,10,.88) 100%),
-    url('/services/sheets-9x16/s-01-manicure.webp') center top/cover no-repeat!important;
+    #08020a!important;
   box-shadow:none!important;
 }
 
 .beauty-pro-profile-shell button{
   background:transparent!important;
   box-shadow:none!important;
+}
+
+/* Viktor only: use the approved massage 9:16 artwork as the first layer. */
+[data-public-master="viktor"] .beauty-pro-profile-shell{
+  background:
+    linear-gradient(180deg,rgba(8,2,11,.22) 0%,rgba(10,3,13,.66) 36%,rgba(8,2,10,.88) 100%),
+    url('/services/viktor-approved-massage-9x16.webp') center top/cover no-repeat!important;
 }
 
 .beauty-pro-profile-close{
@@ -31,6 +38,8 @@
 }
 
 .beauty-pro-profile-hero{
+  position:relative!important;
+  z-index:1!important;
   display:block!important;
   min-height:0!important;
   overflow:visible!important;
@@ -47,6 +56,7 @@
 
 .beauty-pro-profile-hero-copy{
   position:relative!important;
+  z-index:3!important;
   display:grid!important;
   gap:5px!important;
   padding:0!important;
@@ -393,11 +403,11 @@ html.go-irl-guest-app .app:has([data-public-master]) {
   }
 }
 
-/* Viktor's approved photo replaces the generic massage sheet on his public page. */
+/* Viktor uses the existing approved massage 9:16 sheet; keep the artwork centered. */
 [data-public-master="viktor"] .beauty-pro-profile-shell--massage {
   background:
     linear-gradient(180deg,rgba(2,10,20,.18),rgba(2,10,20,.84)),
-    url('/services/viktor-approved-massage-9x16.webp') center top / cover no-repeat,
+    url('/services/sheets-9x16/s-03-massage.webp') center center / cover no-repeat,
     #07182b !important;
 }
 [data-public-master="viktor"] .beauty-pro-profile-hero > img {
@@ -408,7 +418,7 @@ html.go-irl-guest-app .app:has([data-public-master]) {
     background:
       linear-gradient(90deg,rgba(2,10,20,.18) 0%,rgba(2,10,20,.48) 45%,rgba(2,10,20,.79) 100%),
       linear-gradient(180deg,rgba(2,10,20,.08),rgba(2,10,20,.83)),
-      url('/services/viktor-approved-massage-9x16.webp') center center / cover no-repeat !important;
+      url('/services/sheets-9x16/s-03-massage.webp') center center / cover no-repeat !important;
   }
 }
 

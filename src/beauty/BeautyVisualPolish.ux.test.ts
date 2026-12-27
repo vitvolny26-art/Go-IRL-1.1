@@ -59,9 +59,9 @@ describe("WEB001 Beauty profile and share-card visual polish", () => {
     expect(shareCardTitleCanvasSource).toContain("return null;");
     expect(shareCardTitleCanvasSource).toContain('"GO IRL Beauty Script Web", "Great Vibes", cursive');
     expect(shareCardTitleCanvasSource).toContain('context.font = `400 ${fontSize}px ${beautyShareTitleFontFamily}, ${beautyShareTitleFontFallback}`');
-    expect(shareCardTitleCanvasSource).toContain('context.fillStyle = "#fff";');
+    expect(shareCardTitleCanvasSource).toContain('workspace.shareCard.textColor');
     expect(shareCardTitleCanvasSource).not.toContain("context.fillStyle = gradient;");
-    expect(shareCardSvgSource).toContain('data-beauty-premium-title="true" x="80" y="150" fill="#fff"');
+    expect(shareCardSvgSource).toContain('data-beauty-premium-title="true" x="80" y="150" fill="${textColor}"');
     expect(shareCardEditorSource).toContain("const beautyShareImageTimeoutMs = 4_000;");
     expect(shareCardEditorSource).toContain("beauty_share_image_load_timeout");
     expect(shareCardSocialAssetsSource).toContain("const beautySocialImageTimeoutMs = 4_000;");
