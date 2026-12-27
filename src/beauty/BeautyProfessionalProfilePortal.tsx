@@ -25,7 +25,7 @@ import { loadProfessionalDirectory, type ServicesProfessional } from "../service
 import { useAppStore } from "../store";
 import type { Language } from "../types";
 import { buildBeautyProfessionalProfileSummary, type BeautyProfessionalProfileSummary } from "./beautyProfessionalProfileModel";
-import { beautyProfessionalPhotoPortfolioId } from "./beautyProfessionalPhoto";
+import { beautyProfessionalPhotoPortfolioId, getBeautyWorkPortfolio } from "./beautyProfessionalPhoto";
 import "./beauty-professional-profile.css";
 import "./beauty-portfolio-rail.css";
 
@@ -411,7 +411,7 @@ export function BeautyProfessionalProfileContent({
   ].filter((item) => item.value.trim());
   const showAbout = Boolean(professional.description.trim() || details.length);
   const professionalPhoto = professional.portfolio.find((item) => item.id === beautyProfessionalPhotoPortfolioId) || null;
-  const showPortfolio = professional.portfolio.length > 0;
+  const workPortfolio = getBeautyWorkPortfolio(professional.portfolio);\n  const showPortfolio = workPortfolio.length > 0;
   const openPriceList = onPriceListClick || (() => triggerCardAction(".services-professional-actions .secondary"));
   const heroArtwork = artwork?.sheet;
 
@@ -479,7 +479,7 @@ export function BeautyProfessionalProfileContent({
           {showPortfolio && <section className="beauty-pro-profile-section">
           <div className="beauty-pro-profile-heading"><div><small>03</small><h2>{text.works}</h2></div><Sparkles /></div>
           <div className="beauty-pro-profile-portfolio-rail" aria-label={text.works}>
-            {professional.portfolio.map((item, index) => <button className={item.id === beautyProfessionalPhotoPortfolioId ? "beauty-pro-profile-portfolio-professional-photo" : undefined} type="button" key={item.id} onClick={() => setSelectedImage({ url: item.imageUrl, alt: item.alt })} data-portfolio-index={index + 1}><img src={item.imageUrl} alt={item.alt} loading="lazy" decoding="async" /></button>)}
+            {workPortfolio.map((item, index) => <button type="button" key={item.id} onClick={() => setSelectedImage({ url: item.imageUrl, alt: item.alt })} data-portfolio-index={index + 1}><img src={item.imageUrl} alt={item.alt} loading="lazy" decoding="async" /></button>)}
           </div>
           {professional.instagramUrl && <a className="beauty-pro-profile-instagram" href={professional.instagramUrl} target="_blank" rel="noreferrer"><ExternalLink />{text.moreInstagram}<ChevronRight /></a>}
         </section>}
