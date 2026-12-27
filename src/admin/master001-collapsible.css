@@ -1,0 +1,4 @@
+.admin-collapsible-section { border: 1px solid var(--border-color, #d1d5db); border-radius: 12px; overflow: hidden; margin-bottom: 12px; }
+.admin-collapsible-section > summary { cursor: pointer; padding: 14px 18px; font-weight: 650; list-style-position: inside; }
+.admin-collapsible-section[open] > summary { border-bottom: 1px solid var(--border-color, #d1d5db); }
+.admin-collapsible-section > .admin-login-card { border: 0; box-shadow: none; }
