@@ -5,8 +5,11 @@ import { beautyWorkspaceSupabase } from '../beauty/beautyWorkspaceSupabase';
 import { loadMasters002Dispatches } from './technicalDispatchRepository';
 import type { Masters002TechnicalBooking } from './technicalBookingContract';
 import { importPrivateHandoff, readPrivateHandoffs } from './privateHandoff';
+import { PrivateGoogleCalendarPanel } from './PrivateGoogleCalendarPanel';
+import type { BeautyService } from '../beauty/beautySetupModel';
+import type { Language } from '../types';
 
-export function Masters002PrivateInbox({scope}:{scope:BeautyWorkspaceScope}) {
+export function Masters002PrivateInbox({scope,services,language}:{scope:BeautyWorkspaceScope;services:readonly BeautyService[];language:Language}) {
   const [rows,setRows]=useState<Masters002TechnicalBooking[]>([]);
   const [cards,setCards]=useState(()=>readPrivateHandoffs(scope.key,localStorage));
   const [message,setMessage]=useState('');
@@ -30,5 +33,5 @@ export function Masters002PrivateInbox({scope}:{scope:BeautyWorkspaceScope}) {
       if(r.error)throw r.error;assertBeautyWorkspaceScope(scope);await refresh();setMessage('Статус записи обновлён.');
     }catch{setMessage('Не удалось изменить статус записи.');}
   }
-  return <section className="masters002-my-bookings"><h2>Входящие записи</h2><p>Клиент передаёт карточку напрямую. Импортируйте полученный файл; имя и контакт не отправляются в GO IRL.</p><button type="button" onClick={()=>void refresh().catch(()=>setMessage('Не удалось обновить записи.'))}>Обновить</button><label>Импортировать карточку клиента<input type="file" accept="application/json,.json" onChange={e=>{const file=e.currentTarget.files?.[0];e.currentTarget.value='';if(file)void receive(file)}}/></label>{message&&<p role="status">{message}</p>}<ul>{rows.map(row=>{const card=cards.find(c=>c.bookingId===row.bookingId&&c.masterId===row.masterId);return <li key={row.bookingId}><time>{new Date(row.startsAtUtc).toLocaleString()}</time> · {row.status}{card?<><strong>{card.fullName}</strong><p>{card.contact}</p>{card.contactBeforeConfirmation&&<p>Связаться до подтверждения</p>}</>:<p>Ожидается приватная карточка</p>}{row.status==='pending'&&<><button type="button" disabled={!card} onClick={()=>void transition(row.bookingId,'confirmed')}>Подтвердить</button><button type="button" onClick={()=>void transition(row.bookingId,'declined')}>Отклонить</button></>}</li>})}</ul></section>;
+  return <section className="masters002-my-bookings"><h2>Входящие записи</h2><p>Клиент передаёт карточку напрямую. Импортируйте полученный файл; имя и контакт не отправляются в GO IRL.</p><button type="button" onClick={()=>void refresh().catch(()=>setMessage('Не удалось обновить записи.'))}>Обновить</button><label>Импортировать карточку клиента<input type="file" accept="application/json,.json" onChange={e=>{const file=e.currentTarget.files?.[0];e.currentTarget.value='';if(file)void receive(file)}}/></label>{message&&<p role="status">{message}</p>}<ul>{rows.map(row=>{const card=cards.find(c=>c.bookingId===row.bookingId&&c.masterId===row.masterId);return <li key={row.bookingId}><time>{new Date(row.startsAtUtc).toLocaleString()}</time> · {row.status}{card?<><strong>{card.fullName}</strong><p>{card.contact}</p>{card.contactBeforeConfirmation&&<p>Связаться до подтверждения</p>}</>:<p>Ожидается приватная карточка</p>}{row.status==='pending'&&<><button type="button" disabled={!card} onClick={()=>void transition(row.bookingId,'confirmed')}>Подтвердить</button><button type="button" onClick={()=>void transition(row.bookingId,'declined')}>Отклонить</button></>}</li>})}</ul><PrivateGoogleCalendarPanel key={scope.generation} scope={scope} services={services} language={language} refresh={refresh}/></section>;
 }

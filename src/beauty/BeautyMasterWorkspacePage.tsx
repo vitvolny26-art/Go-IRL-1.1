@@ -11,7 +11,6 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useAppStore } from "../store";
 import type { Language } from "../types";
 import { BeautyPilotWorkspace } from "./BeautyPilotWorkspace";
-import { BeautyGoogleCalendarLifecycle } from "./BeautyGoogleCalendarSync";
 import { BeautyWorkspaceContentEditor } from "./BeautyWorkspaceContentEditor";
 import { MasterSocialLaunchPanel } from "./MasterSocialLaunchPanel";
 import { BeautyWorkspaceSettingsDialog } from "./BeautyWorkspaceSettingsDialog";
@@ -241,7 +240,6 @@ function BeautyMasterWorkspaceContent({ scope }: { scope: BeautyWorkspaceScope }
   const saveLabel = saveBusy ? saveCopy[language].saving : (saveDirty ? saveCopy[language].save : saveCopy[language].saved);
 
   return <>
-    <BeautyGoogleCalendarLifecycle />
     <Suspense fallback={null}>
       <BeautyShareCardController workspace={workspace} language={language} onChange={reconcileWorkspace} />
     </Suspense>
@@ -285,7 +283,7 @@ function BeautyMasterWorkspaceContent({ scope }: { scope: BeautyWorkspaceScope }
         <div className="beauty-workspace-main-column">
         <Masters002MyClientsPanel scope={scope} />
         <Masters002MyBookingsPanel scope={scope} />
-        <Masters002PrivateInbox scope={scope} />
+        <Masters002PrivateInbox scope={scope} services={workspace.services} language={language} />
         <BeautyPilotWorkspace
           scope={scope}
           setup={workspace}
