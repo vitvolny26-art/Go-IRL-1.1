@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createMasters002Envelope, getMasters002ClientDirectoryTarget, loadMasters002LocalCards, receiveMasters002LocalCard, saveMasters002LocalCard } from "./privateClientStorage";
+import { createMasters002Envelope, exportMasters002LocalCards, getMasters002ClientDirectoryTarget, loadMasters002LocalCards, receiveMasters002LocalCard, saveMasters002LocalCard } from "./privateClientStorage";
 
 const storage = () => {
   const values = new Map<string, string>();
@@ -27,6 +27,15 @@ describe("MASTERS002 local client storage", () => {
     const received = receiveMasters002LocalCard(envelope, "ciphertext", local);
     expect(received.envelope.status).toBe("delivered");
     expect(loadMasters002LocalCards(local)[0]?.envelope.bookingId).toBe("b2");
+  });
+
+  it("exports only locally stored cards", () => {
+    const local = storage();
+    const envelope = createMasters002Envelope({ bookingId: "b3", clientId: "c3", masterId: "m3", serviceId: "s3", startsAtUtc: "2026-12-27T09:00:00Z", endsAtUtc: "2026-12-27T10:00:00Z", keyVersion: "k1" });
+    saveMasters002LocalCard({ envelope, encryptedCard: "ciphertext", receivedAt: "2026-12-27T08:00:00Z" }, local);
+    const exported = JSON.parse(exportMasters002LocalCards(local)) as { cards: unknown[] };
+    expect(exported.cards).toHaveLength(1);
+    expect(JSON.stringify(exported)).toContain("ciphertext");
   });
 
   it("keeps the My Clients destination local or personal-Zoho only", () => {
