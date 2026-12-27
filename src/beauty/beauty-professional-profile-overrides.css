@@ -526,3 +526,25 @@ html[data-go-irl-client="web"] .beauty-pro-profile-portrait-fallback { display: 
     overflow: hidden !important;
   }
 }
+
+
+/* Shared master identity: compact top spacing and profession-matched accent. */
+@media (max-width: 959px) {
+  html:not([data-go-irl-client="web"]) .beauty-pro-profile-shell {
+    --master-name-accent: #d4af37;
+  }
+  html:not([data-go-irl-client="web"]) .beauty-pro-profile-shell--massage,
+  html:not([data-go-irl-client="web"]) .beauty-pro-profile-shell--barber {
+    --master-name-accent: var(--beauty-barber-gold, #d4af37);
+  }
+  html:not([data-go-irl-client="web"]) .beauty-pro-profile-hero {
+    padding-top: 22px !important;
+  }
+  html:not([data-go-irl-client="web"]) .beauty-pro-profile-shell .beauty-pro-profile-hero-copy h1 {
+    font-size: clamp(44px, 11.8vw, 65px) !important;
+    line-height: 1.08 !important;
+    color: var(--master-name-accent) !important;
+    overflow-wrap: normal !important;
+    word-break: normal !important;
+  }
+}
