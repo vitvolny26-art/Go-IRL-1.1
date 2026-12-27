@@ -1,3 +1,4 @@
+import type { ServicePriceKind } from "./serviceQuotePricing";
 import { initializeTrustedAuth, isBrowserMockMode } from "../authSession";
 import { parseSocialAttribution } from "../socialAttribution";
 import { supabase } from "../supabase";
@@ -17,6 +18,7 @@ export type ServiceAvailabilitySnapshot = {
 export type SubmitServiceBookingInput = CreateServiceBookingInput & {
   serviceId: string;
   idempotencyKey: string;
+  priceKind?: ServicePriceKind;
 };
 
 export type SubmitServiceBookingResultCode =
@@ -245,14 +247,18 @@ export const submitServiceBooking = async (
 ): Promise<SubmitServiceBookingResult> => {
   const browserMock = dependencies.browserMock ?? isBrowserMockMode();
   const createLocal = dependencies.createLocal || createServiceBooking;
+  const requiresQuote = input.priceKind === "from";
+  if (requiresQuote && (browserMock || !Number.isInteger(input.priceCzk) || input.priceCzk <= 0)) throw new Error("beauty_quote_requires_server");
   if (browserMock) return createLocalResult("browser-local", input, createLocal);
   if (!isServerIdentifier(input.profileId) || !isServerIdentifier(input.serviceId)) {
+    if (requiresQuote) throw new Error("beauty_quote_requires_server");
     return createLocalResult("local-fallback", input, createLocal);
   }
 
   const initializeAuth = dependencies.initializeAuth || initializeTrustedAuth;
   const identity = await initializeAuth();
   if (!isTrustedBookingIdentity(identity)) {
+    if (requiresQuote) throw new Error("beauty_quote_requires_server");
     return createLocalResult("local-fallback", input, createLocal);
   }
 
@@ -266,14 +272,16 @@ export const submitServiceBooking = async (
     p_client_contact: input.clientContact.trim(),
     p_idempotency_key: input.idempotencyKey,
   };
-  let response = await client.rpc("go_irl_create_beauty_booking_v2", {
+  let response = await client.rpc(requiresQuote ? "go_irl_create_beauty_booking_v3" : "go_irl_create_beauty_booking_v2", {
     ...commonArgs,
+    ...(requiresQuote ? { p_expected_price_kind: "from", p_expected_price_czk: input.priceCzk } : {}),
     p_source: attribution.source || null,
     p_medium: attribution.medium || null,
     p_campaign: attribution.campaign || null,
     p_ref: attribution.ref || null,
   });
 
+  if (requiresQuote && response.error && isMissingRpc(response.error)) throw new Error("beauty_quote_contract_unavailable");
   if (response.error && isMissingRpc(response.error)) {
     response = await client.rpc("go_irl_create_beauty_booking", commonArgs);
   }

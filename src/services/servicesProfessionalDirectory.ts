@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { isBrowserMockMode } from "../authSession";
 import { supabase } from "../supabase";
 import type { Language } from "../types";
+import { normalizeServicePriceKind, type ServicePriceKind } from "./serviceQuotePricing";
 import { resolveBeautyLocalizedText, type BeautyLocalizedText } from "../beauty/beautySetupModel";
 
 export type ServicesProfessionalPortfolioItem = {
@@ -31,6 +32,7 @@ export type ServicesProfessional = {
   serviceName: string;
   durationMinutes: number;
   priceCzk: number;
+  priceKind?: ServicePriceKind;
   bufferMinutes: number;
   currency: "CZK";
   publicLink: string;
@@ -58,6 +60,7 @@ type ServicesProfessionalRow = {
   service_name: string;
   duration_minutes: number;
   price_czk: number;
+  price_kind?: string | null;
   buffer_minutes?: number | null;
   currency: "CZK";
   public_link: string;
@@ -145,6 +148,7 @@ const mapProfessional = (row: ServicesProfessionalRow, language: Language): Serv
   serviceName: row.service_name,
   durationMinutes: row.duration_minutes,
   priceCzk: row.price_czk,
+  priceKind: normalizeServicePriceKind(row.price_kind),
   bufferMinutes: Number.isFinite(Number(row.buffer_minutes)) ? Number(row.buffer_minutes) : 0,
   currency: row.currency,
   publicLink: row.public_link,
@@ -187,10 +191,11 @@ export const loadProfessionalDirectory = async (
   if (browserMock) return professionalsForCity(cityId, sharedMockProfessionals);
 
   const client = dependencies.client || supabase;
-  const expanded = await client.rpc("go_irl_list_public_beauty_professionals_v3", {
+  let expanded = await client.rpc("go_irl_list_public_beauty_professionals_v4", {
     p_requested_city_id: cityId,
     p_language: language,
   });
+  if (expanded.error && isMissingRpc(expanded.error)) expanded = await client.rpc("go_irl_list_public_beauty_professionals_v3", { p_requested_city_id: cityId, p_language: language });
   let result = expanded;
   if (expanded.error && isMissingRpc(expanded.error)) {
     const localized = await client.rpc("go_irl_list_public_beauty_professionals_v2", {
@@ -276,9 +281,10 @@ export const loadPublicMaster = async (
   client: SupabaseClient = supabase,
 ): Promise<ServicesProfessional[]> => {
   if (!slug || profession === "") return [];
-  const result = await client.rpc("go_irl_get_public_master", {
+  let result = await client.rpc("go_irl_get_public_master_v2", {
     p_slug: slug, p_profession: profession, p_language: language,
   });
+  if (result.error && isMissingRpc(result.error)) result = await client.rpc("go_irl_get_public_master", { p_slug: slug, p_profession: profession, p_language: language });
   if (result.error) throw result.error;
   const rows = ((result.data || []) as ServicesProfessionalRow[])
     .filter((row) => row.slug === slug && (!profession || row.service_specialization === profession));

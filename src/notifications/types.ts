@@ -13,7 +13,7 @@ export type EventNotificationDeliveryKind = EventNotificationKind | "activity.or
 export type EventNotificationPayload = {
   eventId?: string; title?: Partial<Record<UserLanguage, string>>; activity?: Partial<Record<UserLanguage, string>>; date?: string; time?: string;
   address?: string; locationUrl?: string; cityId?: string; cityName?: string; changedFields?: string[]; subjectType?: "beauty_booking";
-  bookingId?: string; bookingStatus?: string; waitlistId?: string; profileId?: string; serviceId?: string; reservationGuaranteed?: boolean;
+  bookingId?: string; bookingStatus?: string; finalPriceCzk?: number; waitlistId?: string; profileId?: string; serviceId?: string; reservationGuaranteed?: boolean;
   counterpartName?: string; organizerUserKey?: string; organizerName?: string; sourceEventId?: string; feedbackId?: string;
   postEventStage?: "organizer_initial" | "organizer_reminder1" | "organizer_feedback" | "organizer_cleanup" | "participant_confirmation" | "participant_cleanup";
   eventDate?: string; eventTime?: string; eventTimezone?: string; openPath?: string;

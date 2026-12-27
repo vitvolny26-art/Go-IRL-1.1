@@ -57,7 +57,7 @@ describe("Beauty client booking repository", () => {
       } as never],
     });
 
-    expect(rpc).toHaveBeenCalledWith("go_irl_list_my_beauty_bookings", { p_limit: 100 });
+    expect(rpc).toHaveBeenCalledWith("go_irl_list_my_beauty_bookings_v2", { p_limit: 100 });
     expect(snapshot.source).toBe("server");
     expect(snapshot.bookings).toHaveLength(1);
     expect(snapshot.bookings[0]).toMatchObject({
@@ -81,7 +81,7 @@ describe("Beauty client booking repository", () => {
       loadDirectory: async () => [],
     });
 
-    expect(rpc).toHaveBeenCalledWith("go_irl_list_my_beauty_bookings", { p_limit: 100 });
+    expect(rpc).toHaveBeenCalledWith("go_irl_list_my_beauty_bookings_v2", { p_limit: 100 });
     expect(snapshot).toEqual({ bookings: [], source: "server" });
   });
 

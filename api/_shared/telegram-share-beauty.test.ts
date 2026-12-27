@@ -108,7 +108,7 @@ describe("Beauty Telegram share", () => {
     const rpc = vi.fn(async () => ({ data: [row], error: null }));
 
     await expect(loadPublicBeautyRows({ rpc } as unknown as SupabaseClient, "ru")).resolves.toEqual([row]);
-    expect(rpc).toHaveBeenCalledWith("go_irl_list_public_beauty_professionals_v3", {
+    expect(rpc).toHaveBeenCalledWith("go_irl_list_public_beauty_professionals_v4", {
       p_requested_city_id: "olomouc",
       p_language: "ru",
     });
@@ -119,11 +119,12 @@ describe("Beauty Telegram share", () => {
     const rpc = vi.fn()
       .mockResolvedValueOnce({ data: null, error: missing })
       .mockResolvedValueOnce({ data: null, error: missing })
+      .mockResolvedValueOnce({ data: null, error: missing })
       .mockResolvedValueOnce({ data: [{ slug: "beauty-legacy" }], error: null });
 
     await expect(loadPublicBeautyRows({ rpc } as unknown as SupabaseClient, "en"))
       .resolves.toEqual([{ slug: "beauty-legacy" }]);
-    expect(rpc).toHaveBeenNthCalledWith(3, "go_irl_list_public_beauty_professionals", {
+    expect(rpc).toHaveBeenNthCalledWith(4, "go_irl_list_public_beauty_professionals", {
       p_requested_city_id: "olomouc",
     });
   });

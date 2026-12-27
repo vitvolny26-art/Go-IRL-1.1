@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { BeautyProfessionalProfileContent } from "./BeautyProfessionalProfilePortal";
 import { buildBeautyProfessionalProfileSummary } from "./beautyProfessionalProfileModel";
+import type { Language } from "../types";
 import type { ServicesProfessional } from "../services/servicesProfessionalDirectory";
 import publicPageSource from "../services/PublicMasterPage.tsx?raw";
 import portalSource from "./BeautyProfessionalProfilePortal.tsx?raw";
@@ -61,6 +62,16 @@ describe("one master profile template", () => {
       const bytes = readFileSync(new URL("../../images/services/" + file + "/s-03-massage.webp", import.meta.url));
       expect(bytes.subarray(0, 4).toString()).toBe("RIFF");
       expect(bytes.subarray(8, 12).toString()).toBe("WEBP");
+    }
+  });
+
+  it("renders starting and fixed services distinctly in all six public profile languages", () => {
+    const row = fixture("hairdresser", "Fixture Salon", "fixture-salon");
+    const summary = buildBeautyProfessionalProfileSummary([{...row,priceKind:"fixed",priceCzk:650},{...row,serviceId:"color",serviceName:"Color",priceKind:"from",priceCzk:1200}],row.slug)!;
+    for (const [language,prefix] of Object.entries({ru:"от",uk:"від",cs:"od",en:"from",pl:"od",sk:"od"})) {
+      const html = renderToStaticMarkup(<BeautyProfessionalProfileContent summary={summary} language={language as Language} standalone onClose={()=>{}} triggerCardAction={()=>{}} selectedImage={null} setSelectedImage={()=>{}}/>);
+      expect(html.replace(/\s/g," ")).toMatch(new RegExp("<b>"+prefix+" (?:1[ ,.]?200|1 200)"));
+      expect(html).toContain("650");
     }
   });
 

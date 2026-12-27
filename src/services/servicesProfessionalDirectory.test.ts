@@ -49,7 +49,7 @@ describe("services professional directory", () => {
 
     const result = await loadProfessionalDirectory("olomouc", "cs", { client, browserMock: false });
 
-    expect(rpc).toHaveBeenCalledWith("go_irl_list_public_beauty_professionals_v3", {
+    expect(rpc).toHaveBeenCalledWith("go_irl_list_public_beauty_professionals_v4", {
       p_requested_city_id: "olomouc",
       p_language: "cs",
     });
@@ -73,11 +73,12 @@ describe("services professional directory", () => {
     const rpc = vi.fn()
       .mockResolvedValueOnce({ data: null, error: { code: "PGRST202", message: "Could not find the function" } })
       .mockResolvedValueOnce({ data: null, error: { code: "PGRST202", message: "Could not find the function" } })
+      .mockResolvedValueOnce({ data: null, error: { code: "PGRST202", message: "Could not find the function" } })
       .mockResolvedValueOnce({ data: [], error: null });
     const client = { rpc } as unknown as SupabaseClient;
 
     await expect(loadProfessionalDirectory("olomouc", "ru", { client, browserMock: false })).resolves.toEqual([]);
-    expect(rpc).toHaveBeenNthCalledWith(3, "go_irl_list_public_beauty_professionals", {
+    expect(rpc).toHaveBeenNthCalledWith(4, "go_irl_list_public_beauty_professionals", {
       p_requested_city_id: "olomouc",
     });
   });

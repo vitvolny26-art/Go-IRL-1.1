@@ -64,7 +64,7 @@ describe("INT006 isolated anonymous MCP catalog", () => {
       if (name === "go_irl_list_public_activity_previews_v2") return [{
         id: "activity-fixture", city_id: cityId, title_cs: "Fixture activity", title_ru: "Fixture activity", address: "private",
       }];
-      if (name === "go_irl_list_public_beauty_professionals_v3") return [{
+      if (name === "go_irl_list_public_beauty_professionals_v4") return [{
         city_id: cityId, slug: "service-fixture", display_name: "Fixture professional", service_name: "Fixture service",
       }];
       return [];

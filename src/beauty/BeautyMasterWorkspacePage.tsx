@@ -1,3 +1,4 @@
+import { serviceQuoteCopy } from "../services/serviceQuotePricing";
 import { ArrowLeft, Save, Settings2, Sparkles, Zap, Scissors } from "lucide-react";
 import { trustedAuthSessionChangedEvent } from "../authSession";
 import type { BeautyWorkspaceScope } from "./beautyWorkspaceAccountScope";
@@ -187,8 +188,8 @@ function BeautyMasterWorkspaceContent({ scope }: { scope: BeautyWorkspaceScope }
   const togglePublication = async () => {
     if (shareCardRenderPending || persistenceActionRef.current) return;
     const nextPublished = !workspace.published;
-    if (nextPublished && workspace.services.some(item => item.active && item.priceKind === "from")) {
-      setPublicationError(({ru:"Цены «от» сохранены в черновике. Публикация доступна после поддержки окончательной стоимости записи.",uk:"Ціни «від» збережено у чернетці. Публікація після підтримки остаточної вартості.",cs:"Ceny od jsou uložené v konceptu. Zveřejnění vyžaduje podporu konečné ceny.",en:"Starting prices are saved in the draft. Publishing requires final booking-price support.",pl:"Ceny od zapisano w szkicu. Publikacja wymaga obsługi ceny końcowej.",sk:"Ceny od sú uložené v koncepte. Zverejnenie vyžaduje podporu konečnej ceny."})[language]);
+    if (nextPublished && workspace.services.some(item => item.active && item.priceKind === "from") && workspace.bookingMode !== "semi_automatic") {
+      setPublicationError(serviceQuoteCopy(language).manual);
       return;
     }
     if (nextPublished && professionId === "hairdresser" && (validateBeautyStep(workspace, "pro_setup_profile").length > 0 || validateBeautyStep(workspace, "pro_setup_service").length > 0 || (workspace.bookingMode !== "call_only" && validateBeautyStep(workspace, "pro_setup_availability").length > 0))) {

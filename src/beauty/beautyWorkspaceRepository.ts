@@ -213,6 +213,7 @@ const mapServerProfile = (base: BeautyWorkspace, row: BeautyProfileRow, language
   const workspace: BeautyWorkspace = {
     ...base,
     published: row.publication_state === "published",
+    ...(row.publication_state === "published" && services.some(service=>service.active && service.priceKind==="from") ? {bookingMode:"semi_automatic" as const} : {}),
     currentStep: row.publication_state === "published" ? "pro_setup_published" : base.currentStep,
     updatedAt: row.updated_at,
     publicLink: `/beauty/${row.slug}`,
@@ -326,7 +327,16 @@ const saveLocalizedBeautyWorkspace = (workspace: BeautyWorkspace, scope: BeautyW
 export const saveBeautyWorkspace = async (workspace: BeautyWorkspace, scope = captureBeautyWorkspaceScope()) => {
   assertBeautyWorkspaceScope(scope);
   const hasStartingPrice = workspace.services.some(item => item.active && item.priceKind === "from");
-  if (workspace.published && hasStartingPrice) throw new Error("beauty_starting_price_publication_not_ready");
+  if (workspace.published && hasStartingPrice) {
+    if (workspace.bookingMode !== "semi_automatic" || !usesTrustedBeautyStorage()) throw new Error("beauty_starting_price_manual_confirmation_required");
+    const quote = await beautyWorkspaceSupabase(scope).rpc("go_irl_beauty_quote_contract");
+    assertBeautyWorkspaceScope(scope);
+    if (quote.error || quote.data !== 1) throw new Error("beauty_starting_price_publication_not_ready");
+    const mode = await beautyWorkspaceSupabase(scope).rpc("go_irl_get_my_beauty_confirmation_mode");
+    assertBeautyWorkspaceScope(scope);
+    const row = (Array.isArray(mode.data) ? mode.data[0] : mode.data) as { confirmation_mode?: string } | undefined;
+    if (mode.error || row?.confirmation_mode !== "manual") throw new Error("beauty_starting_price_manual_confirmation_required");
+  }
   await saveLocalBeautyWorkspace(workspace, scope);
   assertBeautyWorkspaceScope(scope);
   if (!usesTrustedBeautyStorage()) return;

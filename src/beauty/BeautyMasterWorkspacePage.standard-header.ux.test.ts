@@ -30,7 +30,7 @@ describe("Beauty workspace standard header", () => {
     expect(pilotSource.match(/<BeautyBookingConfirmationModeControl/g)?.length).toBe(1);
     expect(pilotSource).toContain('const appointments = <section className="beauty-workspace-view beauty-workspace-appointments-view">');
     const calendarIndex = pilotSource.indexOf('className="beauty-workspace-subsection beauty-workspace-calendar-primary"');
-    const confirmationIndex = pilotSource.indexOf("<BeautyBookingConfirmationModeControl language={language} />");
+    const confirmationIndex = pilotSource.indexOf("<BeautyBookingConfirmationModeControl language={language}");
     const syncNoticeIndex = pilotSource.indexOf("{bookingSyncNotice}", confirmationIndex);
     expect(calendarIndex).toBeGreaterThan(-1);
     expect(confirmationIndex).toBeGreaterThan(calendarIndex);

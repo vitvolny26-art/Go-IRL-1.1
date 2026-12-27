@@ -195,7 +195,7 @@ function BeautySetupContent({ scope }: { scope: BeautyWorkspaceScope }) {
   };
 
   const publish = () => {
-    if (workspace.services.some(item => item.active && item.priceKind === "from")) { setNotice(({ru:"Цены «от» сохранены в черновике; публикация пока недоступна.",uk:"Ціни «від» збережено у чернетці; публікація поки недоступна.",cs:"Ceny od jsou uloženy v konceptu; zveřejnění zatím není dostupné.",en:"Starting prices are saved in the draft; publishing is not available yet.",pl:"Ceny od zapisano w szkicu; publikacja nie jest jeszcze dostępna.",sk:"Ceny od sú uložené v koncepte; zverejnenie zatiaľ nie je dostupné."})[language]); return; }
+    if (workspace.services.some(item => item.active && item.priceKind === "from")) { setNotice(({ru:"Для публикации услуг с ценой «от» откройте кабинет мастера и выберите полуавтоматическую запись.",uk:"Для публікації послуг з ціною «від» відкрийте кабінет майстра та оберіть напівавтоматичний запис.",cs:"Pro zveřejnění služeb s cenou od otevřete kabinet a zvolte poloautomatickou rezervaci.",en:"To publish starting-price services, open the professional workspace and select semi-automatic booking.",pl:"Aby publikować usługi z ceną od, otwórz panel specjalisty i wybierz półautomatyczną rezerwację.",sk:"Ak chcete zverejniť služby s cenou od, otvorte kabinet a zvoľte poloautomatickú rezerváciu."})[language]); return; }
     const validation = beautySetupSteps.flatMap((step) => validateBeautyStep(workspace, step));
     if (validation.length) return setErrors(validation);
     update((current) => ({ ...current, published: true, currentStep: "pro_setup_published" }));
