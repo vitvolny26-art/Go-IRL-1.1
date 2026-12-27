@@ -1,55 +1,36 @@
-import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import {describe, expect,it} from "vitest";
+import {readFileSync} from "node:fs";
 import syncSource from "./BeautyGoogleCalendarSync.tsx?raw";
-import confirmationSource from "./BeautyBookingConfirmationModeControl.tsx?raw";
 import masterSource from "./BeautyMasterWorkspacePage.tsx?raw";
-
-const edgeFunction = readFileSync(new URL("../../supabase/functions/beautyGoogleCalendar/index.ts", import.meta.url), "utf8");
-const migration = readFileSync(new URL("../../supabase/migrations/20260823005200_beauty_google_calendar_integration.sql", import.meta.url), "utf8");
-
-describe("Beauty Google Calendar synchronization contract", () => {
-  it("keeps Google Calendar sync manual-only in Records while preserving OAuth callback lifecycle", () => {
-    expect(confirmationSource).toContain("<BeautyGoogleCalendarSyncControl language={language} />");
-    expect(masterSource).toContain("<BeautyGoogleCalendarLifecycle />");
-    expect(syncSource).toContain('requestBeautyGoogleCalendar("sync")');
-    expect(syncSource).toContain('requestBeautyGoogleCalendar("disconnect")');
-    expect(syncSource).not.toContain('requestBeautyGoogleCalendar("set_mode"');
-    expect(syncSource).not.toContain("autoSyncIntervalMs");
-    expect(syncSource).not.toContain("setInterval");
-    expect(syncSource).not.toContain("visibilitychange");
-    expect(syncSource).not.toContain('"auto"');
-  });
-
-  it("keeps OAuth refresh credentials server-side and browser storage free", () => {
-    expect(syncSource).not.toContain("refresh_token");
-    expect(syncSource).not.toContain("localStorage");
-    expect(syncSource).not.toContain("sessionStorage");
-    expect(edgeFunction).toContain('requiredEnv("GO_IRL_GOOGLE_CALENDAR_TOKEN_KEY")');
-    expect(edgeFunction).toContain('name: "AES-GCM"');
-    expect(edgeFunction).toContain('authorizationUrl.searchParams.set("scope", calendarScope)');
-    expect(edgeFunction).toContain('authorizationUrl.searchParams.set("access_type", "offline")');
-    expect(edgeFunction).toContain('authorizationUrl.searchParams.set("prompt", "consent")');
-    expect(edgeFunction).toContain('const calendarScope = "https://www.googleapis.com/auth/calendar.events.owned"');
-    expect(edgeFunction).not.toContain('const calendarScope = "https://www.googleapis.com/auth/calendar.events"');
-    expect(edgeFunction).not.toContain("include_granted_scopes");
-  });
-
-  it("recreates mapped Google events when the provider returns a cancelled tombstone", () => {
-    expect(edgeFunction).toContain('const patched = await patch.json().catch(() => ({})) as { status?: string };');
-    expect(edgeFunction).toContain('else if (patched.status === "cancelled") eventId = "";');
-    expect(edgeFunction).toContain('const inserted = await insert.json().catch(() => ({})) as { id?: string; status?: string };');
-    expect(edgeFunction).toContain('if (!insert.ok || !inserted.id || inserted.status === "cancelled") throw new Error("google_calendar_event_create_failed");');
-  });
-
-  it("exports a useful localized calendar label without exposing the client phone", () => {
-    expect(edgeFunction).toContain('client_name_snapshot: string');
-    expect(edgeFunction).toContain('summary: `${booking.client_name_snapshot} — ${readServiceName(booking.service_name_snapshot, language)}`');
-    expect(edgeFunction).toContain('const localized = record[language]');
-    expect(edgeFunction).toContain('calendarDescriptionByLanguage[language]');
-    expect(edgeFunction).not.toContain("client_contact_snapshot");
-    expect(syncSource).toContain("имя клиента, услуга, время и публичное место");
-    expect(migration).toContain("alter table public.beauty_google_calendar_connections enable row level security");
-    expect(migration).toContain("revoke all on table public.beauty_google_calendar_connections from authenticated");
-    expect(migration).toContain("Refresh tokens are AES-GCM ciphertext");
-  });
+import inboxSource from "../masters002/Masters002PrivateInbox.tsx?raw";
+import panelSource from "../masters002/PrivateGoogleCalendarPanel.tsx?raw";
+import apiSource from "../masters002/privateGoogleCalendar.ts?raw";
+const edge=readFileSync(new URL("../../supabase/functions/beautyGoogleCalendar/index.ts",import.meta.url),"utf8");
+describe("private Google Calendar UI and server boundary",()=>{
+ it("moves real full sync to account-scoped inbound records",()=>{
+   expect(syncSource).toContain("Входящие записи");
+   expect(masterSource).toContain("<Masters002PrivateInbox scope={scope} services={workspace.services} language={language}");
+   expect(inboxSource).toContain("<PrivateGoogleCalendarPanel");
+   expect(panelSource).toContain("assertBeautyWorkspaceScope(scope)");
+   expect(panelSource).toContain("trustedAuthSessionChangedEvent");
+ });
+ it("GIS token is requested on explicit gesture and remains only in browser memory",()=>{
+   expect(panelSource).toContain("https://accounts.google.com/gsi/client");
+   expect(panelSource).toContain("include_granted_scopes:false");
+   expect(panelSource).toContain('requestAccessToken({prompt:"select_account"})');
+   expect(panelSource).not.toMatch(/localStorage\.setItem|sessionStorage/);
+   expect(apiSource).toContain("https://www.googleapis.com/calendar/v3/calendars/primary/events");
+   expect(apiSource).toContain("https://www.googleapis.com/auth/calendar.events.owned");
+   expect(apiSource).toContain('visibility:"private"');
+ });
+ it("server config is test gated and old PII/export path removed",()=>{
+   expect(edge).toContain("GO_IRL_GOOGLE_PRIVATE_SYNC_TEST_USERS");
+   expect(edge).toContain("GO_IRL_GOOGLE_PRIVATE_SYNC_PUBLIC_APPROVED");
+   expect(edge).toContain('clientId:requiredEnv("GOOGLE_CALENDAR_CLIENT_ID")');
+   expect(edge).not.toContain("beauty_bookings");
+   expect(edge).not.toContain("client_name_snapshot");
+   expect(edge).not.toContain("calendar/v3");
+   expect(edge).not.toContain("oauth2.googleapis.com/token");
+   expect(edge).toContain("google_calendar_device_sync_only");
+ });
 });
