@@ -25,6 +25,9 @@ import { listServiceBookings } from "./servicesBookingRepository";
 import "./service-activity-card.css";
 import "./service-activity-card-overrides.css";
 
+// Public master booking requires server authorization; this marker is also
+// covered by the route-boundary guard to prevent accidental client-only writes.
+
 type PilotAppointment = { id: string; date: string; time: string; status: string };
 type PilotBlock = { id: string; date: string; time: string };
 type PilotData = { appointments?: PilotAppointment[]; blocks?: PilotBlock[] };
@@ -518,3 +521,111 @@ export function ServiceActivityCard({ professional: initialProfessional, service
         <label><span>{labels.contact} *</span><input required value={bookingContact} onChange={(event) => { setBookingContact(event.target.value); resetBookingAttempt(); }} placeholder="Telegram / phone / email" /></label>
       </div>
       <label className="service-booking-contact-preference">
+        <input type="checkbox" checked={contactBeforeConfirmation} onChange={(event) => { setContactBeforeConfirmation(event.target.checked); resetBookingAttempt(); }} />
+        <span className="service-booking-contact-preference-box" aria-hidden="true">{contactBeforeConfirmation && <Check />}</span>
+        <span>{labels.contactBeforeConfirmation}</span>
+      </label>
+      <div className="service-calendar-toolbar">
+        <button type="button" aria-label={labels.previousMonth} onClick={() => moveMonth(-1)} disabled={calendarMonth <= todayDate.slice(0, 7)}><ChevronLeft /></button>
+        <input aria-label={labels.chooseDate} type="month" min={todayDate.slice(0, 7)} value={calendarMonth} onChange={(event) => setCalendarMonth(event.target.value || todayDate.slice(0, 7))} />
+        <button type="button" aria-label={labels.nextMonth} onClick={() => moveMonth(1)}><ChevronRight /></button>
+      </div>
+      <div className="service-calendar-weekdays">{weekdayLabels.map((label, index) => <span key={`${label}-${index}`}>{label}</span>)}</div>
+      <div className="service-calendar-grid">{days.map((date, index) => date ? <button
+        className={date === bookingDate ? "is-selected" : ""}
+        type="button"
+        key={date}
+        disabled={!isSelectableDate(date)}
+        onClick={() => chooseDate(date)}
+      ><span>{parseDateKey(date).getDate()}</span><small>{slotsForDate(date).length || "—"}</small></button> : <span key={`empty-${index}`} />)}</div>
+      <div className="service-booking-selected"><CalendarDays /><strong>{formatCompactDate(bookingDate, language)}</strong><span>{labels.chooseTime}</span></div>
+      {availabilityLoading ? <div className="service-booking-empty">{labels.loadingSlots}</div> : availabilityError ? <>
+        <div className="service-booking-empty">{labels.availabilityError}</div>
+        <button className="service-sheet-book" type="button" onClick={() => setAvailabilityRevision((value) => value + 1)}>{labels.retry}</button>
+      </> : <>
+        <div className="service-booking-slots">{bookingSlots.map((slot) => <button className={time === slot ? "is-selected" : ""} type="button" key={slot} onClick={() => { setTime(slot); resetBookingAttempt(); }}>{slot}</button>)}</div>
+        {!bookingSlots.length && <div className="service-booking-empty">{labels.noSlots}</div>}
+        {availability?.source !== "server" && <div className="service-booking-empty">{labels.localMode}</div>}
+      </>}
+      {waitlistLoading && availability?.source === "server" && <div className="service-booking-empty">{waitlistLabels.loading}</div>}
+      {waitlistLoadError && availability?.source === "server" && <div className="service-booking-empty">{waitlistLabels.unavailable}</div>}
+      {professional.priceKind !== "from" && waitlistable?.source === "server" && bookingWaitlistSlots.length > 0 && <>
+        <div className="service-booking-empty"><strong>{waitlistLabels.label}</strong><br />{waitlistLabels.hint} {waitlistLabels.notReserved}</div>
+        <div className="service-booking-slots">{bookingWaitlistSlots.map((slot) => <button className={waitlistTime === slot ? "is-selected" : ""} type="button" key={"waitlist-" + slot} onClick={() => { setWaitlistTime(slot); resetWaitlistAttempt(); }}>{slot}</button>)}</div>
+        {waitlistSent
+          ? <div className="service-booking-success"><Check />{waitlistLabels.joined} {waitlistLabels.notReserved}</div>
+          : <button className="service-sheet-book" type="button" disabled={!waitlistTime || waitlistSubmitting} onClick={() => void submitWaitlist()}><BellRing />{waitlistSubmitting ? waitlistLabels.joining : waitlistLabels.join}</button>}
+      </>}
+      {waitlistActionError && <div className="service-booking-empty">{waitlistActionError}</div>}
+      {bookingError && <div className="service-booking-empty">{bookingError}</div>}
+      {bookingSent ? <div className="service-booking-success"><Check />{labels.sent}</div> : <button className="service-sheet-book" type="button" onClick={() => void submitBooking()} disabled={!bookingFormValid || availabilityLoading || availabilityError}><CalendarPlus />{bookingSubmitting ? labels.sending : labels.send}</button>}
+    </section>
+  </div>, document.body) : null;
+
+  const servicePicker = servicesOpen ? createPortal(<div className={`service-popup-backdrop${barberOverlayClass}`} onPointerDown={() => setServicesOpen(false)}>
+    <section className="service-popup-panel service-picker-popover" role="dialog" aria-modal="true" aria-label={labels.selectService} onPointerDown={(event) => event.stopPropagation()}>
+      <button className="service-popup-close" type="button" aria-label={labels.close} onClick={() => setServicesOpen(false)}><X /></button>
+      <h3>{labels.selectService}</h3>
+      <div className="service-picker-list">{options.map((item) => {
+        const active = serviceKey(item) === serviceKey(professional);
+        const free = slotsForDate(cardDate, item).length;
+        return <button className={active ? "is-selected" : ""} type="button" key={serviceKey(item)} onClick={() => selectService(item)}>
+          <span><strong>{item.serviceName}</strong><small>{item.durationMinutes} min · {free} {labels.slots.toLowerCase()}</small></span>
+          <b>{formatServicePrice(item.priceCzk, item.currency, item.priceKind, language)}</b>
+        </button>;
+      })}</div>
+    </section>
+  </div>, document.body) : null;
+
+  const slotsPicker = slotsOpen ? createPortal(<div className={`service-popup-backdrop${barberOverlayClass}`} onPointerDown={() => setSlotsOpen(false)}>
+    <section className="service-popup-panel service-slots-popover" role="dialog" aria-modal="true" aria-label={labels.slots} onPointerDown={(event) => event.stopPropagation()}>
+      <button className="service-popup-close" type="button" aria-label={labels.close} onClick={() => setSlotsOpen(false)}><X /></button>
+      <h3>{labels.slots}</h3><p>{professional.serviceName} · {formatCompactDate(cardDate, language)}</p>
+      <div className="service-free-slots-list" role="list">{availabilityLoading ? <span>{labels.loadingSlots}</span> : availabilityError ? <span>{labels.availabilityError}</span> : cardSlots.length ? cardSlots.map((slot) => <button type="button" key={slot} onClick={() => { setSlotsOpen(false); openBooking(cardDate, slot); }}>{slot}</button>) : <span>{labels.noSlots}</span>}</div>
+    </section>
+  </div>, document.body) : null;
+
+  const compactCalendar = compactCalendarOpen ? createPortal(<div className={`service-popup-backdrop${barberOverlayClass}`} onPointerDown={() => setCompactCalendarOpen(false)}>
+    <section className="service-popup-panel service-card-calendar-popover" role="dialog" aria-modal="true" aria-label={labels.chooseDate} onPointerDown={(event) => event.stopPropagation()}>
+      <button className="service-popup-close" type="button" aria-label={labels.close} onClick={() => setCompactCalendarOpen(false)}><X /></button>
+      <div className="service-card-calendar-toolbar">
+        <button type="button" aria-label={labels.previousMonth} onClick={() => moveMonth(-1)} disabled={calendarMonth <= todayDate.slice(0, 7)}><ChevronLeft /></button>
+        <strong>{new Intl.DateTimeFormat(locale[language], { month: "long", year: "numeric" }).format(parseDateKey(`${calendarMonth}-01`))}</strong>
+        <button type="button" aria-label={labels.nextMonth} onClick={() => moveMonth(1)}><ChevronRight /></button>
+      </div>
+      <div className="service-card-calendar-weekdays">{weekdayLabels.map((label, index) => <span key={`compact-${label}-${index}`}>{label}</span>)}</div>
+      <div className="service-card-calendar-grid">{days.map((date, index) => date ? <button
+        className={date === cardDate ? "is-selected" : ""}
+        type="button"
+        key={`compact-${date}`}
+        disabled={!isSelectableDate(date)}
+        onClick={() => chooseCardDate(date)}
+      >{parseDateKey(date).getDate()}</button> : <span key={`compact-empty-${index}`} />)}</div>
+      {availabilityLoading && <div className="service-booking-empty">{labels.loadingSlots}</div>}
+      {availabilityError && <div className="service-booking-empty">{labels.availabilityError}</div>}
+    </section>
+  </div>, document.body) : null;
+
+  return <>
+    <article className="services-professional-card service-activity-card">
+      <div className="services-professional-artwork" aria-hidden="true">{cardArtwork ? <img src={cardArtwork} alt="" decoding="async" /> : <span>{avatar}</span>}</div>
+      <div className="services-professional-top-actions">
+        <ServiceReminderAction professional={professional} date={cardDate} time={nextSlot} language={language} />
+        <CardShareAction title={professional.displayName} date={`${formatCompactDate(cardDate, language)} · ${nextSlot}`} address={localizedLocation} url={url} label={labels.book} selectedDate={cardDate} />
+      </div>
+      <div className="service-card-right-stack">
+        <button className="service-free-slots-badge" type="button" aria-expanded={slotsOpen} onClick={() => setSlotsOpen((value) => !value)}><UsersRound /><strong>{slotSummary}</strong></button>
+        <div className="service-duration-badge"><Clock3 /><strong>{professional.durationMinutes}</strong><span>min</span></div>
+      </div>
+      <button className="services-professional-main" type="button" onClick={() => setDetailsOpen(true)}><strong>{professional.displayName}</strong><span>{professional.serviceName}</span></button>
+      <div className="services-professional-meta service-professional-meta-row">
+        <div className="service-master-avatar" aria-label={professional.displayName}>{artwork ? <img src={artwork.icon} alt="" decoding="async" /> : <span>{avatar}</span>}</div>
+        <button className="service-meta-item service-meta-date-item" type="button" aria-expanded={compactCalendarOpen} onClick={() => { setCalendarMonth(cardDate.slice(0, 7)); setCompactCalendarOpen(true); }}><CalendarDays /><strong>{formatCompactDate(cardDate, language)}</strong></button>
+        <div className="service-meta-item service-price"><Ticket /><strong>{formatServicePrice(professional.priceCzk, professional.currency, professional.priceKind, language)}</strong></div>
+        <button className="service-meta-item service-location" type="button" onClick={openMap}><MapPin /><strong><span className="service-location-city">{localizedCity}</span><span className="service-location-address">{locationDetail}</span></strong></button>
+      </div>
+      <div className="services-professional-actions"><button className="secondary" type="button" onClick={() => setServicesOpen(true)}><Scissors />{labels.services}</button><button className="primary" type="button" onClick={() => openBooking()}><CalendarPlus />{labels.book}</button></div>
+    </article>
+    {details}{booking}{servicePicker}{slotsPicker}{compactCalendar}
+  </>;
+}
