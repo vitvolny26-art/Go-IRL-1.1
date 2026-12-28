@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { defaultDomainEntryView } from "./appDomainRoutes";
 import { getTelegramInitData } from "./telegram";
 import { activityOptions, categories } from "./data";
 import { supabase, getUserKey } from "./supabase";
@@ -637,7 +638,7 @@ export const useAppStore = create<AppState>((set, get) => {
     selectedCityId: cities.some((city) => city.id === localStorage.getItem("go-irl-city"))
       ? localStorage.getItem("go-irl-city")!
       : defaultCityId,
-    view: isBeautyPath() ? "explore" : "home",
+    view: isBeautyPath() ? "explore" : defaultDomainEntryView(typeof window === "undefined" ? "/" : window.location.pathname) ?? "home",
     activities: [],
     organizerHistory: [],
     organizerHistoryError: false,

@@ -1,5 +1,5 @@
 import { publicMasterRoute } from "./services/masterPublicRoute";
-import { lazy, StrictMode, Suspense, useEffect, useState } from "react";
+import { lazy, StrictMode, Suspense, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { activityOptions } from "./data";
@@ -24,6 +24,7 @@ import { DevPanel, shouldShowAdminDevPanel } from "./components/DevPanel";
 import { resolveAdminRoute } from "./admin/adminSession";
 import { isProfilePath } from "./profile/profileRoute";
 import { useAppStore } from "./store";
+import { defaultDomainEntryView, normalizeAppPath } from "./appDomainRoutes";
 import { LaunchPage } from "./LaunchPage";
 import { resolveLaunchSurface, type LaunchSurface } from "./launchSurface";
 import { applyGoIrlLaunchContext, resolveGoIrlLaunchContext } from "./clientSurface";
@@ -429,10 +430,18 @@ function MainSurface() {
   const setSelectedCity = useAppStore((state) => state.setSelectedCity);
   const [surface, setSurface] = useState<LaunchSurface>(readLaunchSurface);
   const [, forceRouteRefresh] = useState(0);
+  const previousPath = useRef(normalizeAppPath(window.location.pathname));
 
   useEffect(() => {
     const syncSurface = () => {
-      setSurface(readLaunchSurface());
+      const nextSurface = readLaunchSurface();
+      const nextPath = normalizeAppPath(window.location.pathname);
+      if (nextSurface === "app" && nextPath !== previousPath.current) {
+        const view = defaultDomainEntryView(nextPath);
+        if (view) useAppStore.setState({ view, selectedCategory: null });
+      }
+      previousPath.current = nextPath;
+      setSurface(nextSurface);
       forceRouteRefresh((current) => current + 1);
     };
     window.addEventListener("hashchange", syncSurface);
@@ -447,6 +456,8 @@ function MainSurface() {
 
   const openApp = (path: "/activities" | "/services") => {
     window.history.pushState(null, "", path);
+    previousPath.current = normalizeAppPath(path);
+    useAppStore.setState({ view: defaultDomainEntryView(path) ?? "home", selectedCategory: null });
     setSurface("app");
   };
 

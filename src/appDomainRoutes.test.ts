@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { isActivitiesDomainPath, isOffersDomainPath, isServicesDomainPath, shouldShowInternalHeader } from "./appDomainRoutes";
+import { defaultDomainEntryView, isActivitiesDomainPath, isOffersDomainPath, isServicesDomainPath, shouldShowInternalHeader } from "./appDomainRoutes";
 
 describe("app domain routes", () => {
+  it.each(["/activities", "/activities/", "/services", "/services/"])(
+    "opens recommendations at the domain entry %s",
+    (path) => expect(defaultDomainEntryView(path)).toBe("discover"),
+  );
+
+  it.each(["/", "/masters", "/master/hairdresser/ludmila", "/beauty/viktor/ru", "/beauty/workspace", "/offers", "/city-posters", "/e/event-1", "/join/event-1", "/profile"])(
+    "preserves handling of explicit route %s",
+    (path) => expect(defaultDomainEntryView(path)).toBeUndefined(),
+  );
+
   it("treats activity catalog and canonical event entries as the activities domain", () => {
     const activityId = "3b172dd9-d5e2-4328-86a4-d4107a6359fc";
 
