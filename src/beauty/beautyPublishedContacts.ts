@@ -5,7 +5,7 @@ const allowed: Record<BeautyContactChannel, (href: string) => boolean> = {
   phone: href => /^tel:\+[1-9]\d{6,14}$/.test(href),
   viber: href => /^viber:\/\/chat\?number=%2B[1-9]\d{6,14}$/i.test(href),
   whatsapp: href => /^https:\/\/wa\.me\/[1-9]\d{6,14}$/.test(href),
-  telegram: href => /^https:\/\/t\.me\/[A-Za-z0-9_]{5,32}$/.test(href),
+  telegram: href => /^https:\/\/t\.me\/(?:[A-Za-z0-9_]{5,32}|\+[1-9]\d{6,14})$/.test(href),
   instagram: href => /^https:\/\/www\.instagram\.com\/[A-Za-z0-9._]{1,30}\/$/.test(href),
   messenger: href => /^https:\/\/m\.me\/[A-Za-z0-9.]{5,100}$/.test(href),
 };
