@@ -175,3 +175,8 @@ describe("card share", () => {
     expect(telegramMiniApp.searchParams.get("startapp")).toBe("beauty-test-studio__tgmsg");
   });
 });
+
+it("shares the categorized master name as a Telegram Mini App link, not an invented Beauty alias", () => {
+  const url = new URL(buildCardShareTarget("telegram", {title:"Ludmila",date:"",address:"",url:"https://go-irl.fun/master/hairdresser/ludmila/ru"}));
+  expect(url.searchParams.get("url")).toBe("https://t.me/GOirl_bot?startapp=hairdresser-ludmila__tgmsg");
+});

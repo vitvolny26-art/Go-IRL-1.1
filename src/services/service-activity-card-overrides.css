@@ -1,4 +1,4 @@
-@font-face{font-family:"GO IRL Beauty Script Web";src:url("https://raw.githubusercontent.com/google/fonts/main/ofl/greatvibes/GreatVibes-Regular.ttf") format("truetype");font-style:normal;font-weight:400;font-display:swap}
+@font-face{font-family:"GO IRL Beauty Script Web";src:url("/fonts/GreatVibes-Regular.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap}
 .service-activity-card .services-professional-meta {
   grid-template-columns: 76px 82px 88px minmax(0, 1fr) !important;
 }

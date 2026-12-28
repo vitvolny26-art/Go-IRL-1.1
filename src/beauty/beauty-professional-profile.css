@@ -85,14 +85,9 @@
   .beauty-pro-profile-heading h2{font-size:21px}
 }
 
-/* WEB001 Beauty profile polish: deterministic local script fallback, compact portrait, no About sparkle. */
-@font-face{
-  font-family:"GO IRL Beauty Script Web";
-  src:local("Segoe Script"),local("Brush Script MT"),local("Apple Chancery"),local("URW Chancery L");
-  font-style:normal;
-  font-weight:400;
-  font-display:swap;
-}
+/* WEB001 Beauty profile polish: deterministic bundled script, compact portrait, no About sparkle. */
+@font-face{font-family:"GO IRL Beauty Script Web";src:url("/fonts/GreatVibes-Regular.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+
 .beauty-pro-profile-about .beauty-pro-profile-heading>svg{display:none!important}
 @media(min-width:960px){
   html[data-go-irl-client="web"] .beauty-pro-profile-intro{overflow-x:hidden!important}

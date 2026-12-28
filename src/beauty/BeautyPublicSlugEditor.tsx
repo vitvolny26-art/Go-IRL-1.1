@@ -4,8 +4,8 @@ import { Check, Link2, Save } from "lucide-react";
 import {
   beautySlugFromPublicLink,
   buildTelegramMasterInviteStartParam,
-  isValidBeautyPublicSlug,
-  normalizeBeautyPublicSlug,
+  isValidMasterPublicSlug,
+  normalizeMasterSlug,
 } from "./beautyPublicSlug";
 import { readBeautyLanguage } from "./beautyI18n";
 import { loadBeautyWorkspace, updateBeautyPublicSlug } from "./beautyWorkspaceStorage";
@@ -56,19 +56,19 @@ export function BeautyPublicSlugEditor() {
     return () => observer.disconnect();
   }, []);
 
-  const normalized = normalizeBeautyPublicSlug(draft);
+  const normalized = normalizeMasterSlug(draft);
   const telegramUrl = useMemo(() => {
     const bot = String(import.meta.env.VITE_GO_IRL_BOT_USERNAME || "GOirl_bot").replace(/^@/, "");
     const app = String(import.meta.env.VITE_GO_IRL_APP_NAME || "").replace(/^\/+|\/+$/g, "");
     const profession = workspace ? resolveBeautyProfessionId(workspace) : null;
-    const slug = beautySlugFromPublicLink(workspace?.publicLink || "").replace(/^beauty-/, "");
+    const slug = beautySlugFromPublicLink(workspace?.publicLink || "");
     const start = profession && slug ? buildTelegramMasterInviteStartParam(profession as "massage" | "barber" | "hairdresser" | "nails", slug) : "";
     return start && bot ? `https://t.me/${bot}${app ? `/${app}` : ""}?startapp=${encodeURIComponent(start)}` : null;
   }, [workspace]);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!workspace || !isValidBeautyPublicSlug(normalized)) {
+    if (!workspace || !isValidMasterPublicSlug(normalized)) {
       setState("invalid");
       return;
     }
@@ -90,7 +90,7 @@ export function BeautyPublicSlugEditor() {
   return createPortal(<section className="beauty-public-slug-editor">
     <div className="beauty-public-slug-heading"><Link2 /><div><h2>{text.title}</h2><p>{text.hint}</p></div></div>
     <form onSubmit={submit}>
-      <span>t.me/GOirl_bot?startapp=</span>
+      <span>go-irl.fun/master/{resolveBeautyProfessionId(workspace)}/</span>
       <input
         aria-label={text.title}
         value={draft}
@@ -98,7 +98,7 @@ export function BeautyPublicSlugEditor() {
         autoCapitalize="none"
         autoCorrect="off"
         spellCheck={false}
-        onChange={(event) => { setDraft(normalizeBeautyPublicSlug(event.target.value)); setState("idle"); }}
+        onChange={(event) => { setDraft(normalizeMasterSlug(event.target.value)); setState("idle"); }}
       />
       <button type="submit" disabled={state === "saving"}><Save size={17} />{text.save}</button>
     </form>

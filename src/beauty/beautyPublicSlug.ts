@@ -28,9 +28,9 @@ export const isValidMasterPublicSlug = (value: string) =>
 export const beautySlugFromPublicLink = (value: string) => {
   try {
     const pathname = new URL(value, "https://goirl.local").pathname;
-    const match = pathname.match(/^\/beauty\/([^/?#]+)\/?$/);
+    const match = pathname.match(/^\/(?:beauty|master(?:\/(?:massage|barber|hairdresser|nails))?)\/([^/?#]+)(?:\/(?:ru|uk|cs|en|pl|sk))?\/?$/);
     const slug = String(match?.[1] ? decodeURIComponent(match[1]) : "").trim().toLowerCase();
-    return isValidBeautyPublicSlug(slug) ? slug : "";
+    return isValidMasterPublicSlug(slug) && !["workspace", "claim"].includes(slug) && !/^\/master\/(massage|barber|nails|hairdresser)\/?$/.test(pathname) ? slug : "";
   } catch {
     return "";
   }
@@ -113,3 +113,15 @@ export const buildTelegramBeautyShareInviteUrl = (
   botUsername,
   appName,
 );
+
+// The category disambiguates all master links from events and other launch payloads.
+export const parseMasterStartParam = (value: string | null | undefined) => {
+  const match = normalizedBeautyStartParam(value).match(/^(massage|barber|hairdresser|nails|master)-([a-z0-9]+(?:-[a-z0-9]+)*)(__tgmsg)?$/);
+  if (!match || !isValidMasterPublicSlug(match[2]) || ["workspace", "claim"].includes(match[2])) return null;
+  return { profession: match[1] === "master" ? null : match[1] as MasterProfessionRoute, slug: match[2], attributed: Boolean(match[3]) };
+};
+
+export const buildTelegramMasterShareInviteUrl = (profession: MasterProfessionRoute | null, slug: string, bot: string, app = "") => {
+  const start = profession ? buildTelegramMasterInviteStartParam(profession, slug) : (isValidMasterPublicSlug(slug) ? `master-${slug}` : "");
+  return start ? buildTelegramBeautyUrl(start + telegramBeautyMessageStartParamSuffix, bot, app) : null;
+};

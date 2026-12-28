@@ -1,6 +1,6 @@
 import { isLoggedOutBrowserGuest } from "./authSession";
 import { webAuthCallbackPath } from "./auth/webAuthFlow";
-import { parseBeautyStartAttribution, parseBeautyStartParam } from "./beauty/beautyPublicSlug";
+import { parseBeautyStartAttribution, parseBeautyStartParam, parseMasterStartParam, buildMasterPublicLink } from "./beauty/beautyPublicSlug";
 import { isPublicGuestAppRoute } from "./guestAppAccess";
 import { prepareCanonicalGuestAppRuntime } from "./guestAppRuntime";
 import { consumeLaunchSurfaceRequest } from "./launchNavigation";
@@ -62,7 +62,8 @@ export const resolveLaunchSurface = ({
     useAppStore.setState({ view: "discover" });
     return "app";
   }
-  if (isCanonicalWebGuest(telegramStartParam)) {
+  const startParam = telegramStartParam || new URLSearchParams(search).get("startapp") || "";
+  if (isCanonicalWebGuest(startParam)) {
     if (isCanonicalGuestAppRoute(normalizedPath)) {
       prepareCanonicalGuestAppRuntime();
       return "app";
@@ -70,7 +71,6 @@ export const resolveLaunchSurface = ({
     return "launch";
   }
 
-  const startParam = telegramStartParam || new URLSearchParams(search).get("startapp") || "";
   const cityPosterPrefix = "city-poster-";
   if (startParam.startsWith(cityPosterPrefix) && startParam.length > cityPosterPrefix.length) {
     const cityPosterSlug = startParam.slice(cityPosterPrefix.length);
@@ -81,12 +81,13 @@ export const resolveLaunchSurface = ({
     }
     return "app";
   }
+  const master = parseMasterStartParam(startParam);
   const beautySlug = parseBeautyStartParam(startParam);
   const beautyAttribution = parseBeautyStartAttribution(startParam);
-  if (beautySlug) {
-    if (typeof window !== "undefined" && normalizedPath !== "/services") {
-      const target = new URL("/services", window.location.origin);
-      target.searchParams.set("beauty", beautySlug);
+  if (master || beautySlug) {
+    if (typeof window !== "undefined" && (!normalizedPath || (normalizedPath === "/services" && new URLSearchParams(search).has("beauty")))) {
+      const target = new URL(master?.profession ? buildMasterPublicLink(master.profession, master.slug) : `/beauty/${master?.slug || beautySlug}`, window.location.origin);
+      if (master?.attributed) { target.searchParams.set("source", "telegram"); target.searchParams.set("medium", "message"); }
       if (beautyAttribution.source) target.searchParams.set("source", beautyAttribution.source);
       if (beautyAttribution.medium) target.searchParams.set("medium", beautyAttribution.medium);
       window.history.replaceState(null, "", `${target.pathname}${target.search}`);

@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { buildTelegramBeautyShareStartParam } from "../../src/beauty/beautyPublicSlug.js";
+import { buildTelegramBeautyShareStartParam, buildTelegramMasterInviteStartParam, type MasterProfessionRoute } from "../../src/beauty/beautyPublicSlug.js";
 import type { BeautyShareLanguage, TelegramBeautyCardInput } from "./telegram-event-card.js";
 import { readEnv } from "./env.js";
 
@@ -66,14 +66,16 @@ const normalizeDate = (value: unknown, language: BeautyShareLanguage) => {
   };
 };
 
-const buildTelegramBeautyInviteUrl = (slug: string) => {
+const buildTelegramBeautyInviteUrl = (slug: string, profession?: string) => {
   const bot = (readEnv("GO_IRL_BOT_USERNAME") || readEnv("VITE_GO_IRL_BOT_USERNAME") || "GOirl_bot")
     .trim()
     .replace(/^@/, "");
   const appName = (readEnv("GO_IRL_APP_NAME") || readEnv("VITE_GO_IRL_APP_NAME") || "")
     .trim()
     .replace(/^\/+|\/+$/g, "");
-  const startParam = buildTelegramBeautyShareStartParam(slug);
+  const category = ["massage", "barber", "hairdresser", "nails"].includes(profession || "") ? profession as MasterProfessionRoute : null;
+  const legacyStartParam = buildTelegramBeautyShareStartParam(slug);
+  const startParam = category ? buildTelegramMasterInviteStartParam(category, slug) + "__tgmsg" : slug.startsWith("beauty-") ? legacyStartParam : `master-${slug}__tgmsg`;
   return `https://t.me/${bot}${appName ? `/${appName}` : ""}?startapp=${encodeURIComponent(startParam || slug)}`;
 };
 
@@ -85,6 +87,7 @@ export type PublicBeautyRow = {
   public_location: string;
   description?: string;
   specialization?: string;
+  service_specialization?: string;
   service_name: string;
   duration_minutes: number;
   price_czk: number;
@@ -175,11 +178,12 @@ export async function loadBeautyShareArtwork(
 
 const beautyFallbackOrigin = "https://go-irl.fun";
 
-const buildPublicBeautyProfileUrl = (origin: string, slug: string) => {
+const buildPublicBeautyProfileUrl = (origin: string, slug: string, profession?: string) => {
+  const path = ["massage","barber","hairdresser","nails"].includes(profession || "") ? `/master/${profession}/${encodeURIComponent(slug)}` : `/beauty/${encodeURIComponent(slug)}`;
   try {
-    return new URL(`/beauty/${encodeURIComponent(slug)}`, origin || beautyFallbackOrigin).toString();
+    return new URL(path, origin || beautyFallbackOrigin).toString();
   } catch {
-    return new URL(`/beauty/${encodeURIComponent(slug)}`, beautyFallbackOrigin).toString();
+    return new URL(path, beautyFallbackOrigin).toString();
   }
 };
 
@@ -232,8 +236,8 @@ export function buildTrustedBeautyCardFromRows<L extends BeautyShareLanguage>(
     participants: 0,
     capacity: 0,
     icon: "✨",
-    inviteUrl: buildTelegramBeautyInviteUrl(row.slug),
-    publicProfileUrl: buildPublicBeautyProfileUrl(publicOrigin, row.slug),
+    inviteUrl: buildTelegramBeautyInviteUrl(row.slug, row.service_specialization),
+    publicProfileUrl: buildPublicBeautyProfileUrl(publicOrigin, row.slug, row.service_specialization),
     beautyServices: services,
     city,
     organizer: row.display_name,

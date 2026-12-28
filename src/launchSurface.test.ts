@@ -31,7 +31,7 @@ describe("resolveLaunchSurface", () => {
     expect(resolveLaunchSurface({ pathname: "/", hash: "", search: "?startapp=beauty-06b9689e8b1ee69a" })).toBe("app");
   });
 
-  it("routes attributed Telegram Beauty startapp links to Services without losing message attribution", () => {
+  it("routes attributed Telegram Beauty startapp links to the exact profile without losing message attribution", () => {
     const replaceState = vi.fn();
     vi.stubGlobal("window", {
       location: { hostname: "go-irl.fun", origin: "https://go-irl.fun" },
@@ -47,7 +47,7 @@ describe("resolveLaunchSurface", () => {
       expect(replaceState).toHaveBeenCalledWith(
         null,
         "",
-        "/services?beauty=beauty-test-studio&source=telegram&medium=message",
+        "/beauty/beauty-test-studio?source=telegram&medium=message",
       );
     } finally {
       vi.unstubAllGlobals();
@@ -101,4 +101,16 @@ describe("resolveLaunchSurface", () => {
     expect(resolveLaunchSurface({ pathname: "/", hash: "", search: "?startapp=event-1" })).toBe("app");
     expect(resolveLaunchSurface({ pathname: "/", hash: "", search: "", telegramStartParam: "event-1" })).toBe("app");
   });
+});
+
+it("opens the exact categorized master in Telegram and does not redirect an unrelated navigation", () => {
+  const replaceState = vi.fn();
+  vi.stubGlobal("window", {location:{hostname:"go-irl.fun",origin:"https://go-irl.fun"},history:{replaceState}});
+  try {
+    expect(resolveLaunchSurface({pathname:"/",hash:"",search:"",telegramStartParam:"hairdresser-ludmila__tgmsg"})).toBe("app");
+    expect(replaceState).toHaveBeenCalledWith(null,"","/master/hairdresser/ludmila?source=telegram&medium=message");
+    replaceState.mockClear();
+    expect(resolveLaunchSurface({pathname:"/masters",hash:"",search:"",telegramStartParam:"hairdresser-ludmila__tgmsg"})).toBe("app");
+    expect(replaceState).not.toHaveBeenCalled();
+  } finally { vi.unstubAllGlobals(); }
 });

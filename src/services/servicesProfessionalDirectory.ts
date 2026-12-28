@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isBrowserMockMode } from "../authSession";
 import { supabase } from "../supabase";
+import { buildMasterPublicLink, isValidMasterPublicSlug } from "../beauty/beautyPublicSlug";
 import type { Language } from "../types";
 import { normalizeServicePriceKind, type ServicePriceKind } from "./serviceQuotePricing";
 import { resolveBeautyLocalizedText, type BeautyLocalizedText } from "../beauty/beautySetupModel";
@@ -64,6 +65,7 @@ type ServicesProfessionalRow = {
   buffer_minutes?: number | null;
   currency: "CZK";
   public_link: string;
+  requested_slug?: string;
   updated_at: string;
 };
 
@@ -151,7 +153,7 @@ const mapProfessional = (row: ServicesProfessionalRow, language: Language): Serv
   priceKind: normalizeServicePriceKind(row.price_kind),
   bufferMinutes: Number.isFinite(Number(row.buffer_minutes)) ? Number(row.buffer_minutes) : 0,
   currency: row.currency,
-  publicLink: row.public_link,
+  publicLink: normalizeProfession(row.service_specialization) && isValidMasterPublicSlug(row.slug) ? buildMasterPublicLink(row.service_specialization as "nails" | "barber" | "massage" | "hairdresser", row.slug) : row.public_link,
   updatedAt: row.updated_at,
 });
 
@@ -287,7 +289,7 @@ export const loadPublicMaster = async (
   if (result.error && isMissingRpc(result.error)) result = await client.rpc("go_irl_get_public_master", { p_slug: slug, p_profession: profession, p_language: language });
   if (result.error) throw result.error;
   const rows = ((result.data || []) as ServicesProfessionalRow[])
-    .filter((row) => row.slug === slug && (!profession || row.service_specialization === profession));
+    .filter((row) => (row.slug === slug || row.requested_slug === slug) && (!profession || row.service_specialization === profession));
   if (new Set(rows.map((row) => row.profile_id)).size > 1) return [];
   return rows.map((row) => mapProfessional(row, language));
 };

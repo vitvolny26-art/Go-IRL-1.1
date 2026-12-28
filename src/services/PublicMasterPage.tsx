@@ -33,7 +33,7 @@ export function PublicMasterPage({ route, language }: { route: PublicMasterRoute
     return () => { active = false; };
   }, [route.slug, route.profession, currentLanguage]);
 
-  const summary = buildBeautyProfessionalProfileSummary(rows, route.slug);
+  const summary = buildBeautyProfessionalProfileSummary(rows, rows[0]?.slug || route.slug);
   const bookingControls = useRef<HTMLDivElement>(null);
   const profileShell = useRef<HTMLElement>(null);
   const [selectedImage, setSelectedImage] = useState<{ url: string; alt: string } | null>(null);

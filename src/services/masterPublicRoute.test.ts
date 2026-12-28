@@ -60,3 +60,10 @@ describe("exact public master page", () => {
     expect(mainSource).toContain(": <ServicesCatalogView");
   });
 });
+
+it("accepts an explicitly resolved former slug but keeps the canonical current master link", async () => {
+  const {client}=stub([{...row("one","ludmila","hairdresser"), requested_slug:"beauty-ludmila"}]);
+  const result=await loadPublicMaster("beauty-ludmila","hairdresser","ru",client);
+  expect(result).toHaveLength(1);
+  expect(result[0]).toMatchObject({slug:"ludmila",publicLink:"/master/hairdresser/ludmila"});
+});

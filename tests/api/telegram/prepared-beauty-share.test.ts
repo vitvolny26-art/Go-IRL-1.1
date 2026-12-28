@@ -72,7 +72,7 @@ describe("consolidated prepared Telegram share route", () => {
     expect(source).not.toContain("buildSocialAttributionUrl");
     expect(source).not.toContain("const landingUrl = buildSocialAttributionUrl");
     expect(beautySource).toContain("buildTelegramBeautyShareStartParam");
-    expect(beautySource).toContain("const startParam = buildTelegramBeautyShareStartParam(slug)");
+    expect(beautySource).toContain("const legacyStartParam = buildTelegramBeautyShareStartParam(slug)");
     expect(beautySource).toContain("?startapp=${encodeURIComponent(startParam || slug)}");
     expect(source).toContain('const publicAppFallbackOrigin = "https://go-irl.fun"');
   });
