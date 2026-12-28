@@ -41,6 +41,7 @@ describe("WEB001 Beauty profile and share-card visual polish", () => {
   it("gives browser and share SVG rendering a local calligraphic font source", () => {
     expect(profileCss).toContain('font-family:"GO IRL Beauty Script Web";');
     expect(profileCss).toContain('/fonts/GreatVibes-Regular.woff2');
+    expect(readFileSync(new URL('../../images/fonts/GreatVibes-Regular.woff2', import.meta.url)).subarray(0,4).toString()).toBe('wOF2');
     expect(shareCardSvgSource).toContain('@font-face{font-family:"GO IRL Beauty Script Web"');
     expect(shareCardSvgSource).toContain('local("Segoe Script")');
     expect(shareCardSvgSource).toContain('font-family="GO IRL Beauty Script Web, GO IRL Beauty Script, Great Vibes, cursive"');
