@@ -49,7 +49,7 @@ describe("WEB001-D3-R1 desktop Services density", () => {
   });
 
   it("moves the reserved professional photo under the desktop address instead of keeping it in the work rail", () => {
-    const locationIndex = professionalProfileSource.indexOf("{professional.publicLocation}</button>");
+    const locationIndex = professionalProfileSource.indexOf("{displayLocation}</button>");
     const photoIndex = professionalProfileSource.indexOf('className="beauty-pro-profile-professional-photo"');
 
     expect(professionalProfileSource).toContain("beautyProfessionalPhotoPortfolioId");

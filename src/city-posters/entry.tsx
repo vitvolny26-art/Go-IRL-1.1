@@ -10,6 +10,7 @@ import "../category-cards.css";
 import "../responsive-shell.css";
 import "./sport-visual-fixture.css";
 import "./cinema/cinema-posters.css";
+import "../desktop-web-polish.css";
 
 applyGoIrlLaunchContext(document.documentElement, resolveGoIrlLaunchContext({
   telegram: window.Telegram,

@@ -32,3 +32,34 @@
     object-position: center;
   }
 }
+
+/* Web profiles have one identity image slot, independent of profession. A
+   missing portrait uses the existing profession artwork, never a fake photo. */
+html[data-go-irl-client="web"] .beauty-pro-profile-hero-copy .beauty-pro-profile-category-cover {
+  display: none !important;
+}
+@media (min-width: 960px) {
+  html[data-go-irl-client="web"] .beauty-pro-profile-shell .beauty-pro-profile-hero-copy .beauty-pro-profile-portrait-fallback {
+    display: block !important;
+    width: min(270px, 100%) !important;
+    min-width: 0;
+    aspect-ratio: 1 / 1;
+    border-radius: 22px;
+    overflow: hidden;
+    border: 1px solid rgba(226,189,78,.52);
+    justify-self: start;
+    margin-top: 16px;
+    box-sizing: border-box;
+  }
+  html[data-go-irl-client="web"] .beauty-pro-profile-portrait-fallback picture {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  html[data-go-irl-client="web"] .beauty-pro-profile-portrait-fallback img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
