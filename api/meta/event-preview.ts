@@ -14,6 +14,7 @@ import { buildMetaEventCalendar } from "../_shared/meta-event-calendar.js";
 import {
   isBeautyShareSlug,
   loadTrustedTelegramBeautyCard,
+  loadTrustedBeautyShareArtwork,
 } from "../_shared/telegram-share-beauty.js";
 import {
   isIndexableEventVisibility,
@@ -252,8 +253,22 @@ const sendBeautyCardImage = async (
   response: VercelResponse,
   asAttachment = false,
   filename = "go-irl-service.jpg",
+  telegramArtwork = false,
 ) => {
-  const jpeg = await renderTelegramBeautyShareCardJpeg(card);
+  // Share the master's persisted, localized artwork rather than replacing it with
+  // a generic render when a ready card exists.
+  const artwork = telegramArtwork ? await loadTrustedBeautyShareArtwork(card.eventId, card.language) : null;
+  let jpeg: Uint8Array;
+  if (artwork) {
+    const media = await fetch(artwork.imageUrl, { signal: AbortSignal.timeout(6000) });
+    const length = Number(media.headers.get("content-length"));
+    if (!media.ok || media.headers.get("content-type")?.split(";")[0] !== "image/jpeg"
+      || length > 5 * 1024 * 1024) return response.status(503).end("beauty_card_unavailable");
+    jpeg = new Uint8Array(await media.arrayBuffer());
+    if (jpeg.length < 4 || jpeg.length > 5 * 1024 * 1024 || jpeg[0] !== 0xff || jpeg[1] !== 0xd8) return response.status(503).end("beauty_card_unavailable");
+  } else {
+    jpeg = await renderTelegramBeautyShareCardJpeg(card);
+  }
   setCardImageResponseHeaders(response, jpeg.length, asAttachment, "public, max-age=300, s-maxage=300", filename);
   return response.status(200).end(jpeg);
 };
@@ -279,6 +294,7 @@ const handleBeautyPreview = async (
       response,
       format === "download",
       `${slug}-${language}.jpg`,
+      first(query?.channel) === "telegram",
     );
   }
 

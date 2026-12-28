@@ -18,3 +18,31 @@ describe("Beauty prepared Telegram share", () => {
     expect(canPrepareBeautyTelegramShare("https://go-irl-1-0.vercel.app/beauty/Test%20Studio")).toBe(false);
   });
 });
+
+describe("exact Telegram master share transport", () => {
+  it("uses the current slug, calls native shareMessage only for a valid prepared ID, and reports success", async () => {
+    const {sharePreparedTelegramBeauty} = await import("./telegramPreparedBeautyShare");
+    const {vi} = await import("vitest");
+    const shareMessage=vi.fn((_id:string,cb:(sent:boolean)=>void)=>cb(true));
+    const fetchMock=vi.fn(async()=>new Response(JSON.stringify({preparedMessageId:"prepared-test"})));
+    vi.stubGlobal("window",{Telegram:{WebApp:{initData:"fixture-data",shareMessage,isVersionAtLeast:()=>true}},setTimeout,clearTimeout});
+    vi.stubGlobal("fetch",fetchMock);
+    try {
+      expect(await sharePreparedTelegramBeauty("https://go-irl.fun/master/hairdresser/ludmila/ru","", "ru")).toBe("shared");
+      expect(shareMessage).toHaveBeenCalledWith("prepared-test",expect.any(Function));
+      expect(fetchMock).toHaveBeenCalledWith(preparedTelegramBeautyShareEndpoint,expect.objectContaining({body:expect.stringContaining('"slug":"ludmila"')}));
+    } finally {vi.unstubAllGlobals();}
+  });
+
+  it("returns unavailable before attempting native share on unsupported clients", async () => {
+    const {sharePreparedTelegramBeauty} = await import("./telegramPreparedBeautyShare");
+    const {vi} = await import("vitest");
+    const shareMessage=vi.fn(); const fetchMock=vi.fn();
+    vi.stubGlobal("window",{Telegram:{WebApp:{initData:"fixture-data",shareMessage,isVersionAtLeast:()=>false}},setTimeout,clearTimeout});
+    vi.stubGlobal("fetch",fetchMock);
+    try {
+      expect(await sharePreparedTelegramBeauty("https://go-irl.fun/master/hairdresser/ludmila","", "ru")).toBe("unavailable");
+      expect(fetchMock).not.toHaveBeenCalled();expect(shareMessage).not.toHaveBeenCalled();
+    } finally {vi.unstubAllGlobals();}
+  });
+});

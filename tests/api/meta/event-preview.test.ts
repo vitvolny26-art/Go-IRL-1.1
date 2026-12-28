@@ -81,7 +81,8 @@ describe("Meta event preview copy", () => {
     expect(source).toContain("renderTelegramBeautyShareCardJpeg(card)");
     expect(source).toContain('`${slug}-${language}.jpg`');
     expect(source).not.toContain("sendStoredBeautyCardImage");
-    expect(source).not.toContain("artwork.imageUrl");
+    expect(source).toContain("telegramArtwork ? await loadTrustedBeautyShareArtwork");
+    expect(source).toContain('first(query?.channel) === "telegram"');
   });
 
   it("keeps Activity social images on the canonical public origin", () => {

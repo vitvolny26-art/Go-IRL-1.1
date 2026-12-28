@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { MessageCircle, MoreHorizontal, Share2 } from "lucide-react";
 import {
   buildCardShareDownloadUrl,
+  buildCardShareImageUrl,
   buildCardShareLandingUrl,
   buildMessengerShareBridgeTarget,
   buildCardShareTarget,
@@ -13,6 +14,8 @@ import {
 } from "../cardShare";
 import { openExternalShareTarget, openTelegramShareTarget } from "../cardShareNavigation";
 import { getTelegramWebApp } from "../telegram";
+import { beautySlugFromPublicLink } from "../beauty/beautyPublicSlug";
+import { buildBeautyFileShareBridgeTarget } from "../telegramBeautyFileShareBridge";
 import type { PreparedTelegramShareResult } from "../telegramPreparedShare";
 import { canPrepareBeautyTelegramShare, sharePreparedTelegramBeauty } from "../telegramPreparedBeautyShare";
 import type { ShareProvider } from "../userPreferences";
@@ -222,6 +225,9 @@ export function CardShareAction({
   const [preparingMessenger, setPreparingMessenger] = useState(false);
   const [preparedMessenger, setPreparedMessenger] = useState<PreparedMessengerShare | null>(null);
   const [preparedMessengerPreviewUrl, setPreparedMessengerPreviewUrl] = useState("");
+  const [telegramFallback, setTelegramFallback] = useState(false);
+  const [preparingTelegram, setPreparingTelegram] = useState(false);
+  const [telegramArtworkState, setTelegramArtworkState] = useState<"loading" | "ready" | "error">("loading");
   const rootRef = useRef<HTMLSpanElement>(null);
   const activityId = useMemo(() => activityIdFromInviteUrl(url), [url]);
   const joinedIds = useAppStore((state) => state.joinedIds);
@@ -231,6 +237,13 @@ export function CardShareAction({
   const showUnread = variant === "icon" && canShowEventCardUnread(activityId, joinedIds, unreadCount);
   const whatsappCopy = whatsappLabels[language];
   const messengerCopy = messengerLabels[language];
+  const telegramArtworkUrl = (download = false) => {
+    const raw = download ? buildCardShareDownloadUrl(content) : buildCardShareImageUrl(content);
+    if (!raw) return "";
+    const target = new URL(raw);
+    target.searchParams.set("channel", "telegram");
+    return target.toString();
+  };
 
   useEffect(() => {
     if (!preparedWhatsApp?.file) {
@@ -363,7 +376,7 @@ export function CardShareAction({
       ? content
       : { ...content, shareAlias: activityShareAlias });
     const serviceSlug = isServiceShare
-      ? decodeURIComponent(new URL(landingUrl).pathname.match(/^\/s\/([^/]+)(?:\/(?:ru|uk|cs|en|pl|sk))?\/?$/)?.[1] || "")
+      ? beautySlugFromPublicLink(content.url)
       : "";
     const shareAlias = isServiceShare ? serviceSlug : activityShareAlias;
     if (!shareAlias) throw new Error("Missing Service share slug");
@@ -466,8 +479,19 @@ export function CardShareAction({
         const result = await onTelegramShare();
         if (result === "shared" || result === "cancelled") return;
       } else if (canPrepareBeautyTelegramShare(url)) {
-        const result = await sharePreparedTelegramBeauty(url, selectedDate || date, language);
-        if (result === "shared" || result === "cancelled") return;
+        setPreparingTelegram(true);
+        try {
+          const result = await sharePreparedTelegramBeauty(url, selectedDate || date, language);
+          if (result === "shared") return;
+          // No second send on cancellation. Offer an explicit JPEG fallback.
+          // Unsupported clients and unauthenticated web cannot send inline photos.
+          // Keep the actual JPEG available rather than silently sending only a URL.
+          setTelegramArtworkState("loading");
+          setTelegramFallback(true);
+          return;
+        } finally {
+          setPreparingTelegram(false);
+        }
       }
       openTelegramShareTarget(buildCardShareTarget(channel, content));
       return;
@@ -735,6 +759,32 @@ export function CardShareAction({
             </button>
           ) : null}
         </span>
+      ) : null}
+      {typeof document !== "undefined" && (preparingTelegram || telegramFallback) ? createPortal(
+        <div className="whatsapp-share-prepared-backdrop telegram-share-prepared-backdrop" role="presentation">
+          <section className="whatsapp-share-prepared" role="dialog" aria-modal="true" aria-label="Telegram">
+            {preparingTelegram ? <strong>{whatsappCopy.preparing}</strong> : <>
+              <strong>Telegram · {telegramArtworkState === "ready" ? whatsappCopy.title : telegramArtworkState === "loading" ? whatsappCopy.preparing : whatsappCopy.failed}</strong>
+              <img src={telegramArtworkUrl()} alt={title} onLoad={() => setTelegramArtworkState("ready")} onError={() => setTelegramArtworkState("error")} />
+              <button className="whatsapp-share-send" type="button" disabled={telegramArtworkState !== "ready"} onClick={() => {
+                const landing = new URL(buildCardShareLandingUrl(content));
+                landing.searchParams.set("language", language);
+                const bridge = buildBeautyFileShareBridgeTarget(landing.toString(), title, undefined, "telegram");
+                if (bridge) openExternalShareTarget(bridge);
+              }}><img src="/icons/telegram.svg" alt="" />{whatsappCopy.share} · Telegram</button>
+              <button className="whatsapp-share-download" type="button" disabled={telegramArtworkState !== "ready"} onClick={() => {
+                const downloadUrl = telegramArtworkUrl(true);
+                if (!downloadUrl) return;
+                const webApp = getTelegramWebApp();
+                if (webApp?.downloadFile && (!webApp.isVersionAtLeast || webApp.isVersionAtLeast("8.0"))) {
+                  try { webApp.downloadFile({ url: downloadUrl, file_name: "go-irl-master.jpg" }); return; } catch { /* use browser */ }
+                }
+                openExternalShareTarget(downloadUrl);
+              }}>{whatsappCopy.download}</button>
+              <button className="whatsapp-share-close" type="button" onClick={() => setTelegramFallback(false)}>{whatsappCopy.close}</button>
+            </>}
+          </section>
+        </div>, document.body,
       ) : null}
       {typeof document !== "undefined" && (preparingWhatsApp || preparedWhatsApp) ? createPortal(
         <div className="whatsapp-share-prepared-backdrop" role="presentation">

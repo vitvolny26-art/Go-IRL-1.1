@@ -80,6 +80,7 @@ const buildTelegramBeautyInviteUrl = (slug: string, profession?: string) => {
 };
 
 export type PublicBeautyRow = {
+  requested_slug?: string;
   profile_id: string;
   slug: string;
   display_name: string;
@@ -135,6 +136,20 @@ export async function loadPublicBeautyRows(
   }
   if (result.error) throw result.error;
   return (result.data || []) as PublicBeautyRow[];
+}
+
+/** Resolve both canonical and retired names through the same published master contract. */
+export async function loadPublicBeautyRowsForSlug(client: SupabaseClient, slug: string, language: BeautyShareLanguage): Promise<PublicBeautyRow[]> {
+  const result = await client.rpc("go_irl_get_public_master_v2", {
+    p_slug: slug, p_profession: null, p_language: language,
+  });
+  if (result.error && !isMissingRpc(result.error)) throw result.error;
+  const rows = result.error
+    ? await loadPublicBeautyRows(client, language)
+    : (result.data || []) as PublicBeautyRow[];
+  const exact = rows.filter(row => row.slug === slug || row.requested_slug === slug);
+  if (new Set(exact.map(row => row.profile_id)).size !== 1 || new Set(exact.map(row => row.slug)).size !== 1) return [];
+  return exact;
 }
 
 export const localizedBeautyShareArtworkPath = (
@@ -260,8 +275,8 @@ export async function loadTrustedTelegramBeautyCard<L extends BeautyShareLanguag
 ): Promise<(TelegramBeautyCardInput & { language: L }) | null> {
   void _selectedTime;
   const client = db();
-  const rows = await loadPublicBeautyRows(client, language);
-  return buildTrustedBeautyCardFromRows(rows, slug, language, selectedDate, publicOrigin);
+  const rows = await loadPublicBeautyRowsForSlug(client, slug, language);
+  return rows.length ? buildTrustedBeautyCardFromRows(rows, rows[0].slug, language, selectedDate, publicOrigin) : null;
 }
 
 export const loadTrustedBeautyShareArtwork = async (

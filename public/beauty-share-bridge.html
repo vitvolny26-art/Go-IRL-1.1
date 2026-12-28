@@ -25,7 +25,7 @@
       <h1 id="heading">Share business card</h1>
       <p id="hint">Tap the button and choose WhatsApp in the system share menu.</p>
       <img id="preview" alt="GO IRL Beauty card" />
-      <button id="share" type="button">Share JPEG</button>
+      <button id="share" type="button" disabled>Share JPEG</button>
       <a id="download" download="go-irl-beauty-card.jpg">Download JPEG</a>
       <div id="status" role="status" aria-live="polite"></div>
     </main>
@@ -57,7 +57,7 @@
 
       document.documentElement.lang = language;
       document.querySelector("#heading").textContent = t.heading;
-      document.querySelector("#hint").textContent = t.hint;
+      document.querySelector("#hint").textContent = params.get("channel") === "telegram" ? t.hint.replace("WhatsApp", "Telegram") : t.hint;
       document.querySelector("#share").textContent = t.share;
       download.textContent = t.download;
 
@@ -70,16 +70,28 @@
         download.removeAttribute("href");
       }
 
-      document.querySelector("#share").addEventListener("click", async () => {
+      const shareButton = document.querySelector("#share");
+      let preparedFile = null;
+      async function prepareFile() {
         if (!imageUrl) return;
         status.textContent = t.preparing;
         try {
-          const response = await fetch(imageUrl.toString(), { cache: "no-store", headers: { Accept: "image/jpeg" } });
+          const response = await fetch(imageUrl.toString(), { headers: { Accept: "image/jpeg" }, signal: AbortSignal.timeout(12000) });
           if (!response.ok) throw new Error(`image_${response.status}`);
           const blob = await response.blob();
-          if (!blob.type.startsWith("image/jpeg")) throw new Error("image_type");
+          if (!blob.type.startsWith("image/jpeg") || !blob.size || blob.size > 5 * 1024 * 1024) throw new Error("image_type");
           const file = new File([blob], "go-irl-beauty-card.jpg", { type: "image/jpeg" });
-          const data = { files: [file], title: shareTitle, text: shareText };
+          preparedFile = file;
+          shareButton.disabled = false;
+          status.textContent = "";
+        } catch { status.textContent = t.failed; }
+      }
+      void prepareFile();
+      document.querySelector("#share").addEventListener("click", async () => {
+        if (!preparedFile) return;
+        try {
+          const data = { files: [preparedFile], title: shareTitle, text: shareText };
+          // File is already loaded, retaining the user's click activation for the share picker.
           if (typeof navigator.share === "function" && (typeof navigator.canShare !== "function" || navigator.canShare(data))) {
             await navigator.share(data);
             status.textContent = "";
@@ -88,7 +100,7 @@
           status.textContent = t.unavailable;
         } catch (error) {
           if (error && error.name === "AbortError") { status.textContent = ""; return; }
-          status.textContent = t.failed;
+          status.textContent = t.unavailable;
         }
       });
     </script>

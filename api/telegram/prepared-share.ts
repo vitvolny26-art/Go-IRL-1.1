@@ -188,10 +188,11 @@ async function prepareBeautyShare(
   const language = body.language as Parameters<typeof loadTrustedTelegramBeautyCard>[1];
   const appOrigin = publicAppOrigin();
   const card = await loadTrustedTelegramBeautyCard(slug, language, body.date, body.time, appOrigin);
-  if (!card) return json(response, 404, { error: "beauty_profile_not_found" });
+  if (!card) { console.warn("telegram_beauty_share_unavailable", { reason: "profile_not_found" }); return json(response, 404, { error: "beauty_profile_not_found" }); }
 
   const persistedArtwork = await loadTrustedBeautyShareArtwork(card.eventId, language).catch(() => null);
   if (!persistedArtwork?.imageUrl || !await isUsableBeautyArtwork(persistedArtwork.imageUrl)) {
+    console.warn("telegram_beauty_share_unavailable", { reason: "artwork_not_ready" });
     return json(response, 409, { error: "beauty_card_not_ready" });
   }
   const imageUrl = persistedArtwork.imageUrl;
