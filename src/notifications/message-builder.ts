@@ -51,6 +51,7 @@ const localized = (value: EventNotificationDelivery["payload"]["title"], languag
 
 export const buildEventNotificationText = (delivery: EventNotificationDelivery) => {
   const labels = copy[delivery.language];
+  if(delivery.kind === "services.promotion_consent_requested")return localized(delivery.payload.title,delivery.language)||"GO IRL";
   if (delivery.kind === "activity.organizer_join_alert") return "GO IRL";
   if (delivery.kind === "social.favorited") return labels.headings[delivery.kind] || "GO IRL";
   if (delivery.kind === "post_event.organizer_confirmation" && delivery.payload.postEventStage === "organizer_feedback") {

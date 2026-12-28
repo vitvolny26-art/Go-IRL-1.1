@@ -1,3 +1,4 @@
+import {createHash} from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { readEnv,requireEnv } from "./env.js";
 import { productionPilotDependencies,PILOT_ACTIVITY_ID } from "./instagram-city-poster-pilot.js";
@@ -240,6 +241,7 @@ export async function runProductionMetaSocialRelay(target?:FastRelayTarget){
        Date.parse(source.sourceUpdatedAt)!==Date.parse(m.sourceUpdatedAt)||Date.parse(source.expiresAt)!==Date.parse(spec.expiresAt))
       throw Error("meta_relay_exhibition_source_changed");
      if(m.preparedFeed===true){
+      if(source.lifetime===true&&(typeof source.ownerCaptionSha256!=="string"||createHash("sha256").update(m.caption).digest("hex")!==source.ownerCaptionSha256))throw Error("meta_relay_prepared_master_caption_changed");
       const evidence=await db.rpc("int009_social_017_manual_master_evidence",{p_campaign_id:spec.eventId});
       const e=evidence.data?.[0];
       if(evidence.error||!Array.isArray(evidence.data)||evidence.data.length!==1||
