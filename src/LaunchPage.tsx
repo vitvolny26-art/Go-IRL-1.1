@@ -11,7 +11,6 @@ import { getTranslation, localeByLanguage } from "./i18n";
 import { isCanonicalWebGuest } from "./launchSurface";
 import { loadPublicActivityPreviews, type PublicActivityPreview } from "./publicActivityPreviews";
 import { loadProfessionalDirectory, type ServicesProfessional } from "./services/servicesProfessionalDirectory";
-import { GuestServicesDemoCard } from "./services/GuestServicesDemoCard";
 import { isGuestServicesPreview } from "./services/servicesGuestPreview";
 import { getTelegramInitData } from "./telegram";
 import type { Language } from "./types";
@@ -156,15 +155,15 @@ export function LaunchPage({ language, selectedCityId, onLanguageChange, onCityC
           </article>)}</div> : <p className="launch-preview-empty">{t.emptyEvents}</p>}
         </section>
 
-        <section className="launch-preview-section" id="launch-masters-preview" aria-label={t.masters}>
+        {!guestServices && <section className="launch-preview-section" id="launch-masters-preview" aria-label={t.masters}>
           <div className="launch-preview-heading"><h2>{t.masters}</h2><small>{t.readOnly}</small></div>
-          {guestServices ? <GuestServicesDemoCard language={language} /> : previewLoading ? <p className="launch-preview-empty">{t.loading}</p> : professionals.length ? <div className="launch-preview-grid">{professionals.map((professional) => <article className="launch-preview-card" key={professional.profileId} aria-disabled="true">
+          {previewLoading ? <p className="launch-preview-empty">{t.loading}</p> : professionals.length ? <div className="launch-preview-grid">{professionals.map((professional) => <article className="launch-preview-card" key={professional.profileId} aria-disabled="true">
             <strong>{professional.displayName}</strong>
             <span>{professional.serviceName}</span>
             <small>{professional.publicLocation}</small>
             <b>{professional.priceCzk} {professional.currency}</b>
           </article>)}</div> : <p className="launch-preview-empty">{t.emptyMasters}</p>}
-        </section>
+        </section>}
       </main>
     </div>
   );

@@ -95,7 +95,7 @@ function ProfessionalSection({ title, professionals, language, artworkVariant = 
 export function ServicesForYouView(props: { language: Language; selectedCityId: string }) {
   if (isGuestServicesPreview()) return <section className="page-section services-client-view services-for-you-view">
     <div className="page-title"><Sparkles /><div><h1>{copy[props.language].forYou}</h1></div></div>
-    <GuestServicesDemoCard language={props.language} />
+    <GuestServicesDemoCard language={props.language} artworkVariant="sheet" />
   </section>;
   return <AuthenticatedServicesForYouView {...props} />;
 }
@@ -200,7 +200,7 @@ function AuthenticatedServicesForYouView({ language, selectedCityId }: { languag
 export function ServicesCatalogView(props: { language: Language; selectedCityId: string }) {
   if (isGuestServicesPreview()) return <section className="page-section services-client-view services-catalog-view">
     <div className="page-title"><Compass /><div><h1>{copy[props.language].catalog}</h1></div></div>
-    <GuestServicesDemoCard language={props.language} />
+    <GuestServicesDemoCard language={props.language} artworkVariant="card" />
   </section>;
   return <AuthenticatedServicesCatalogView {...props} />;
 }

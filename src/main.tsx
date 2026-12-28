@@ -73,6 +73,7 @@ import "./beauty/beauty-booking-notice-overrides.css";
 import "./responsive-shell.css";
 import "./afishi015-festival-meta-overrides.css";
 import "./desktop-web-polish.css";
+import "./services/service-catalog-meta.css";
 
 type StoredPreferences = {
   language?: UserLanguage;
