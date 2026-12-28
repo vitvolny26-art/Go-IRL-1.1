@@ -23,6 +23,8 @@ export const beautyContactLink = (channel: BeautyContactChannel, entry: BeautyCo
   if (channel === "viber") { const number = phone(raw); return number ? `viber://chat?number=${encodeURIComponent(number)}` : null; }
   if (channel === "whatsapp") { const number = phone(raw); return number ? `https://wa.me/${number.slice(1)}` : null; }
   if (channel === "telegram") {
+    const number = phone(raw);
+    if (number) return `https://t.me/${number}`;
     const username = handle(raw);
     return safeHandle(username) ? `https://t.me/${username}` : null;
   }
