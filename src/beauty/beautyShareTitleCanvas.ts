@@ -47,6 +47,7 @@ export const drawBeautyShareTitle = async (
   context.fillStyle = /^#[0-9a-f]{6}$/iu.test(workspace.shareCard.textColor)
     ? workspace.shareCard.textColor
     : "#ffffff";
-  context.fillText(title, 80, 150);
+  context.textAlign = "center";
+  context.fillText(title, 442.5, 150);
   context.restore();
 };

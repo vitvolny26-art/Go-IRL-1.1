@@ -64,7 +64,7 @@ describe("WEB001 Beauty profile and share-card visual polish", () => {
     expect(shareCardTitleCanvasSource).toContain('context.font = `400 ${fontSize}px ${beautyShareTitleFontFamily}, ${beautyShareTitleFontFallback}`');
     expect(shareCardTitleCanvasSource).toContain('workspace.shareCard.textColor');
     expect(shareCardTitleCanvasSource).not.toContain("context.fillStyle = gradient;");
-    expect(shareCardSvgSource).toContain('data-beauty-premium-title="true" x="80" y="150" fill="${textColor}"');
+    expect(shareCardSvgSource).toContain('data-beauty-premium-title="true" x="442.5" y="150" text-anchor="middle" fill="${textColor}"');
     expect(shareCardEditorSource).toContain("const beautyShareImageTimeoutMs = 4_000;");
     expect(shareCardEditorSource).toContain("beauty_share_image_load_timeout");
     expect(shareCardSocialAssetsSource).toContain("const beautySocialImageTimeoutMs = 4_000;");
