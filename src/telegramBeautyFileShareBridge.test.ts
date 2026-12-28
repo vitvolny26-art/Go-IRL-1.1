@@ -25,3 +25,13 @@ describe("Telegram Beauty file share bridge", () => {
     expect(buildBeautyFileShareBridgeTarget("GO IRL: Running", "Running", "fixed")).toBe("");
   });
 });
+
+it("uses the current categorized master link and exact Telegram artwork in the fallback", () => {
+  const target = new URL(buildBeautyFileShareBridgeTarget("https://go-irl.fun/master/hairdresser/ludmila/ru","Ludmyla","fixed","telegram"));
+  expect(target.searchParams.get("channel")).toBe("telegram");
+  expect(target.searchParams.get("text")).toBe("https://go-irl.fun/master/hairdresser/ludmila/ru");
+  const image = new URL(target.searchParams.get("image") || "");
+  expect(image.searchParams.get("slug")).toBe("ludmila");
+  expect(image.searchParams.get("channel")).toBe("telegram");
+  expect(image.searchParams.get("language")).toBe("ru");
+});

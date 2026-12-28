@@ -1,15 +1,16 @@
 import { getTelegramWebApp } from "./telegram";
+import { beautySlugFromPublicLink } from "./beauty/beautyPublicSlug";
 
 const shareApiOrigin = "https://go-irl-1-1.vercel.app";
 const publicAppOrigin = "https://go-irl.fun";
-const beautyLandingPattern = /^\/s\/(beauty-[a-z0-9]+(?:-[a-z0-9]+)*)\/?$/i;
+const beautyLandingPattern = /^\/s\/([a-z0-9]+(?:-[a-z0-9]+)*)(?:\/(?:ru|uk|cs|en|pl|sk))?\/?$/i;
 let installed = false;
 
 const findBeautyLandingUrl = (text: string) => {
   for (const candidate of text.match(/https?:\/\/[^\s]+/g) || []) {
     try {
       const url = new URL(candidate);
-      if (beautyLandingPattern.test(url.pathname)) return url;
+      if (url.origin === publicAppOrigin && (beautyLandingPattern.test(url.pathname) || beautySlugFromPublicLink(url.toString()))) return url;
     } catch {
       // Ignore malformed text fragments.
     }
@@ -21,18 +22,21 @@ export const buildBeautyFileShareBridgeTarget = (
   text: string,
   title: string,
   nonce = Date.now().toString(36),
+  channel: "telegram" | "whatsapp" = "whatsapp",
 ) => {
   const landing = findBeautyLandingUrl(text);
   const match = landing?.pathname.match(beautyLandingPattern);
-  const slug = match?.[1]?.toLowerCase() || "";
+  const slug = match?.[1]?.toLowerCase() || (landing ? beautySlugFromPublicLink(landing.toString()) : "");
   if (!landing || !slug) return "";
 
-  const language = landing.searchParams.get("language") || "ru";
+  const locale = landing.pathname.match(/\/(ru|uk|cs|en|pl|sk)\/?$/)?.[1];
+  const language = landing.searchParams.get("language") || locale || "ru";
   const date = landing.searchParams.get("date") || "";
   const image = new URL("/api/meta/event-preview", shareApiOrigin);
   image.searchParams.set("slug", slug);
   image.searchParams.set("language", language);
   if (date) image.searchParams.set("date", date);
+  if (channel === "telegram") image.searchParams.set("channel", "telegram");
   image.searchParams.set("format", "image");
   image.searchParams.set("v", "13");
   image.searchParams.set("share", nonce);
@@ -42,6 +46,7 @@ export const buildBeautyFileShareBridgeTarget = (
   bridge.searchParams.set("text", text);
   bridge.searchParams.set("title", title || "GO IRL Beauty");
   bridge.searchParams.set("language", language);
+  bridge.searchParams.set("channel", channel);
   return bridge.toString();
 };
 

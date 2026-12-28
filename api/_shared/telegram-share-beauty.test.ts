@@ -129,3 +129,13 @@ describe("Beauty Telegram share", () => {
     });
   });
 });
+
+it("resolves retired names to exactly one currently published master for sharing", async () => {
+  const { loadPublicBeautyRowsForSlug } = await import("./telegram-share-beauty");
+  const row = {profile_id:"one",slug:"ludmila",requested_slug:"beauty-ludmila",service_specialization:"hairdresser"};
+  const rpc = vi.fn(async () => ({data:[row,{profile_id:"other",slug:"other"}],error:null}));
+  expect(await loadPublicBeautyRowsForSlug({rpc} as unknown as SupabaseClient,"beauty-ludmila","ru")).toEqual([row]);
+  expect(rpc).toHaveBeenCalledWith("go_irl_get_public_master_v2",{p_slug:"beauty-ludmila",p_profession:null,p_language:"ru"});
+  rpc.mockResolvedValueOnce({data:[row,{...row,profile_id:"other"}],error:null});
+  expect(await loadPublicBeautyRowsForSlug({rpc} as unknown as SupabaseClient,"beauty-ludmila","ru")).toEqual([]);
+});

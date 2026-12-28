@@ -16,10 +16,12 @@ const avatarCropperSource = readFileSync(new URL("../avatarCropper.ts", import.m
 const avatarCropperCss = readFileSync(new URL("../avatar-cropper.css", import.meta.url), "utf8");
 
 describe("WEB001 Beauty profile and share-card visual polish", () => {
-  it("keeps the desktop professional photo square and 50 percent larger", () => {
+  it("keeps the desktop professional photo square without overflowing its identity column", () => {
     expect(profileCss).toContain('html[data-go-irl-client="web"] .beauty-pro-profile-intro{overflow-x:hidden!important}');
-    expect(professionalPhotoSquareCss).toContain("width: 270px !important;");
-    expect(professionalPhotoSquareCss).toContain("max-width: 270px !important;");
+    expect(professionalPhotoSquareCss).toContain("width: min(270px, 100%) !important;");
+    expect(professionalPhotoSquareCss).toContain("grid-template-columns: minmax(0, 1fr) !important;");
+    expect(professionalPhotoSquareCss).toContain("min-width: 0 !important;");
+    expect(professionalPhotoSquareCss).toContain("max-width: 100% !important;");
     expect(professionalPhotoSquareCss).toContain("aspect-ratio: 1 / 1 !important;");
     expect(professionalPhotoSquareCss).toContain("object-fit: cover;");
   });

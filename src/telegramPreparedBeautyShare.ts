@@ -22,7 +22,7 @@ export async function sharePreparedTelegramBeauty(
   const webApp = getTelegramWebApp();
   const initData = getTelegramInitData();
   const slug = beautySlugFromUrl(url);
-  if (!webApp?.shareMessage || !initData || !slug) return "unavailable";
+  if (!webApp?.shareMessage || !initData || !slug || (webApp.isVersionAtLeast && !webApp.isVersionAtLeast("8.0"))) return "unavailable";
 
   const { date, time } = dateParts(dateLabel);
   try {
