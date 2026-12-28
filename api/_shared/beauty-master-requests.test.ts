@@ -12,6 +12,7 @@ const valid = {
   city: "Přerov",
   translatedPayloadJson: "",
   normalizedWorkspacePayloadJson: "",
+  zohoLeadId: "",
   translationValidationStatus: "",
 };
 
