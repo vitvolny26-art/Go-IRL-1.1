@@ -84,6 +84,7 @@ export const buildBeautyShareCardFingerprint = (
   backgroundImage: resolveBeautyShareImageIdentity(workspace.shareCard.backgroundImageDataUrl),
   logoImage: resolveBeautyShareImageIdentity(workspace.shareCard.logoImageDataUrl),
   backgroundPositionY: workspace.shareCard.backgroundPositionY,
+  titleOverlayOpacity: workspace.shareCard.titleOverlayOpacity,
   textColor: workspace.shareCard.textColor,
 }));
 
