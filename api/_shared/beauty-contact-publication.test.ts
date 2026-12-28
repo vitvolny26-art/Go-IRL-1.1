@@ -21,6 +21,12 @@ describe("contact publication owner boundary", () => {
     expect((await handleBeautyContactPublication(put(payload), deps)).status).toBe(401);
     expect(deps.replacePublished).not.toHaveBeenCalled();
   });
+  it("fails closed when ownership lookup errors", async () => {
+    const deps = fixture();
+    deps.isCurrentOwner = vi.fn(async () => { throw new Error("owner_lookup_unavailable"); });
+    expect((await handleBeautyContactPublication(put(payload), deps)).status).toBe(503);
+    expect(deps.replacePublished).not.toHaveBeenCalled();
+  });
   it("denies foreign owner before any storage write", async () => {
     const deps = fixture();
     deps.isCurrentOwner = vi.fn(async () => false);
