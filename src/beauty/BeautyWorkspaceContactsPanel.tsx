@@ -53,7 +53,7 @@ export function BeautyWorkspaceContactsPanel() {
       assertBeautyWorkspaceScope(scope);
       if (!response.ok) throw new Error("publish_failed");
       setStatus("Контакты опубликованы");
-    } catch { setStatus("Публикация не выполнена"); throw new Error("publish_failed"); }
+    } catch { setStatus("Публикация не выполнена"); }
     finally { setPublishing(false); }
   };
   return <section className="is-wide">
