@@ -43,7 +43,7 @@ export const saveBeautyContactDraft = (storage: Pick<Storage, "setItem">, accoun
 
 /** Publish only explicit visible and validated links; never upload private drafts. */
 export const beautyContactPublication = (contacts: BeautyMasterContacts) =>
-  BEAUTY_CONTACT_CHANNELS.flatMap(channel => {
+  (["viber", "whatsapp", "telegram", "messenger"] as const).flatMap(channel => {
     const entry = contacts[channel];
     const href = beautyContactLink(channel, entry);
     return href ? [{ channel, href }] : [];
