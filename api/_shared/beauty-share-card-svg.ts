@@ -92,7 +92,7 @@ const buildBeautyShareCardSvgVariant = (input: TelegramBeautyCardInput, variant:
   const estimatedTextWidth = (value: string, fontSize: number) => Array.from(value).reduce((sum, char) =>
     sum + (/[ilI1.,:;!| ]/u.test(char) ? 0.3 : /[MWЖШЩЮФ]/u.test(char) ? 0.9 : 0.56) * fontSize, 0);
   const titleBackdropWidth = Math.min(755, Math.max(100, Math.ceil(estimatedTextWidth(name, nameFontSize) + 32)));
-  const descriptionBackdropWidth = Math.min(755, Math.max(100, Math.ceil(Math.max(0, ...descriptionLines.map((line) => estimatedTextWidth(line, 26))) + 32)));
+  const descriptionBackdropWidth = Math.min(755, Math.max(100, Math.ceil(estimatedTextWidth(descriptionLines.at(-1) || "", 26) + 32)));
   const descriptionBackdropHeight = 32 + Math.max(1, descriptionLines.length) * 37;
 
   const monogram = monogramFor(name);
