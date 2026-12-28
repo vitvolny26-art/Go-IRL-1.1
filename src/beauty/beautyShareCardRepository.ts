@@ -1,3 +1,4 @@
+import { isDefaultBeautyShareTypography, normalizeBeautyShareTypography } from "../../api/_shared/beauty-share-typography.js";
 import {
   getCurrentAuthIdentity,
   getCurrentUserKey,
@@ -49,7 +50,7 @@ const stateFor = (scope: BeautyWorkspaceScope): ShareCardRevisionState => {
   return state;
 };
 
-type ShareCardRow = { profile_id: string; template_version: number; card_status: BeautyShareCard["status"]; background_object_path: string | null; logo_object_path: string | null; generated_object_path: string | null; background_position_y: number; service_ids: string[] | null; source_fingerprint: string; error_message: string; generated_at: string | null; updated_at: string; };
+type ShareCardRow = { title_font?: string; description_font?: string; profile_id: string; template_version: number; card_status: BeautyShareCard["status"]; background_object_path: string | null; logo_object_path: string | null; generated_object_path: string | null; background_position_y: number; service_ids: string[] | null; source_fingerprint: string; error_message: string; generated_at: string | null; updated_at: string; };
 type SaveRow = { save_status: "saved" | "conflict"; profile_id: string; card_status: BeautyShareCard["status"]; updated_at: string; };
 type BeautyProfileIdentityRow = { services?: unknown };
 const usesTrustedBeautyStorage = () => { const identity = getCurrentAuthIdentity(); return !isBrowserMockMode() && (identity?.source === "trusted-telegram" || identity?.source === "trusted-provider") && getCurrentUserRole() === "professional"; };
@@ -99,7 +100,11 @@ export const loadRemoteBeautyShareCard = async (workspace: BeautyWorkspace, lang
   assertBeautyWorkspaceScope(scope);
   if (!trusted) return workspace;
   const state = stateFor(scope);
-  const result = await beautyWorkspaceSupabase(scope).rpc("get_my_beauty_share_card");
+  const typedResult = await beautyWorkspaceSupabase(scope).rpc("get_my_beauty_share_card_v2");
+  assertBeautyWorkspaceScope(scope);
+  const result = typedResult.error?.code === "PGRST202"
+    ? await beautyWorkspaceSupabase(scope).rpc("get_my_beauty_share_card")
+    : typedResult;
   assertBeautyWorkspaceScope(scope);
   if (result.error) { if (result.error.code === "PGRST202") return workspace; throw result.error; }
   const row = (Array.isArray(result.data) ? result.data[0] : result.data) as ShareCardRow | undefined;
@@ -114,7 +119,7 @@ export const loadRemoteBeautyShareCard = async (workspace: BeautyWorkspace, lang
     : workspace.shareCard.serviceIds;
   const [backgroundImageDataUrl, logoImageDataUrl] = await Promise.all([signedAssetUrl(row.background_object_path, scope), signedAssetUrl(row.logo_object_path, scope)]);
   assertBeautyWorkspaceScope(scope);
-  return { ...workspace, shareCard: { ...workspace.shareCard, enabled: row.card_status !== "deleted", backgroundImageDataUrl, logoImageDataUrl, backgroundPositionY: row.background_position_y, serviceIds, status: row.card_status, generatedImageDataUrl: generatedPublicUrl(localizedGeneratedPath(row.generated_object_path, language), scope), generatedAt: row.generated_at || "", sourceFingerprint: row.source_fingerprint || "", errorMessage: row.error_message || "" } };
+  return { ...workspace, shareCard: { ...workspace.shareCard, ...normalizeBeautyShareTypography({ titleFont: row.title_font, descriptionFont: row.description_font }), enabled: row.card_status !== "deleted", backgroundImageDataUrl, logoImageDataUrl, backgroundPositionY: row.background_position_y, serviceIds, status: row.card_status, generatedImageDataUrl: generatedPublicUrl(localizedGeneratedPath(row.generated_object_path, language), scope), generatedAt: row.generated_at || "", sourceFingerprint: row.source_fingerprint || "", errorMessage: row.error_message || "" } };
 };
 
 export const saveRemoteBeautyShareCard = async (workspace: BeautyWorkspace, scope = captureBeautyWorkspaceScope()) => {
@@ -150,7 +155,18 @@ export const saveRemoteBeautyShareCard = async (workspace: BeautyWorkspace, scop
   }
 
   assertBeautyWorkspaceScope(scope);
-  const result = await beautyWorkspaceSupabase(scope).rpc("save_my_beauty_share_card", { p_template_version: templateVersion, p_status: card.status, p_background_object_path: backgroundObjectPath, p_logo_object_path: logoObjectPath, p_generated_object_path: generatedObjectPath, p_background_position_y: card.backgroundPositionY, p_service_ids: serviceIds, p_source_fingerprint: card.sourceFingerprint, p_error_message: card.errorMessage, p_generated_at: card.generatedAt || null, p_expected_updated_at: state.expectedCardUpdatedAt });
+  const args = { p_template_version: templateVersion, p_status: card.status, p_background_object_path: backgroundObjectPath, p_logo_object_path: logoObjectPath, p_generated_object_path: generatedObjectPath, p_background_position_y: card.backgroundPositionY, p_service_ids: serviceIds, p_source_fingerprint: card.sourceFingerprint, p_error_message: card.errorMessage, p_generated_at: card.generatedAt || null, p_expected_updated_at: state.expectedCardUpdatedAt };
+  const typography = normalizeBeautyShareTypography(card);
+  const typedResult = await beautyWorkspaceSupabase(scope).rpc("save_my_beauty_share_card_v2", {
+    ...args, p_title_font: typography.titleFont, p_description_font: typography.descriptionFont,
+  });
+  assertBeautyWorkspaceScope(scope);
+  if (typedResult.error?.code === "PGRST202" && !isDefaultBeautyShareTypography(typography)) {
+    throw new Error("beauty_share_typography_rpc_missing");
+  }
+  const result = typedResult.error?.code === "PGRST202"
+    ? await beautyWorkspaceSupabase(scope).rpc("save_my_beauty_share_card", args)
+    : typedResult;
   assertBeautyWorkspaceScope(scope);
   if (result.error) { if (result.error.code === "PGRST202") throw new Error("beauty_share_card_rpc_missing"); throw result.error; }
   const row = (Array.isArray(result.data) ? result.data[0] : result.data) as SaveRow | undefined;

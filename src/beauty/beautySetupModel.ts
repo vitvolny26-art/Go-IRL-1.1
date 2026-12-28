@@ -1,4 +1,5 @@
 import type { Language } from "../types";
+import { normalizeBeautyShareTypography, type BeautyShareTitleFont, type BeautyShareDescriptionFont } from "../../api/_shared/beauty-share-typography.js";
 
 export const BEAUTY_SCHEMA_VERSION = 6 as const;
 export type BeautyContentLanguage = Language | "pl" | "sk";
@@ -80,6 +81,8 @@ export type BeautyShareCard = {
   backgroundPositionY: number;
   titleOverlayOpacity: number;
   textColor: string;
+  titleFont?: BeautyShareTitleFont;
+  descriptionFont?: BeautyShareDescriptionFont;
   serviceIds: string[];
   status: BeautyShareCardStatus;
   generatedImageDataUrl: string;
@@ -134,6 +137,7 @@ export const createDefaultBeautyShareCard = (serviceIds: string[] = []): BeautyS
   backgroundPositionY: 50,
   titleOverlayOpacity: 15,
   textColor: "#ffffff",
+  ...normalizeBeautyShareTypography(),
   serviceIds: serviceIds.slice(0, 3),
   status: "updating",
   generatedImageDataUrl: "",
@@ -168,6 +172,7 @@ const normalizeBeautyShareCard = (
       ? Math.min(60, Math.max(0, Number(value?.titleOverlayOpacity)))
       : defaults.titleOverlayOpacity,
     textColor,
+    ...normalizeBeautyShareTypography(value),
     serviceIds: Array.from(new Set(selectedIds)).slice(0, 3),
     status: status === "ready" || status === "updating" || status === "error" || status === "deleted"
       ? status
