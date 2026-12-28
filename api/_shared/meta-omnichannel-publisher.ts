@@ -16,7 +16,7 @@ const socialEventLink = (v: string) => {
   const exhibition=url.pathname==="/city-posters"&&/^[a-z0-9][a-z0-9-]{1,119}$/.test(url.searchParams.get("detail")??"");
   const offer=url.pathname==="/offers"&&/^[a-z0-9][a-z0-9-]{1,119}$/.test(url.searchParams.get("event")??"")&&url.searchParams.get("city")==="olomouc";
   const movie=url.pathname==="/city-posters"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(url.searchParams.get("movie")??"")&&url.searchParams.get("city")==="olomouc";
-  const master=/^\/beauty\/[a-z0-9][a-z0-9-]{1,119}$/.test(url.pathname);
+  const master=/^\/beauty\/[a-z0-9][a-z0-9-]{1,119}$/.test(url.pathname)||/^\/master\/(?:nails|barber|massage|hairdresser)\/[a-z0-9][a-z0-9-]{1,119}\/cs$/.test(url.pathname);
   const keys=Array.from(url.searchParams.keys());
   const expected=exhibition?["detail","source","medium"]:offer?["event","city","source","medium"]:movie?["movie","city","source","medium"]:["source","medium"];
   if (url.origin !== "https://go-irl.fun" || url.username || url.password || url.hash ||
@@ -32,7 +32,7 @@ function approvedCaptionLink(v:string) {
   if(validated.pathname==="/offers")return validated.origin+validated.pathname+"?event="+validated.searchParams.get("event")+"&city=olomouc";
   if(validated.pathname==="/city-posters"&&validated.searchParams.has("movie"))return validated.origin+validated.pathname+"?movie="+validated.searchParams.get("movie")+"&city=olomouc";
   if(validated.pathname==="/city-posters")return validated.origin+validated.pathname+"?detail="+validated.searchParams.get("detail");
-  if(validated.pathname.startsWith("/beauty/"))return validated.origin+validated.pathname;
+  if(validated.pathname.startsWith("/beauty/")||validated.pathname.startsWith("/master/"))return validated.origin+validated.pathname;
   return validated.origin+validated.pathname.replace(/\/(?:ru|uk|cs|en|pl|sk)$/,"");
 }
 export function productionCredentials(): Credentials {

@@ -159,6 +159,28 @@ export async function handleReminderRun(request: Request) {
   }
   const mode = new URL(request.url).searchParams.get("mode");
   if (mode === "city-posters-maintenance") return handleCityPostersMaintenance(request);
+  if (mode === "meta-master-prepared-preview" || mode === "meta-master-prepared-stage") {
+    // Authenticated exact feed admission; stage writes only a verified private JPEG. Unknown or invalid
+    // inputs never fall through to the reminder or public Meta workers.
+    if (!isReminderWorkerAuthorized(request)) return json(401, { error: "unauthorized" });
+    if (readEnv("VERCEL_ENV") !== "production" || readEnv("META_PILOT_EXPIRY_ENABLED") !== "true")
+      return json(503, {error:"meta_prepared_master_disabled"});
+    if (request.method === "HEAD") return new Response(null,{status:204,headers:{
+      "X-Go-Irl-Prepared-Master-Version":"1","Cache-Control":"no-store"}});
+    if (request.method !== "POST") return new Response(null,{status:405,headers:{Allow:"HEAD, POST"}});
+    try {
+      const raw=await request.text();
+      const stage=mode==="meta-master-prepared-stage";
+      if(raw.length>(stage?2_680_000:4096)) return json(400,{error:"meta_prepared_master_invalid_input"});
+      const {parsePreparedMasterRequest,parsePreparedMasterStage,productionPreparedMasterPreflight}=await import("../_shared/meta-prepared-master.js");
+      let parsed:unknown; try{parsed=JSON.parse(raw)}catch{return json(400,{error:"meta_prepared_master_invalid_input"});}
+      const staged=stage?parsePreparedMasterStage(parsed):null;
+      const input=stage?staged?.request:parsePreparedMasterRequest(parsed);
+      if(!input) return json(400,{error:"meta_prepared_master_invalid_input"});
+      const db=createClient(requireEnv("SUPABASE_URL"),requireEnv("SUPABASE_SERVICE_ROLE_KEY"),{auth:{persistSession:false,autoRefreshToken:false}});
+      return json(200,await productionPreparedMasterPreflight(db,input,staged?.jpeg));
+    } catch {return json(409,{error:"meta_prepared_master_preflight_blocked"});}
+  }
   if (mode === "meta-social-relay") {
     // Do not fall through to the broad reminder/notification worker, even on
     // malformed input or provider failure. This mode can only advance an exact
