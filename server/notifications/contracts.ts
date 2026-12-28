@@ -47,6 +47,7 @@ export type NotificationKind =
   | "weather.heat"
   | "weather.frost"
   | "services.promotion_consent_requested"
+  | "services.promotion_consent_decided"
   | "services.booking_requested"
   | "services.booking_confirmed"
   | "services.booking_declined"
@@ -104,6 +105,7 @@ export const notificationRegistry = registry([
   { kind: "weather.heat", category: "weather", serviceCritical: false, defaultChannels: ["in_app"], retentionDays: 7 },
   { kind: "weather.frost", category: "weather", serviceCritical: false, defaultChannels: ["in_app"], retentionDays: 7 },
   { kind: "services.promotion_consent_requested", category: "services", serviceCritical: false, defaultChannels: ["in_app", "telegram"], retentionDays: 14 },
+  { kind: "services.promotion_consent_decided", category: "services", serviceCritical: false, defaultChannels: ["in_app", "telegram"], retentionDays: 14 },
   { kind: "services.booking_requested", category: "services", serviceCritical: true, defaultChannels: ["in_app", "telegram"], retentionDays: 90 },
   { kind: "services.booking_confirmed", category: "services", serviceCritical: true, defaultChannels: ["in_app", "telegram"], retentionDays: 90 },
   { kind: "services.booking_declined", category: "services", serviceCritical: true, defaultChannels: ["in_app", "telegram"], retentionDays: 90 },

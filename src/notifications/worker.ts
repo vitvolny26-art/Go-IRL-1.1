@@ -18,7 +18,9 @@ export async function runEventNotificationWorker(
       outcome = await dispatcher.send(delivery);
     } catch (error) {
       const code = error instanceof Error ? error.message.slice(0, 80) : "unknown";
-      outcome = delivery.attemptCount >= 5
+      // A transport timeout can mean Telegram already accepted the message. Do not retry an ambiguous promotion send.
+      const promotion = delivery.kind === "services.promotion_consent_requested" || delivery.kind === "services.promotion_consent_decided";
+      outcome = delivery.attemptCount >= 5 || (promotion && code !== "telegram_429")
         ? { status: "failed", errorCode: code }
         : {
             status: "retry",
