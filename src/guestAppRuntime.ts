@@ -12,7 +12,6 @@ import {
   isPublicGuestServicesRoute,
 } from "./guestAppAccess";
 import { loadPublicActivityCatalogRows, type PublicActivityCatalogRow } from "./publicActivityPreviews";
-import { loadProfessionalDirectory } from "./services/servicesProfessionalDirectory";
 import { useAppStore } from "./store";
 import type { Activity, ActivityType, Language } from "./types";
 import "./guest-app-runtime.css";
@@ -69,10 +68,6 @@ const loadGuestState = async () => {
 
   try {
     if (servicesDomain) {
-      const loads = [loadProfessionalDirectory(state.selectedCityId, "en", { browserMock: false })];
-      if (state.language !== "en") loads.push(loadProfessionalDirectory(state.selectedCityId, state.language, { browserMock: false }));
-      const results = await Promise.allSettled(loads);
-      if (results.every((result) => result.status === "rejected")) throw new Error("public_services_unavailable");
       useAppStore.setState({ activities: [], joinedIds: [], waitingIds: [], pendingIds: [], syncError: null });
       return;
     }

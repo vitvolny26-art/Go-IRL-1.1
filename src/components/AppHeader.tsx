@@ -21,6 +21,7 @@ import {
   type ParticipantJoinNotification,
 } from "../participantNotifications";
 import { beautyDeepLinkSlug } from "../services/beautyDeepLink";
+import { isGuestServicesPreview } from "../services/servicesGuestPreview";
 import { useAppStore } from "../store";
 import type { Language } from "../types";
 import { updateUserPreferences } from "../userPreferences";
@@ -99,7 +100,8 @@ export function AppHeader({
   const selectedLanguage = languageOptions.find((item) => item.id === uiLanguage) ?? languageOptions[0];
   const servicesPath = typeof window !== "undefined"
     && window.location.pathname.replace(/\/+$/, "") === "/services";
-  const cityOptions = servicesPath
+  const guestServices = servicesPath && isGuestServicesPreview();
+  const cityOptions = servicesPath && !guestServices
     ? cities.filter((city) => serviceCityIds?.includes(city.id))
     : cities;
   const beautyRequests = useBeautyProfessionalPendingBookings(contentLanguageForUi(uiLanguage), userRole, servicesPath);
@@ -125,7 +127,7 @@ export function AppHeader({
   }, []);
 
   useEffect(() => {
-    if (!servicesPath) {
+    if (!servicesPath || guestServices) {
       setServiceCityIds(null);
       return;
     }
@@ -150,7 +152,7 @@ export function AppHeader({
         if (active) setServiceCityIds([]);
       });
     return () => { active = false; };
-  }, [onCityChange, selectedCityId, servicesPath, uiLanguage]);
+  }, [onCityChange, selectedCityId, servicesPath, uiLanguage, guestServices]);
 
   useEffect(() => {
     const root = document.documentElement;

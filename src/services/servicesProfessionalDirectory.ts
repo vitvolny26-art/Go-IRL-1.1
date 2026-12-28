@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isBrowserMockMode } from "../authSession";
+import { isGuestServicesPreview } from "./servicesGuestPreview";
 import { supabase } from "../supabase";
 import { buildMasterPublicLink, isValidMasterPublicSlug } from "../beauty/beautyPublicSlug";
 import type { Language } from "../types";
@@ -110,6 +111,14 @@ export const sharedMockProfessionals: ServicesProfessional[] = [
 const directoryCache = new Map<string, ServicesProfessional[]>();
 const latestDirectoryByCity = new Map<string, ServicesProfessional[]>();
 
+// Legacy demo auth can be enabled in deployed builds, but that must never
+// substitute a synthetic master for the real public catalog. Keep fixtures
+// available to local development and explicitly injected test dependencies.
+const isDirectoryFixtureMode = () => import.meta.env.DEV
+  && isBrowserMockMode()
+  && !isGuestServicesPreview();
+
+
 const parsePortfolio = (value: unknown, language: Language): ServicesProfessionalPortfolioItem[] => {
   if (!Array.isArray(value)) return [];
   return value
@@ -173,8 +182,9 @@ export const professionalsForCity = (
   cityId: string,
   professionals?: readonly ServicesProfessional[],
 ) => {
+  if (isGuestServicesPreview()) return [];
   const source = professionals
-    ?? (isBrowserMockMode() ? sharedMockProfessionals : latestDirectoryByCity.get(cityId) || []);
+    ?? (isDirectoryFixtureMode() ? sharedMockProfessionals : latestDirectoryByCity.get(cityId) || []);
   return uniqueProfessionalProfiles(source.filter((professional) => professional.cityId === cityId));
 };
 
@@ -189,7 +199,8 @@ export const loadProfessionalDirectory = async (
     browserMock?: boolean;
   } = {},
 ): Promise<ServicesProfessional[]> => {
-  const browserMock = dependencies.browserMock ?? isBrowserMockMode();
+  if (isGuestServicesPreview()) return [];
+  const browserMock = dependencies.browserMock ?? isDirectoryFixtureMode();
   if (browserMock) return professionalsForCity(cityId, sharedMockProfessionals);
 
   const client = dependencies.client || supabase;
