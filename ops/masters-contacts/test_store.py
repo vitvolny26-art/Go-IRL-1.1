@@ -67,12 +67,21 @@ class StoreTests(unittest.TestCase):
             with self.assertRaises(HTTPError) as error:
                 urlopen(url)
             self.assertEqual(error.exception.code, 401)
+            with self.assertRaises(HTTPError) as wrong_secret:
+                urlopen(Request(url, headers={"Authorization":"Bearer wrong-synthetic-secret"}))
+            self.assertEqual(wrong_secret.exception.code, 401)
             import json
             body = json.dumps({"contacts":[{"channel":"phone","href":"tel:+420607457986"}]}).encode()
             with urlopen(Request(url, data=body, method="PUT", headers={"Authorization":"Bearer "+SECRET})) as response:
                 self.assertEqual(response.status, 200)
             with urlopen(Request(url, headers={"Authorization":"Bearer "+SECRET})) as response:
                 self.assertEqual(json.load(response)["contacts"][0]["channel"], "phone")
+            invalid = json.dumps({"contacts":[{"channel":"phone","href":"javascript:alert(1)"}]}).encode()
+            with self.assertRaises(HTTPError) as rejected:
+                urlopen(Request(url, data=invalid, method="PUT", headers={"Authorization":"Bearer "+SECRET}))
+            self.assertEqual(rejected.exception.code, 400)
+            with urlopen(Request(url, headers={"Authorization":"Bearer "+SECRET})) as response:
+                self.assertEqual(json.load(response)["contacts"], [{"channel":"phone","href":"tel:+420607457986"}])
         finally:
             server.shutdown()
             server.server_close()
