@@ -28,7 +28,8 @@ export async function handleBeautyContactPublication(request: Request, dependenc
     if (!await dependencies.isCurrentOwner(profileId, owner.userKey)) return respond(403, { error: "forbidden" });
     const raw = await request.text();
     if (raw.length > 4096) return respond(413, { error: "payload_too_large" });
-    const parsed: unknown = JSON.parse(raw);
+    let parsed: unknown;
+    try { parsed = JSON.parse(raw); } catch { return respond(400, { error: "invalid_json" }); }
     if (!Array.isArray(parsed) || parsed.length > 6) return respond(400, { error: "invalid_contacts" });
     const contacts = sanitizePublishedBeautyContacts(parsed);
     if (contacts.length !== parsed.length) return respond(400, { error: "invalid_contacts" });
