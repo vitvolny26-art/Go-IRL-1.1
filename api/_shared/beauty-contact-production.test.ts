@@ -13,7 +13,7 @@ const state = vi.hoisted(() => ({
 }));
 vi.mock("@supabase/supabase-js", () => ({
   createClient: (_url: string, _key: string, options?: { global?: { headers?: { authorization?: string } } }) => ({
-    auth: { getUser: vi.fn(async (_token: string) => state.identity) },
+    auth: { getUser: vi.fn(async () => state.identity) },
     rpc: vi.fn(async (name: string) => {
       if (name !== "get_my_beauty_profile_v3" || !options?.global?.headers?.authorization) throw new Error("owner_scope_missing");
       return state.rpcError ? { data: null, error: new Error("rpc_unavailable") } : { data: { profile_id: state.profile }, error: null };
