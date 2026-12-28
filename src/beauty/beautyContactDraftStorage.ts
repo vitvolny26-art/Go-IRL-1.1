@@ -6,7 +6,7 @@ import { BEAUTY_CONTACT_CHANNELS, beautyContactLink, emptyBeautyMasterContacts, 
  * Never synchronize this object through beautyWorkspaceRepository or Supabase.
  */
 export const beautyContactDraftKey = (accountId: string, masterId: string): string => {
-  if (!/^(?:trusted|mock):[^\\s]{1,256}$/.test(accountId) || !/^[a-zA-Z0-9_-]{8,128}$/.test(masterId)) {
+  if (!/^(?:trusted|mock):[^\s]{1,256}$/.test(accountId) || !/^[a-zA-Z0-9_-]{8,128}$/.test(masterId)) {
     throw new Error("beauty_contact_scope_invalid");
   }
   return `goirl:masters:contact-draft:v1:${encodeURIComponent(accountId)}:${masterId}`;
