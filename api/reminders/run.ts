@@ -163,6 +163,7 @@ export async function handleReminderRun(request: Request) {
     // Authenticated exact feed admission; stage writes only a verified private JPEG. Unknown or invalid
     // inputs never fall through to the reminder or public Meta workers.
     if (!isReminderWorkerAuthorized(request)) return json(401, { error: "unauthorized" });
+    if (readEnv("SOCIAL018_COMPACT_ENABLED") === "true") return json(503,{error:"legacy_prepared_master_disabled"});
     if (readEnv("VERCEL_ENV") !== "production" || readEnv("META_PILOT_EXPIRY_ENABLED") !== "true")
       return json(503, {error:"meta_prepared_master_disabled"});
     if (request.method === "HEAD") return new Response(null,{status:204,headers:{
@@ -180,6 +181,20 @@ export async function handleReminderRun(request: Request) {
       const db=createClient(requireEnv("SUPABASE_URL"),requireEnv("SUPABASE_SERVICE_ROLE_KEY"),{auth:{persistSession:false,autoRefreshToken:false}});
       return json(200,await productionPreparedMasterPreflight(db,input,staged?.jpeg));
     } catch {return json(409,{error:"meta_prepared_master_preflight_blocked"});}
+  }
+  if (mode === "meta-master-compact-preview" || mode === "meta-master-prepared-advance" || mode === "meta-master-compact-release") {
+    if (!isReminderWorkerAuthorized(request)) return json(401,{error:"unauthorized"});
+    if (readEnv("VERCEL_ENV") !== "production" || readEnv("META_PILOT_EXPIRY_ENABLED") !== "true" || readEnv("SOCIAL018_COMPACT_ENABLED") !== "true") return json(503,{error:"compact_disabled"});
+    try {
+      const {compactControl,productionCompactPreview,productionCompactAdvance,productionCompactRelease}=await import("../_shared/meta-prepared-compact.js");
+      const db=createClient(requireEnv("SUPABASE_URL"),requireEnv("SUPABASE_SERVICE_ROLE_KEY"),{auth:{persistSession:false,autoRefreshToken:false}});
+      const c=await compactControl(db);if(!c.enabled)return json(503,{error:"compact_disabled"});
+      if(request.method==="HEAD")return new Response(null,{status:204,headers:{"X-Go-Irl-Compact-Preview-Version":"2","X-Go-Irl-Compact-Feed-Version":"2","Cache-Control":"no-store"}});
+      if(request.method!=="POST")return new Response(null,{status:405,headers:{Allow:"HEAD, POST"}});
+      const raw=await request.text();if(raw.length>(mode==="meta-master-compact-preview"?2680000:8192))return json(400,{error:"compact_invalid_input"});
+      let body:unknown;try{body=JSON.parse(raw)}catch{return json(400,{error:"compact_invalid_input"});}
+      return json(200,await (mode==="meta-master-compact-preview"?productionCompactPreview(db,body):mode==="meta-master-compact-release"?productionCompactRelease(db,body):productionCompactAdvance(db,body)));
+    } catch {return json(409,{error:"compact_blocked"});}
   }
   if (mode === "meta-social-relay") {
     // Do not fall through to the broad reminder/notification worker, even on
