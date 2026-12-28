@@ -103,7 +103,7 @@ export async function productionCompactPreview(db:SupabaseClient,input:unknown){
  return claimCompactPreview(input,{
   preflight:(r,b)=>productionPreparedMasterPreflight(db,r,b),
   readExact:async p=>{const r=await db.storage.from("activity-share-cards").download(p);if(r.error||!r.data||r.data.size>8_000_000)throw Error("compact_preview_unavailable");return new Uint8Array(await r.data.arrayBuffer());},
-  claim:async(_p,_b,c,parent)=>{const r=await db.rpc("int009_social018_claim",{p_event:c.id,p_revision:c.revision,p_key:"s0review-"+BigInt("0x"+String(c.revision).slice(-32,-16)).toString(),p_parent:parent});return !r.error&&r.data===true;},
+  claim:async(_p,_b,c,parent)=>{const r=await db.rpc("int009_social018_claim_shared",{p_event:c.id,p_revision:c.revision,p_key:"s0review-"+BigInt("0x"+String(c.revision).slice(-32,-16)).toString(),p_parent:parent});return !r.error&&r.data===true;},
  });
 }
 export async function compactControl(db:SupabaseClient){
