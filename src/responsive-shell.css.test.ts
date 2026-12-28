@@ -119,24 +119,22 @@ describe("MASTERS #1754 mobile typography and For You viewport", () => {
     expect(professionalProfileOverridesCss).toContain("border-radius: 22px !important;");
   });
 
-  it("limits For You card height using dynamic viewport units without changing Catalog", () => {
-    expect(cardCss).toContain(".services-for-you-view .service-activity-card {");
-    expect(cardCss).toContain("calc(100dvh - 240px)");
-    expect(cardCss).toContain("max-height: calc(100dvh - 190px) !important;");
+  it("keeps Catalog compact and removes conflicting viewport-based For You geometry", () => {
     expect(cardCss).toContain(".services-catalog-view .service-activity-card{");
+    expect(cardCss).not.toContain("calc(100dvh - 240px)");
+    expect(cardCss).not.toContain("calc(100dvh - 250px)");
   });
 });
 
 
 describe("MASTERS mobile feed and identity follow-up", () => {
   it("keeps the master metadata above the actions without viewport clipping", () => {
-    const css = readFileSync(new URL("./services/service-activity-card-overrides.css", import.meta.url), "utf8");
-    const fix = css.slice(css.indexOf("/* MASTERS mobile parity:"));
-    expect(fix).toContain("aspect-ratio: 9 / 16 !important");
-    expect(fix).toContain("height: auto !important");
-    expect(fix).toContain("max-height: none !important");
-    expect(fix).toContain("bottom: 92px !important");
-    expect(fix).toContain("bottom: 14px !important");
+    const css = readFileSync(new URL("./services/services-for-you-mobile.css", import.meta.url), "utf8");
+    expect(css).toContain("aspect-ratio: auto !important");
+    expect(css).toContain("height: auto !important");
+    expect(css).toContain("max-height: none !important");
+    expect(css).toContain("margin: auto -12px 0 !important");
+    expect(css).toContain("margin: 14px 0 0 !important");
   });
   it("uses the shared profession accent and a larger script title", () => {
     const css = readFileSync(new URL("./beauty/beauty-professional-profile-overrides.css", import.meta.url), "utf8");

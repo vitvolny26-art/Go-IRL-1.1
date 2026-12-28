@@ -1,15 +1,215 @@
-/* GROOMING023: restore compact mobile orientation on Services For You only. */
-@media (max-width: 699px) {
+/* For You masters use the Activity feed's shared geometry. Catalog and public
+   master pages retain their own artwork format and layout. */
+.services-for-you-view .service-activity-card[data-artwork-variant="sheet"] {
+  box-sizing: border-box !important;
+  aspect-ratio: auto !important;
+  height: auto !important;
+  min-height: var(--feed-card-min-height) !important;
+  max-height: none !important;
+  padding: var(--feed-card-padding) !important;
+  border-radius: var(--feed-card-radius) !important;
+  overflow: hidden !important;
+}
+
+/* The underlying art stays visible, especially behind the lower facts/actions. */
+.services-for-you-view .service-activity-card[data-artwork-variant="sheet"]::before {
+  background: linear-gradient(180deg, rgba(12, 8, 18, .56) 0%, rgba(12, 8, 18, .12) 45%, rgba(12, 8, 18, .36) 72%, rgba(12, 8, 18, .56) 100%) !important;
+}
+
+.services-for-you-view .service-activity-card[data-artwork-variant="sheet"] .services-professional-main {
+  width: calc(100% - 104px) !important;
+  max-width: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+.services-for-you-view .service-activity-card[data-artwork-variant="sheet"] .services-professional-main strong {
+  white-space: normal !important;
+  overflow-wrap: anywhere;
+  display: -webkit-box !important;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden !important;
+}
+.services-for-you-view .service-activity-card[data-artwork-variant="sheet"] .services-professional-main span {
+  margin-top: 8px;
+  line-height: 1.25;
+}
+
+/* Activity's reminder/share pair, then the right-hand availability/time column.
+   Keep the master's gold accent and existing click handlers. */
+.services-for-you-view .service-activity-card[data-artwork-variant="sheet"] .services-professional-top-actions {
+  top: 0 !important;
+  right: 16px !important;
+  gap: 8px !important;
+}
+.services-for-you-view .service-activity-card[data-artwork-variant="sheet"] .services-professional-top-actions .service-reminder-action {
+  position: relative !important;
+  inset: auto !important;
+}
+.services-for-you-view .service-activity-card[data-artwork-variant="sheet"] .services-professional-top-actions .sport-card-icon-action {
+  width: 48px !important;
+  height: 48px !important;
+  min-width: 48px !important;
+  min-height: 48px !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.services-for-you-view .service-activity-card[data-artwork-variant="sheet"] .services-professional-top-actions .sport-card-icon-action svg {
+  width: 20px !important;
+  height: 20px !important;
+}
+.services-for-you-view .service-activity-card[data-artwork-variant="sheet"] .service-card-right-stack {
+  top: 59px !important;
+  right: 10px !important;
+  grid-template-rows: 40px 30px;
+  gap: 56px !important;
+  width: 96px;
+}
+.services-for-you-view .service-activity-card[data-artwork-variant="sheet"] .service-free-slots-badge,
+.services-for-you-view .service-activity-card[data-artwork-variant="sheet"] .service-duration-badge {
+  width: 96px;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  height: 100%;
+  justify-content: flex-end;
+  gap: 5px;
+  padding: 0 4px;
+  border: 0 !important;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none;
+  color: #f2d56d;
+  font-size: 12px;
+}
+.services-for-you-view .service-activity-card[data-artwork-variant="sheet"] .service-free-slots-badge strong,
+.services-for-you-view .service-activity-card[data-artwork-variant="sheet"] .service-duration-badge strong {
+  font-size: 13px;
+}
+.services-for-you-view .service-activity-card[data-artwork-variant="sheet"] .service-free-slots-badge svg,
+.services-for-you-view .service-activity-card[data-artwork-variant="sheet"] .service-duration-badge svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* Bottom-aligned facts and actions follow Activity, not viewport-offset hacks.
+   Natural flow also allows long translated text to expand without overlap. */
+.services-for-you-view .service-activity-card[data-artwork-variant="sheet"] .services-professional-meta {
+  position: relative !important;
+  inset: auto !important;
+  width: calc(100% + 24px) !important;
+  grid-template-columns: 56px minmax(0, 1.25fr) minmax(0, .9fr) minmax(0, 1.05fr) !important;
+  margin: auto -12px 0 !important;
+  gap: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+}
+.services-for-you-view .service-activity-card[data-artwork-variant="sheet"] .service-professional-meta-row > * {
+  min-height: var(--feed-card-meta-height) !important;
+  padding: 5px 5px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+}
+.services-for-you-view .service-activity-card[data-artwork-variant="sheet"] .service-professional-meta-row > * + * {
+  border-left: 1px solid rgba(255,255,255,.18) !important;
+}
+.services-for-you-view .service-activity-card[data-artwork-variant="sheet"] .service-professional-meta-row .service-meta-item {
+  display: flex !important;
+  flex-direction: column;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px;
+}
+.services-for-you-view .service-activity-card[data-artwork-variant="sheet"] .service-professional-meta-row .service-meta-item svg {
+  position: static !important;
+  transform: none !important;
+  width: 20px !important;
+  height: 20px !important;
+}
+.services-for-you-view .service-activity-card[data-artwork-variant="sheet"] .service-professional-meta-row .service-meta-item strong {
+  display: block !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere;
+  overflow: visible;
+  font-size: 12px !important;
+  line-height: 1.15 !important;
+  text-shadow: 0 1px 5px #000b;
+}
+.services-for-you-view .service-activity-card[data-artwork-variant="sheet"] .service-master-avatar {
+  min-height: var(--feed-card-meta-height) !important;
+}
+.services-for-you-view .service-activity-card[data-artwork-variant="sheet"] .service-master-avatar > img,
+.services-for-you-view .service-activity-card[data-artwork-variant="sheet"] .service-master-avatar > span {
+  position: static !important;
+  width: var(--feed-card-avatar-size) !important;
+  min-width: var(--feed-card-avatar-size) !important;
+  height: var(--feed-card-avatar-size) !important;
+  min-height: var(--feed-card-avatar-size) !important;
+  border: 1px solid #d4af37 !important;
+  border-radius: 12px !important;
+  object-fit: cover;
+}
+.services-for-you-view .service-activity-card[data-artwork-variant="sheet"] .services-professional-actions {
+  position: relative !important;
+  inset: auto !important;
+  width: 100% !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--feed-card-action-gap) !important;
+  margin: 14px 0 0 !important;
+}
+.services-for-you-view .service-activity-card[data-artwork-variant="sheet"] .services-professional-actions button {
+  width: 100%;
+  min-width: 0;
+  height: var(--feed-card-action-height) !important;
+  min-height: var(--feed-card-action-height) !important;
+  padding: 0 8px;
+  border-width: 1px;
+  border-radius: 16px;
+  font-size: 14px;
+  line-height: 1;
+  background: transparent !important;
+  text-shadow: 0 1px 5px #000a;
+}
+.services-for-you-view .service-activity-card[data-artwork-variant="sheet"] .services-professional-actions .secondary {
+  border-color: rgba(255,255,255,.34);
+}
+.services-for-you-view .service-activity-card[data-artwork-variant="sheet"] .services-professional-actions .primary {
+  border-color: #d4af37;
+  border-width: 1px;
+}
+.services-for-you-view .service-activity-card[data-artwork-variant="sheet"] .services-professional-actions svg {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+}
+
+@media (max-width: 959px) {
   .services-for-you-view .services-professional-grid {
-    gap: 12px;
-    scroll-snap-type: x mandatory;
+    gap: 10px;
+    scroll-snap-type: x proximity;
     scroll-padding-inline: 16px;
   }
-
-  .services-for-you-view .service-activity-card {
+  .services-for-you-view .service-activity-card[data-artwork-variant="sheet"] {
     flex: 0 0 min(92vw, 420px) !important;
     width: min(92vw, 420px) !important;
-    min-height: clamp(440px, 112vw, 500px) !important;
     scroll-snap-align: start !important;
   }
+}
+@media (max-width: 390px) {
+  .services-for-you-view .service-activity-card[data-artwork-variant="sheet"] .services-professional-meta {
+    grid-template-columns: 52px minmax(0, 1.22fr) minmax(0, .9fr) minmax(0, 1.05fr) !important;
+  }
+}
+@media (max-width: 360px) {
+  .services-for-you-view .service-activity-card[data-artwork-variant="sheet"] .services-professional-top-actions { right: 14px !important; }
+  .services-for-you-view .service-activity-card[data-artwork-variant="sheet"] .services-professional-main { width: calc(100% - 98px) !important; }
+  .services-for-you-view .service-activity-card[data-artwork-variant="sheet"] .service-card-right-stack { top: 55px !important; right: 8px !important; }
+  .services-for-you-view .service-activity-card[data-artwork-variant="sheet"] .services-professional-meta {
+    grid-template-columns: 48px minmax(0, 1.2fr) minmax(0, .88fr) minmax(0, 1fr) !important;
+    width: calc(100% + 16px) !important;
+    margin-inline: -8px !important;
+  }
+  .services-for-you-view .service-activity-card[data-artwork-variant="sheet"] .services-professional-actions button { font-size: 12px; gap: 5px; }
 }

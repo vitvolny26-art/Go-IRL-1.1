@@ -1,3 +1,26 @@
+/* Shared For You card geometry: Activity is the source of truth for full cards. */
+:root {
+  --feed-card-min-height: clamp(470px, 132vw, 585px);
+  --feed-card-padding: 18px;
+  --feed-card-radius: 28px;
+  --feed-card-action-height: 48px;
+  --feed-card-action-gap: 10px;
+  --feed-card-meta-height: 76px;
+  --feed-card-avatar-size: 44px;
+}
+@media (max-width: 430px) {
+  :root { --feed-card-min-height: clamp(468px, 132vw, 568px); --feed-card-padding: 16px; --feed-card-radius: 26px; }
+}
+@media (max-width: 390px) {
+  :root { --feed-card-min-height: 500px; --feed-card-padding: 14px; }
+}
+@media (max-width: 360px) {
+  :root { --feed-card-min-height: 490px; --feed-card-padding: 12px; --feed-card-radius: 24px; --feed-card-avatar-size: 40px; }
+}
+@media (max-width: 320px) {
+  :root { --feed-card-min-height: 480px; --feed-card-padding: 10px; }
+}
+
 .glass-event-card {
   position: relative !important;
   isolation: isolate !important;
@@ -5,11 +28,11 @@
   flex-direction: column !important;
   width: 100% !important;
   min-width: 0 !important;
-  min-height: clamp(470px, 132vw, 585px) !important;
-  padding: 18px !important;
+  min-height: var(--feed-card-min-height) !important;
+  padding: var(--feed-card-padding) !important;
   overflow: hidden !important;
   border: 1px solid rgba(255, 255, 255, .16) !important;
-  border-radius: 28px !important;
+  border-radius: var(--feed-card-radius) !important;
   background: #0a0e10 !important;
   box-shadow: 0 18px 48px rgba(0, 0, 0, .30), inset 0 1px 0 rgba(255, 255, 255, .08) !important;
 }
@@ -305,9 +328,9 @@
 .glass-event-card .compact-sport-actions {
   display: grid !important;
   grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  gap: 10px !important;
+  gap: var(--feed-card-action-gap) !important;
   width: 100% !important;
-  min-height: 48px !important;
+  min-height: var(--feed-card-action-height) !important;
   margin-top: 10px !important;
   padding: 0 !important;
   border: 0 !important;
@@ -319,9 +342,9 @@
 .glass-event-card .compact-sport-actions > .card-join {
   width: 100% !important;
   min-width: 0 !important;
-  height: 48px !important;
-  min-height: 48px !important;
-  max-height: 48px !important;
+  height: var(--feed-card-action-height) !important;
+  min-height: var(--feed-card-action-height) !important;
+  max-height: var(--feed-card-action-height) !important;
   margin: 0 !important;
   padding: 0 12px !important;
   display: flex !important;
@@ -381,9 +404,9 @@
 
 @media (max-width: 430px) {
   .glass-event-card {
-    min-height: clamp(468px, 132vw, 568px) !important;
-    padding: 16px !important;
-    border-radius: 26px !important;
+    min-height: var(--feed-card-min-height) !important;
+    padding: var(--feed-card-padding) !important;
+    border-radius: var(--feed-card-radius) !important;
   }
 
   .glass-event-card .sport-card-top-actions,
@@ -403,8 +426,8 @@
 
 @media (max-width: 390px) {
   .glass-event-card {
-    min-height: 500px !important;
-    padding: 14px !important;
+    min-height: var(--feed-card-min-height) !important;
+    padding: var(--feed-card-padding) !important;
   }
 
   .glass-event-card .sport-card-main { width: calc(100% - 88px) !important; }
@@ -422,9 +445,9 @@
 
 @media (max-width: 360px) {
   .glass-event-card {
-    min-height: 490px !important;
-    padding: 12px !important;
-    border-radius: 24px !important;
+    min-height: var(--feed-card-min-height) !important;
+    padding: var(--feed-card-padding) !important;
+    border-radius: var(--feed-card-radius) !important;
   }
 
   .glass-event-card .sport-card-top-actions,
@@ -446,8 +469,8 @@
 
 @media (max-width: 320px) {
   .glass-event-card {
-    min-height: 480px !important;
-    padding: 10px !important;
+    min-height: var(--feed-card-min-height) !important;
+    padding: var(--feed-card-padding) !important;
   }
 
   .glass-event-card .sport-card-main { width: calc(100% - 80px) !important; }
