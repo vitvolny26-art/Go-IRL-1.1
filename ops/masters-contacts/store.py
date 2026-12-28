@@ -10,12 +10,12 @@ from urllib.parse import urlsplit
 
 UUID = re.compile(r"^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$", re.I)
 RULES = {
-    "phone": re.compile(r"tel:\\+[1-9][0-9]{6,14}$"),
-    "viber": re.compile(r"viber://chat\\?number=%2B[1-9][0-9]{6,14}$", re.I),
-    "whatsapp": re.compile(r"https://wa\\.me/[1-9][0-9]{6,14}$"),
-    "telegram": re.compile(r"https://t\\.me/[A-Za-z0-9_]{5,32}$"),
-    "instagram": re.compile(r"https://www\\.instagram\\.com/[A-Za-z0-9._]{1,30}/$"),
-    "messenger": re.compile(r"https://m\\.me/[A-Za-z0-9.]{5,100}$"),
+    "phone": re.compile(r"tel:\+[1-9][0-9]{6,14}$"),
+    "viber": re.compile(r"viber://chat\?number=%2B[1-9][0-9]{6,14}$", re.I),
+    "whatsapp": re.compile(r"https://wa\.me/[1-9][0-9]{6,14}$"),
+    "telegram": re.compile(r"https://t\.me/[A-Za-z0-9_]{5,32}$"),
+    "instagram": re.compile(r"https://www\.instagram\.com/[A-Za-z0-9._]{1,30}/$"),
+    "messenger": re.compile(r"https://m\.me/[A-Za-z0-9.]{5,100}$"),
 }
 def validate(contacts):
     if not isinstance(contacts, list) or len(contacts) > 6:
