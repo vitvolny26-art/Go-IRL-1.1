@@ -3,17 +3,18 @@ import { beautyContactLink, type BeautyMasterContacts } from "./beautyMasterCont
 
 const channels = ["viber", "whatsapp", "telegram", "messenger"] as const;
 const labels = { viber: "Viber", whatsapp: "WhatsApp", telegram: "Telegram", messenger: "Messenger" };
-const hints = { viber: "+420...", whatsapp: "+420...", telegram: "@username", messenger: "m.me/..." };
+const hints = { viber: "+420...", whatsapp: "+420...", telegram: "@username или +380...", messenger: "m.me/..." };
 
 type Props = {
   contacts: BeautyMasterContacts;
   onChange: (contacts: BeautyMasterContacts) => void;
   onPublish: () => Promise<void>;
   publishing?: boolean;
+  disabled?: boolean;
 };
 
 /** Shared editor for all beauty professions. Publication is an explicit separate action. */
-export function BeautyContactChannelsEditor({ contacts, onChange, onPublish, publishing = false }: Props) {
+export function BeautyContactChannelsEditor({ contacts, onChange, onPublish, publishing = false, disabled = false }: Props) {
   const [error, setError] = useState("");
   const update = (channel: keyof BeautyMasterContacts, patch: Partial<BeautyMasterContacts[typeof channel]>) =>
     onChange({ ...contacts, [channel]: { ...contacts[channel], ...patch } });
@@ -38,7 +39,7 @@ export function BeautyContactChannelsEditor({ contacts, onChange, onPublish, pub
         </div>
       ))}
       {error && <p role="alert">{error}</p>}
-      <button type="button" disabled={publishing || invalid.length > 0}
+      <button type="button" disabled={disabled || publishing || invalid.length > 0}
         onClick={() => { setError(""); void onPublish().catch(() => setError("Не удалось опубликовать контакты")); }}>
         {publishing ? "Сохранение…" : "Сохранить контакты"}
       </button>
