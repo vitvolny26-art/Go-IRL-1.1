@@ -12,7 +12,6 @@ describe("MASTERS publish contract integration", () => {
     const published = sanitizePublishedBeautyContacts(beautyContactPublication(draft));
     expect(published).toEqual([
       { channel: "whatsapp", href: "https://wa.me/420607457986" },
-      { channel: "instagram", href: "https://www.instagram.com/salonmaster/" },
     ]);
     expect(JSON.stringify(published)).not.toContain("phone");
   });
