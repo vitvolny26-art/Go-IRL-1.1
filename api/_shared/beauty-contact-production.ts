@@ -1,11 +1,11 @@
 import { createClient } from "@supabase/supabase-js";
-import { requireEnv } from "./env.js";
+import { readEnv, requireEnv } from "./env.js";
 import type { ContactPublicationDependencies } from "./beauty-contact-publication.js";
 
 /** Only published, sanitized links cross this boundary. Private drafts never leave the browser. */
 export function productionBeautyContactDependencies(): ContactPublicationDependencies {
-  const url = requireEnv("SUPABASE_URL");
-  const anon = requireEnv("SUPABASE_ANON_KEY");
+  const url = readEnv("SUPABASE_URL") || requireEnv("VITE_SUPABASE_URL");
+  const anon = readEnv("SUPABASE_PUBLISHABLE_KEY") || readEnv("VITE_SUPABASE_PUBLISHABLE_KEY") || requireEnv("SUPABASE_ANON_KEY");
   const storeUrl = requireEnv("MASTERS_PUBLIC_CONTACTS_STORE_URL");
   const storeSecret = requireEnv("MASTERS_PUBLIC_CONTACTS_STORE_SECRET");
   if (!new URL(storeUrl).protocol.startsWith("https:")) throw new Error("masters_store_https_required");
