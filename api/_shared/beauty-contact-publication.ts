@@ -1,6 +1,6 @@
 import { sanitizePublishedBeautyContacts, type PublishedBeautyContact } from "../../src/beauty/beautyPublishedContacts.js";
 
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export type ContactOwner = Readonly<{ userKey: string; token?: string }>;
 export type ContactPublicationDependencies = {
   authenticate: (request: Request) => Promise<ContactOwner | null>;
