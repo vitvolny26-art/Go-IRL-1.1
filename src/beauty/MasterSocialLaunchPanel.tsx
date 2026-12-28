@@ -1,3 +1,4 @@
+import {PreparedFeedConsentPanel} from './PreparedFeedConsentPanel';
 import { useEffect, useRef, useState } from "react";
 import type { Language } from "../types";
 import type { BeautyWorkspace } from "./beautySetupModel";
@@ -29,7 +30,7 @@ export function masterLaunchChoice(workspace:BeautyWorkspace,serviceKey:string,m
  return {serviceKey,mediaKind,photoUrl:mediaKind==="photo"?photoUrl:null,binding:JSON.stringify([serviceKey,mediaKind,mediaKind==="photo"?photoUrl:s.specialization,s.priceCzk,s.durationMinutes,s.nameByLanguage,workspace.profile.displayName,workspace.profile.publicLocation])};
 }
 const errorCopy=(message:string,t:Copy)=>/master_launch_(handoff|profile_not_owned|auth_required)/.test(message)?t.handoff:/master_launch_(photo|cover)/.test(message)?t.media:/master_launch_service_or_locales/.test(message)?t.locales:t.retry;
-export function MasterSocialLaunchPanel({workspace,scope,language,disabled}:{workspace:BeautyWorkspace;scope:BeautyWorkspaceScope;language:Language;disabled:boolean}){
+function LegacyMasterSocialLaunchPanel({workspace,scope,language,disabled}:{workspace:BeautyWorkspace;scope:BeautyWorkspaceScope;language:Language;disabled:boolean}){
  const t=copy[language];const eligibleServices=workspace.services.filter(x=>x.active&&x.priceCzk>0&&x.durationMinutes>0);
  const [selected,setSelected]=useState("");const [media,setMedia]=useState<"photo"|"cover">("photo");
  const [campaign,setCampaign]=useState<Campaign|null>(null),[message,setMessage]=useState(""),[error,setError]=useState("");
@@ -99,4 +100,9 @@ export function MasterSocialLaunchPanel({workspace,scope,language,disabled}:{wor
   </>}
   {message&&<p role="status">{message}</p>}{error&&<p role="alert" className="beauty-error">{error}</p>}
  </section>;
+}
+
+export function MasterSocialLaunchPanel(props:{workspace:BeautyWorkspace;scope:BeautyWorkspaceScope;language:Language;disabled:boolean}) {
+ const slug=beautySlugFromPublicLink(props.workspace.publicLink);
+ return <PreparedFeedConsentPanel key={`${props.scope.key}:${props.scope.generation}:${slug||''}`} scope={props.scope} slug={slug??''} language={props.language} disabled={props.disabled}><LegacyMasterSocialLaunchPanel {...props}/></PreparedFeedConsentPanel>;
 }

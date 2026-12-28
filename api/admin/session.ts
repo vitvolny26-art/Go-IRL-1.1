@@ -144,6 +144,10 @@ export async function handleAdminSession(request: Request) {
       const handoff = await handleCabinetHandoff(body,result);
       return json(handoff.status,handoff.payload);
     }
+    if ((action === "social019_prepare" || action === "social019_status") && body) {
+      const { handleSocial019Consent } = await import("../_shared/social019-feed-consent.js");
+      return handleSocial019Consent(body,result);
+    }
     if (action === "master001_review_status" || action === "master001_review_draft") {
       const { handleMaster001CabinetAction } = await import("../_shared/master001-cabinet.js");
       return handleMaster001CabinetAction(body,result);
