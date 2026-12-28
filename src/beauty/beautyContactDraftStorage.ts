@@ -41,9 +41,9 @@ export const saveBeautyContactDraft = (storage: Pick<Storage, "setItem">, accoun
   storage.setItem(beautyContactDraftKey(accountId, masterId), JSON.stringify(sanitized));
 };
 
-/** Publish only explicit visible and validated links; never upload private drafts. */
+/** Publish all explicit visible and validated links, including existing phone and Instagram fields. */
 export const beautyContactPublication = (contacts: BeautyMasterContacts) =>
-  (["viber", "whatsapp", "telegram", "messenger"] as const).flatMap(channel => {
+  BEAUTY_CONTACT_CHANNELS.flatMap(channel => {
     const entry = contacts[channel];
     const href = beautyContactLink(channel, entry);
     return href ? [{ channel, href }] : [];
