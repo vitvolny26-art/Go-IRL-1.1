@@ -72,6 +72,7 @@ import "./services/beauty-share-priority-fix.css";
 import "./beauty/beauty-booking-notice-overrides.css";
 import "./responsive-shell.css";
 import "./afishi015-festival-meta-overrides.css";
+import "./desktop-web-polish.css";
 
 type StoredPreferences = {
   language?: UserLanguage;

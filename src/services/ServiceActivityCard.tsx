@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Bell, BellRing, CalendarDays, CalendarPlus, Check, ChevronLeft, ChevronRight, Clock3, MapPin, Scissors, Ticket, UserRound, UsersRound, X } from "lucide-react";
 import type { Language } from "../types";
-import { getCity } from "../config/cities";
+import { masterLocationDisplay } from "./masterLocationDisplay";
 import { CardShareAction } from "../components/CardShareAction";
 import type { ServicesProfessional } from "./servicesProfessionalDirectory";
 import { resolveServiceArtwork } from "./serviceArtwork";
@@ -231,12 +231,7 @@ export function ServiceActivityCard({ professional: initialProfessional, service
   const [waitlistIdempotencyKey, setWaitlistIdempotencyKey] = useState(createServiceWaitlistIdempotencyKey);
   const artwork = resolveServiceArtwork(professional.profession, professional.serviceName);
   const cardArtwork = artwork ? (artworkVariant === "sheet" ? artwork.sheet : artworkVariant === "card" ? artwork.card : artwork.share) : null;
-  const localizedCity = getCity(professional.cityId || "olomouc").name[language];
-  const localizedLocation = professional.publicLocation.replace(/Olomouc|Оломоуц/giu, localizedCity);
-  const locationDetail = localizedLocation
-    .replace(new RegExp(`(^|,\\s*)${localizedCity.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(,|$)`, "iu"), "$1")
-    .replace(/^[\s,·–—-]+|[\s,·–—-]+$/g, "")
-    .trim() || localizedLocation;
+  const { city: localizedCity, detail: locationDetail, formatted: localizedLocation } = masterLocationDisplay(professional.publicLocation, professional.cityId, language);
   const url = new URL(professional.publicLink, window.location.origin).toString();
   const avatar = professional.displayName.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase();
   const barberOverlayClass = professional.profession === "barber" ? " beauty-pro-profile-shell--barber" : "";
@@ -635,7 +630,7 @@ export function ServiceActivityCard({ professional: initialProfessional, service
         <div className="service-master-avatar" aria-label={professional.displayName}>{artwork ? <img src={artwork.icon} alt="" decoding="async" /> : <span>{avatar}</span>}</div>
         <button className="service-meta-item service-meta-date-item" type="button" aria-expanded={compactCalendarOpen} onClick={() => { setCalendarMonth(cardDate.slice(0, 7)); setCompactCalendarOpen(true); }}><CalendarDays /><strong>{formatCompactDate(cardDate, language)}</strong></button>
         <div className="service-meta-item service-price"><Ticket /><strong>{formatServicePrice(professional.priceCzk, professional.currency, professional.priceKind, language)}</strong></div>
-        <button className="service-meta-item service-location" type="button" onClick={openMap}><MapPin /><strong><span className="service-location-city">{localizedCity}</span><span className="service-location-address">{locationDetail}</span></strong></button>
+        <button className="service-meta-item service-location" type="button" onClick={openMap}><MapPin /><strong><span className="service-location-city">{localizedCity}{locationDetail ? ", " : ""}</span>{locationDetail && <span className="service-location-address">{locationDetail}</span>}</strong></button>
       </div>
       <div className="services-professional-actions"><button className="secondary" type="button" onClick={() => setServicesOpen(true)}><Scissors />{labels.services}</button><button className="primary" type="button" onClick={() => openBooking()}><CalendarPlus />{labels.book}</button></div>
     </article>

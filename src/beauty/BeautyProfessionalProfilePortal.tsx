@@ -1,4 +1,5 @@
 import { serviceQuoteCopy } from "../services/serviceQuotePricing";
+import { masterLocationDisplay } from "../services/masterLocationDisplay";
 import { createPortal } from "react-dom";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -391,6 +392,7 @@ export function BeautyProfessionalProfileContent({
 }: ProfileContentProps) {
   const text = copy[language];
   const { professional, services, priceFrom, durationFrom, durationTo } = summary;
+  const displayLocation = masterLocationDisplay(professional.publicLocation, professional.cityId, language).formatted;
   const artwork = resolveServiceArtwork(professional.profession, professional.serviceName);
   const profileProfession = professional.profession || (artwork === barberArtwork ? "barber" : artwork === massageArtwork ? "massage" : artwork === hairdresserArtwork ? "hairdresser" : artwork ? "nails" : "");
   const profileClassName = profileProfession
@@ -430,7 +432,7 @@ export function BeautyProfessionalProfileContent({
               <span><Sparkles />{text.eyebrow}</span>
               <h1>{professional.displayName}</h1>
               <p>{professional.serviceName}</p>
-              <button type="button" onClick={() => window.open(`https://mapy.cz/zakladni?q=${encodeURIComponent(professional.publicLocation)}`, "_blank", "noopener,noreferrer")}><MapPin />{professional.publicLocation}</button>
+              <button type="button" onClick={() => window.open(`https://mapy.cz/zakladni?q=${encodeURIComponent(professional.publicLocation)}`, "_blank", "noopener,noreferrer")}><MapPin />{displayLocation}</button>
               {professionalPhoto && <button
                 className="beauty-pro-profile-professional-photo"
                 type="button"
@@ -440,7 +442,7 @@ export function BeautyProfessionalProfileContent({
                 <img src={profilePortrait} alt={professionalPhoto?.alt || professional.displayName} loading="lazy" decoding="async" />
               </button>}
               {!professionalPhoto && artwork?.icon && <div className="beauty-pro-profile-portrait-fallback" aria-hidden="true">
-                <img src={artwork.icon} alt="" decoding="async" />
+                <picture>{artwork.card && <source media="(min-width: 960px)" srcSet={artwork.card} />}<img src={artwork.icon} alt="" decoding="async" /></picture>
               </div>}
               {standalone && profileProfession === "massage" && !professionalPhoto && artwork?.card &&
                 <img className="beauty-pro-profile-category-cover" src={artwork.card} alt="" aria-hidden="true" decoding="async" />}
@@ -505,7 +507,7 @@ export function BeautyProfessionalProfileContent({
         </section>
 
           <section className="beauty-pro-profile-contact-grid">
-            <button type="button" onClick={() => window.open(`https://mapy.cz/zakladni?q=${encodeURIComponent(professional.publicLocation)}`, "_blank", "noopener,noreferrer")}><MapPin /><span><small>{text.location}</small><strong>{professional.publicLocation}</strong></span></button>
+            <button type="button" onClick={() => window.open(`https://mapy.cz/zakladni?q=${encodeURIComponent(professional.publicLocation)}`, "_blank", "noopener,noreferrer")}><MapPin /><span><small>{text.location}</small><strong>{displayLocation}</strong></span></button>
             <button type="button" onClick={() => triggerCardAction(".services-professional-actions .primary")}><CalendarDays /><span><small>{text.availability}</small><strong>{text.availabilityHint}</strong></span></button>
           </section>
         </div>
