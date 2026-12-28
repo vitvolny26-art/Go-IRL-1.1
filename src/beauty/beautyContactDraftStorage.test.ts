@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { beautyContactDraftKey, beautyContactPublication, loadBeautyContactDraft, saveBeautyContactDraft } from "./beautyContactDraftStorage";
 import { emptyBeautyMasterContacts } from "./beautyMasterContacts";
 
-const accountA = "account_aaaaaaaa", accountB = "account_bbbbbbbb", master = "master_aaaaaaaa";
+const accountA = "trusted:account_aaaaaaaa", accountB = "trusted:account_bbbbbbbb", master = "master_aaaaaaaa";
 const memoryStorage = () => {
   const values = new Map<string, string>();
   return {
