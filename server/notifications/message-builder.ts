@@ -8,6 +8,7 @@ const headings: Record<EventNotificationKind, string> = {
   request_rejected: "Запрос отклонён",
   event_changed: "✏️ Событие изменено",
   event_cancelled: "❌ Событие отменено",
+  "services.promotion_consent_requested": "GO IRL",
   "services.booking_requested": "🆕 Новый запрос на запись",
   "services.booking_confirmed": "✅ Запись подтверждена",
   "services.booking_declined": "❌ Запись отклонена",

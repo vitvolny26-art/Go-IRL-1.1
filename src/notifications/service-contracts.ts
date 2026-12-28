@@ -103,6 +103,7 @@ export const legacyEventNotificationKindMap: Readonly<Record<EventNotificationKi
   event_cancelled: "participation.event_cancelled",
   "social.favorited": "social.favorited",
   "social.favorite_organizer_event_created": "social.favorite_organizer_event_created",
+  "services.promotion_consent_requested": "services.promotion_consent_requested",
   "services.booking_requested": "services.booking_requested",
   "services.booking_confirmed": "services.booking_confirmed",
   "services.booking_declined": "services.booking_declined",

@@ -1,8 +1,10 @@
+import {createHash} from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { readEnv,requireEnv } from "./env.js";
 import { productionPilotDependencies,PILOT_ACTIVITY_ID } from "./instagram-city-poster-pilot.js";
 import { productionCredentials,verifyMetaBindings,publishMetaPlacement,instagramContainerStatus,publishFinishedInstagramContainer,dueAt,removeMetaFeed,verifyPlacementAbsent,verifyMetaPlacementPresent,type Placement,type Receipt,type PublishResult } from "./meta-omnichannel-publisher.js";
 import { runMetaExpiry,type ExpiryRow } from "./meta-omnichannel-expiry.js";
+import { preparedMasterUrl, assertPreparedCaption } from "./meta-prepared-master.js";
 
 export const RELAY_REVISION="social-002-approved-20261226";
 export const RELAY_EXPIRY="2026-12-27T17:00:00.000Z";
@@ -110,13 +112,13 @@ export async function runSocialRelay(d:RelayDeps,now=Date.now(),spec:RelaySpec=L
 }
 
 
-export type ApprovedManifest={reviewKey:string;locale:string;caption:string;sourceUpdatedAt:string;feedSha256:string;storySha256:string;approvedAt:string;sourceKind?:'activity'|'event'|'offer'|'afisha'|'master'|'movie';sourceSlug?:string;occurrenceId?:string;sourceFingerprint?:string};
+export type ApprovedManifest={reviewKey:string;locale:string;caption:string;sourceUpdatedAt:string;feedSha256:string;storySha256:string;approvedAt:string;sourceKind?:'activity'|'event'|'offer'|'afisha'|'master'|'movie';sourceSlug?:string;occurrenceId?:string;sourceFingerprint?:string;preparedFeed?:true;masterProfession?:string;catalogFingerprint?:string};
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const digest=/^[a-f0-9]{64}$/;
 export function approvedActivityCard(spec:RelaySpec,m:ApprovedManifest){
  if(!uuid.test(spec.eventId)||!/^social-003-[a-z0-9-]{8,48}$/.test(spec.revision)||
  !/^s0review-[0-9]{1,20}$/.test(m.reviewKey)||!["ru","uk","cs","en","pl","sk"].includes(m.locale)||
- !m.caption||m.caption.length>2200||!digest.test(m.feedSha256)||!digest.test(m.storySha256)||
+ !m.caption||m.caption.length>2200||!digest.test(m.feedSha256)||(m.preparedFeed===true?m.storySha256!=="":!digest.test(m.storySha256))||
  !Number.isFinite(Date.parse(m.sourceUpdatedAt))||!Number.isFinite(Date.parse(m.approvedAt))||
  !Number.isFinite(Date.parse(spec.expiresAt))||Date.parse(m.approvedAt)>=Date.parse(spec.expiresAt))throw Error("meta_relay_manifest_invalid");
  const isEvent=m.sourceKind==="event"||m.sourceKind==="afisha";
@@ -124,13 +126,17 @@ export function approvedActivityCard(spec:RelaySpec,m:ApprovedManifest){
  if(m.sourceKind!==undefined&&m.sourceKind!=="activity"&&!isEvent&&!isOffer&&!isMaster&&!isMovie)throw Error("meta_relay_invalid_source_kind");
  if((isEvent||isOffer||isMaster||isMovie)&&(!/^[a-z0-9][a-z0-9-]{1,119}$/.test(m.sourceSlug??"")||!uuid.test(m.occurrenceId??"")||!digest.test(m.sourceFingerprint??"")))throw Error("meta_relay_exhibition_manifest_invalid");
  if(isMovie&&!uuid.test(m.sourceSlug??""))throw Error("meta_relay_movie_manifest_invalid");
- const canonical=isMaster?"https://go-irl.fun/beauty/"+m.sourceSlug:isMovie?"https://go-irl.fun/city-posters?movie="+m.sourceSlug+"&city=olomouc":isOffer?"https://go-irl.fun/offers?event="+m.sourceSlug+"&city=olomouc":isEvent?"https://go-irl.fun/city-posters?detail="+m.sourceSlug:"https://go-irl.fun/e/"+spec.eventId;
+ const prepared=m.preparedFeed===true;
+ if((m.preparedFeed!==undefined&&!prepared)|| (prepared&&(!isMaster||!digest.test(m.catalogFingerprint??"")||!/^social-003-prepared-[a-f0-9]{32}$/.test(spec.revision)))||
+   (!prepared&&(m.masterProfession!==undefined||m.catalogFingerprint!==undefined)))throw Error("meta_relay_prepared_master_invalid");
+ const canonical=isMaster?(prepared?preparedMasterUrl(m.masterProfession,m.sourceSlug,m.locale):"https://go-irl.fun/beauty/"+m.sourceSlug):isMovie?"https://go-irl.fun/city-posters?movie="+m.sourceSlug+"&city=olomouc":isOffer?"https://go-irl.fun/offers?event="+m.sourceSlug+"&city=olomouc":isEvent?"https://go-irl.fun/city-posters?detail="+m.sourceSlug:"https://go-irl.fun/e/"+spec.eventId;
  if(!m.caption.split(/\s+/).includes(canonical))throw Error("meta_relay_caption_link_invalid");
+ if(prepared)assertPreparedCaption(m.caption,canonical);
  const base="https://tygfsvjkznypilfyyvdc.supabase.co/storage/v1/object/public/city-posters-media/meta-social/olomouc/"+spec.eventId+"/"+spec.revision+"/";
- return {caption:m.caption,imageUrl:base+"feed.jpg",storyUrl:base+"story.jpg",expiresAt:spec.expiresAt,facebookFeedLink:isMaster?canonical+"?source=facebook&medium=post":(isEvent||isOffer||isMovie)?canonical+"&source=facebook&medium=post":canonical+"/"+m.locale+"?source=facebook&medium=post"};
+ return {caption:m.caption,imageUrl:base+"feed.jpg",storyUrl:prepared?undefined:base+"story.jpg",expiresAt:spec.expiresAt,facebookFeedLink:isMaster?canonical+"?source=facebook&medium=post":(isEvent||isOffer||isMovie)?canonical+"&source=facebook&medium=post":canonical+"/"+m.locale+"?source=facebook&medium=post"};
 }
 export async function verifyApprovedActivityAsset(spec:RelaySpec,m:ApprovedManifest,p:Placement,fetcher:typeof fetch=fetch){
- const card=approvedActivityCard(spec,m),portrait=story(p),url=portrait?card.storyUrl:card.imageUrl;
+ const card=approvedActivityCard(spec,m),portrait=story(p);if(portrait&&m.preparedFeed===true)throw Error("meta_prepared_feed_story_disabled");const url=portrait?card.storyUrl:card.imageUrl; if(!url)throw Error("meta_relay_asset_missing");
  const expected=portrait?m.storySha256:m.feedSha256;
  const resp=await fetcher(url,{redirect:"error",signal:AbortSignal.timeout(8000)});
  const n=Number(resp.headers.get("content-length")||0);
@@ -152,6 +158,11 @@ export function parseFastRelayTarget(value:unknown):FastRelayTarget|null{
   typeof v.revision!=="string"||!/^social-003-[a-z0-9-]{8,48}$/.test(v.revision)||
   typeof v.reviewKey!=="string"||!/^s0review-[0-9]{1,20}$/.test(v.reviewKey))return null;
  return {eventId:v.eventId,revision:v.revision,reviewKey:v.reviewKey};
+}
+export function assertPreparedFeedScope(rows:RelayRow[],m:ApprovedManifest){
+ if(m.preparedFeed===true&&(!rows.length||rows.length!==4||!RELAY_ORDER.every(p=>rows.filter(r=>r.placement===p).length===1)||
+    rows.some(r=>story(r.placement)&&(r.status!=="cancelled"||r.provider_id!==null||r.upload_id!==null))))
+  throw Error("meta_prepared_feed_story_scope_invalid");
 }
 export function assertFastRelayScope(rows:ApprovedRelayRow[],target:FastRelayTarget){
  const first=rows[0];
@@ -210,6 +221,7 @@ export async function runProductionMetaSocialRelay(target?:FastRelayTarget){
   const m=first.approval_manifest;
   if(rows.some(row=>JSON.stringify(row.approval_manifest)!==JSON.stringify(m)||!exact(row,spec)))throw Error("meta_relay_generic_manifest_mismatch");
   const card=approvedActivityCard(spec,m);
+  assertPreparedFeedScope(rows,m);
   const key=spec.eventId+":"+spec.revision;
   const checkedLoad=async()=>{
    const fresh=await load();
@@ -222,12 +234,22 @@ export async function runProductionMetaSocialRelay(target?:FastRelayTarget){
    list:fastTarget?checkedLoad:load,
    checkCanonical:async()=>{
     if(m.sourceKind==="event"||m.sourceKind==="afisha"||m.sourceKind==="offer"||m.sourceKind==="movie"||m.sourceKind==="master"){
-     const {data,error}=m.sourceKind==="event"?await db.rpc("int009_social_006_exhibitions",{p_event_id:spec.eventId}):m.sourceKind==="master"?await db.rpc("int009_social_008_masters",{p_event_id:spec.eventId}):m.sourceKind==="movie"?await db.rpc("int009_social_008_cinema",{p_event_id:spec.eventId}):await db.rpc("int009_social_007_city_posters",{p_kind:m.sourceKind,p_event_id:spec.eventId});
+     const {data,error}=m.sourceKind==="event"?await db.rpc("int009_social_006_exhibitions",{p_event_id:spec.eventId}):m.sourceKind==="master"?await db.rpc(m.preparedFeed===true?"int009_social_017_prepared_feed_source":"int009_social_008_masters",{p_event_id:spec.eventId}):m.sourceKind==="movie"?await db.rpc("int009_social_008_cinema",{p_event_id:spec.eventId}):await db.rpc("int009_social_007_city_posters",{p_kind:m.sourceKind,p_event_id:spec.eventId});
      const source=data?.[0]?.card;
      if(error||!Array.isArray(data)||data.length!==1||!source||source.id!==spec.eventId||source.kind!==m.sourceKind||source.legacyRetired!==true||
        source.sourceFingerprint!==m.sourceFingerprint||source.sourceSlug!==m.sourceSlug||source.occurrenceId!==m.occurrenceId||
        Date.parse(source.sourceUpdatedAt)!==Date.parse(m.sourceUpdatedAt)||Date.parse(source.expiresAt)!==Date.parse(spec.expiresAt))
       throw Error("meta_relay_exhibition_source_changed");
+     if(m.preparedFeed===true){
+      if(source.lifetime===true&&(typeof source.ownerCaptionSha256!=="string"||createHash("sha256").update(m.caption).digest("hex")!==source.ownerCaptionSha256))throw Error("meta_relay_prepared_master_caption_changed");
+      const evidence=await db.rpc("int009_social_017_manual_master_evidence",{p_campaign_id:spec.eventId});
+      const e=evidence.data?.[0];
+      if(evidence.error||!Array.isArray(evidence.data)||evidence.data.length!==1||
+         e?.campaign_id!==spec.eventId||e?.profile_id!==source.profileId||e?.service_id!==m.occurrenceId||
+         e?.profession!==m.masterProfession||e?.catalog_fingerprint!==m.catalogFingerprint||e?.feed_sha256!==m.feedSha256)
+        throw Error("meta_relay_prepared_master_changed");
+     }
+
      return;
     }
     const {data,error}=await db.from("activities").select("id").eq("id",spec.eventId).eq("city_id","olomouc").eq("visibility","public").eq("updated_at",m.sourceUpdatedAt).maybeSingle();if(error||!data)throw Error("meta_relay_generic_source_changed");
@@ -259,6 +281,8 @@ export async function runProductionMetaSocialRelay(target?:FastRelayTarget){
  // Only scheduled invocation reconciles campaign scope; fast exact target returns above.
  const masterReconcile=await db.rpc("int009_social_008_reconcile_master");
  if(masterReconcile.error&&!(["42883","PGRST202"].includes(masterReconcile.error.code)))throw Error("meta_relay_master_reconcile_failed");
+ const preparedReconcile=await db.rpc("int009_social_017_reconcile_prepared");
+ if(preparedReconcile.error&&!(["42883","PGRST202"].includes(preparedReconcile.error.code)))throw Error("meta_relay_prepared_reconcile_failed");
  // Generic approved activity revisions share the same ledger and runtime. Legacy
  // processing above is deliberately unchanged. No manifest = no new Graph POST.
  const due=await table().select("event_id,revision").not("approval_manifest","is",null)

@@ -1,3 +1,4 @@
+import {Social019ConsentRequest} from './Social019ConsentRequest';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getCurrentAuthSession, getTrustedAccessToken, trustedAuthSessionChangedEvent } from '../authSession';
 
@@ -92,6 +93,22 @@ export function Master001CabinetHandoffPanel({ requestAction = request }: { requ
     } catch(e){if(current())setMessage(errorLabel[(e as Error).message]||'Результат не подтверждён. Обновите список.');}
     finally{if(current())setBusy(false);}
   }
+  async function prepareOwnerConfirmation() {
+    if (!cabinet || cabinet.management_state !== 'platform_managed' || cabinet.admin_disabled_at || cabinet.admin_archived_at || cabinet.pending_transfer_id || cabinet.block_reason || busy) return;
+    const generation = epoch.current;
+    const current = () => generation === epoch.current;
+    if (!window.confirm(`Запросить подтверждение кабинета «${cabinet.display_name}» текущим владельцем ${cabinet.owner_label}? Владелец останется прежним. Он должен войти в привязанный Google-аккаунт и принять кабинет, затем superadmin подтвердит управление.`) || !current()) return;
+    setBusy(true);setMessage('');
+    try {
+      const result = await requestAction({action:'master001_prepare_owner_confirmation',profileId:cabinet.profile_id,expectedOwner:cabinet.owner_user_key,expectedRevision:cabinet.revision,confirmed:true},current);
+      if(!current())return;
+      if(result.result?.status!=='prepared'||!result.claimUrl||!result.result.expires_at)throw Error(result.result?.status||'invalid_result');
+      setClaim({url:result.claimUrl,expires:result.result.expires_at});setMessage('Ссылка готова для текущего владельца. Управление ещё не передано.');
+      const fresh=await requestAction({action:'master001_list_handoff_cabinets',query:lookup},current).catch(()=>null);
+      if(current()&&fresh&&Array.isArray(fresh.items))setCabinets(fresh.items as Cabinet[]);
+    } catch(e){if(current())setMessage(errorLabel[(e as Error).message]||'Результат не подтверждён. Обновите список.');}
+    finally{if(current())setBusy(false);}
+  }
   async function selectCabinet(id:string) {
     if(busy)return;const generation=++epoch.current;const current=()=>generation===epoch.current;
     setProfileId(id);setHistory([]);setClaim(null);setReason('');setCandidateId('');setCandidates([]);setQuery('');setMessage('');
@@ -133,6 +150,8 @@ export function Master001CabinetHandoffPanel({ requestAction = request }: { requ
       {c.pending_transfer_id&&<><p role="status">{c.pending_transfer_state==='pending_superadmin'?'Получатель принял. Подтвердите в разделе «Передача по заявке мастера».':'Ожидается подтверждение получателя.'}</p><button type="button" disabled={busy} onClick={()=>void revoke()}>Отозвать выбранную передачу</button></>}
       {claim&&<div className="admin-role-invitation-result"><strong>Одноразовая ссылка (для выбранного аккаунта)</strong><input readOnly aria-label="Ссылка для принятия кабинета" value={claim.url}/><span>Действует до {new Date(claim.expires).toLocaleString()}</span><button type="button" onClick={()=>void navigator.clipboard.writeText(claim.url).then(()=>setMessage('Ссылка скопирована.')).catch(()=>setMessage('Скопируйте ссылку вручную.'))}>Скопировать ссылку</button></div>}
       {!c.pending_transfer_id&&!c.admin_archived_at&&(c.block_reason?<p role="alert">{errorLabel[c.block_reason]||'Передача заблокирована.'}</p>:<details><summary>Передать</summary><form onSubmit={e=>{e.preventDefault();void search();}}><label><span>Кому передать: имя, ник или точный email</span><input value={query} onChange={e=>{setQuery(e.target.value);setCandidates([]);setCandidateId('');}} disabled={busy} maxLength={180}/></label><button type="submit" disabled={busy||query.trim().length<2}>Найти пользователя</button></form><label><span>Получатель (подтверждённый Google)</span><select value={candidateId} onChange={e=>setCandidateId(e.target.value)} disabled={busy||!candidates.length}><option value="">Выберите аккаунт…</option>{candidates.map(u=><option key={u.user_id} value={u.user_id} disabled={!u.eligible}>{u.label} {u.username?'@'+u.username:''} · {u.provider_label} · {u.user_id.slice(-8)}{u.eligible?'':' · недоступен'}</option>)}</select></label><button type="button" disabled={busy||!candidate||!candidate.eligible} onClick={()=>void prepare()}>Подготовить передачу</button></details>)}
+      {!c.pending_transfer_id&&!c.block_reason&&!c.admin_archived_at&&!c.admin_disabled_at&&c.management_state==='platform_managed'&&<details><summary>Подтверждение текущего владельца</summary><p>Для уже привязанного Google-аккаунта. Не меняет владельца и не даёт согласия на рекламу автоматически.</p><button type="button" disabled={busy} onClick={()=>void prepareOwnerConfirmation()}>Подготовить ссылку принятия</button></details>}
+      {c.management_state==='master_managed'&&c.publication_state==='published'&&!c.pending_transfer_id&&!c.admin_archived_at&&!c.admin_disabled_at&&['nails','barber','massage','hairdresser'].includes(c.profession)&&<Social019ConsentRequest key={c.profile_id+':'+c.owner_user_key} profileId={c.profile_id} owner={c.owner_user_key} canonical={`https://go-irl.fun/master/${c.profession}/${c.slug}/cs`}/>}
       <details><summary>Управление состоянием</summary><p>Отключение скрывает профиль, не удаляя записи. Архивирование сохраняет данные; окончательное удаление — отдельная процедура.</p><label><span>Причина</span><input value={reason} onChange={e=>setReason(e.target.value)} maxLength={250}/></label>{c.admin_archived_at?<button disabled={busy||reason.trim().length<3} onClick={()=>void changeState('restore')}>Восстановить в черновик</button>:<div className="admin-master-copy-actions"><button disabled={busy||reason.trim().length<3} onClick={()=>void changeState(c.admin_disabled_at?'enable':'disable')}>{c.admin_disabled_at?'Включить':'Отключить'}</button><button className="admin-danger-button" disabled={busy||reason.trim().length<3||!!c.block_reason} onClick={()=>void changeState('archive')}>Удалить / архивировать</button></div>}</details>
       <details><summary>История действий ({history.length})</summary>{history.length? <ul>{history.map(a=><li key={a.event_id}><strong>{a.action}</strong> · {new Date(a.created_at).toLocaleString()} · {a.actor_user_key}<div>{Object.entries(a.details||{}).map(([k,v])=>`${k}: ${v}`).join(' · ')}</div></li>)}</ul>:<p>Нет событий в журнале.</p>}</details></div>}
     </article>)}

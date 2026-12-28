@@ -1,0 +1,15 @@
+const {test}=require('node:test'),assert=require('node:assert/strict'),p=require('./social018-parent-router-patch.cjs');
+const node=(name,id,type,parameters={},version=1)=>({name,id,type,parameters,typeVersion:version,position:[0,0]});
+const edge=node=>({node,type:'main',index:0});
+const fixture=()=>({id:p.PARENT,active:true,activeVersionId:p.VERSION,activeVersion:{nodes:[
+node('Telegram Trigger','e86cef88-78db-4587-90c3-996309478a6d','telegramTrigger'),
+node(p.OLD_GATE,'f586d66e-1c48-418d-9f2b-dd692d8d1bb2','n8n-nodes-base.if',{conditions:{conditions:[{leftValue:'legacy'}]}},2.2),
+node(p.OLD_CALL,'c092becd-bc24-42c4-9601-bd6aecda1fa0','n8n-nodes-base.executeWorkflow',{workflowId:{value:'ZPqiy2KJh1xRlkd7'},workflowInputs:{mappingMode:'passThrough'}},1.2),
+...Array.from({length:13},(_,i)=>node('existing'+i,'id'+i,'code'))],connections:{'Telegram Trigger':{main:[[edge(p.OLD_GATE)]]},[p.OLD_GATE]:{main:[[edge(p.OLD_CALL)],[edge('existing0')]]},existing0:{main:[[edge('existing1')]]}}}});
+const cred={id:'fixture',name:'fixture'};
+test('exact verified parent: 16→21, one Telegram trigger, legacy callback and ordinary flow preserved',()=>{const f=fixture(),g=p.buildParentPatch(f,cred);assert.equal(g.nodes.length,21);assert.deepEqual(g.nodes.slice(0,16),f.activeVersion.nodes);assert.deepEqual(g.connections[p.OLD_GATE].main,[[edge(p.OLD_CALL)],[edge('existing0')]]);assert.deepEqual(g.connections.existing0,f.activeVersion.connections.existing0);assert.equal(g.nodes.find(n=>n.name===p.CALL).parameters.workflowId.value,p.CHILD);assert.equal(g.nodes.filter(n=>n.type.includes('telegramTrigger')).length,1);assert.equal(f.activeVersion.nodes.length,16)});
+test('version, existing route drift and missing credential block patch',()=>{assert.throws(()=>p.buildParentPatch({...fixture(),activeVersionId:'changed'},cred));const f=fixture();f.activeVersion.connections[p.OLD_GATE].main[0]=[];assert.throws(()=>p.buildParentPatch(f,cred));assert.throws(()=>p.buildParentPatch(fixture(),null))});
+const valid={json:{callback_query:{id:'test',data:'s18:p:s0review-123',from:{id:509799028,is_bot:false},message:{message_id:123,chat:{id:509799028,type:'private'},from:{username:'go_irl_master_bot',is_bot:true}}}}};
+const run=(code,input,prior=[])=>Function('$input','$',code)({all:()=>input},()=>({all:()=>prior}));
+test('actual code guard preserves original payload only for exact owner',()=>{assert.deepEqual(run(p.VALIDATOR,[valid]),[valid]);for(const patch of [{data:'s0:p:s0review-123'},{data:'s18:p:bad'},{from:{id:42,is_bot:false}},{message:{...valid.json.callback_query.message,chat:{id:509799028,type:'group'}}}]){assert.deepEqual(run(p.VALIDATOR,[{json:{callback_query:{...valid.json.callback_query,...patch}}}]),[])}});
+test('capability HEAD fail closed and original payload restored only 204 v2',()=>{assert.deepEqual(run(p.CAPABILITY,[{json:{statusCode:204,headers:{'x-go-irl-compact-feed-version':'2','x-go-irl-shared-gate-version':'1'}}}],[valid]),[valid]);for(const [statusCode,version] of [[503,'2'],[204,'1'],[200,'2']])assert.deepEqual(run(p.CAPABILITY,[{json:{statusCode,headers:{'x-go-irl-compact-feed-version':version}}}],[valid]),[])});
