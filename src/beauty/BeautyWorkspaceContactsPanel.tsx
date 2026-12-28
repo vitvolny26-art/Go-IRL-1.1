@@ -52,12 +52,13 @@ export function BeautyWorkspaceContactsPanel() {
       });
       assertBeautyWorkspaceScope(scope);
       if (!response.ok) throw new Error("publish_failed");
-      setStatus("Контакты опубликованы");
+      save();
+      setStatus("Контакты сохранены и опубликованы");
     } catch { setStatus("Публикация не выполнена"); }
     finally { setPublishing(false); }
   };
   return <section className="is-wide">
-    <BeautyContactChannelsEditor contacts={contacts} onChange={setContacts} onSaveDraft={save} onPublish={publish} publishing={publishing} />
+    <BeautyContactChannelsEditor contacts={contacts} onChange={setContacts} onPublish={publish} publishing={publishing} />
     {status && <p role="status">{status}</p>}
   </section>;
 }
