@@ -43,7 +43,7 @@ create function public.int009_social022_candidate(p_job uuid) returns jsonb lang
  and c.generated_object_path ~ '/telegram/(ru|uk|cs|en|pl|sk)\.jpg$'
  and left(c.generated_object_path,length(p.owner_user_key||'/beauty-share-card/generated/'||c.source_fingerprint||'/telegram/'))=p.owner_user_key||'/beauty-share-card/generated/'||c.source_fingerprint||'/telegram/'
  and o.metadata->>'mimetype'='image/jpeg'
- and not exists(select 1 from unnest(c.service_ids) as selected(service_id) where not exists(select 1 from public.beauty_professional_services a where a.id=selected.service_id and a.profile_id=p.id and a.active and not a.archived))
+ and not exists(select 1 from unnest(c.service_ids) as selected(service_id) where not exists(select 1 from public.beauty_professional_services a where (a.id::text=selected.service_id::text or a.client_key=selected.service_id::text) and a.profile_id=p.id and a.active and not a.archived))
  ) select value from card
 $$;
 revoke all on function public.int009_social022_candidate(uuid) from public,anon,authenticated,service_role;
