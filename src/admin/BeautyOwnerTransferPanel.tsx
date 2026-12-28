@@ -27,7 +27,8 @@ export function BeautyOwnerTransferPanel() {
 
   const decide = async (item: BeautyOwnerTransferSummary, decision: "approve" | "reject") => {
     const label = decision === "approve" ? "Подтвердить" : "Отклонить";
-    if (!window.confirm(`${label} передачу кабинета «${display(item)}»?\n\n${item.currentOwnerUserKey} → ${item.candidateUserKey}`)) return;
+    const sameOwner = item.currentOwnerUserKey === item.candidateUserKey;
+    if (!window.confirm(`${label} ${sameOwner ? "принятие текущим владельцем" : "передачу"} кабинета «${display(item)}»?\n\n${sameOwner ? "Владелец не меняется: " + item.currentOwnerUserKey : item.currentOwnerUserKey + " → " + item.candidateUserKey}`)) return;
     setBusyId(item.transferId);
     setError("");
     try {
@@ -49,9 +50,9 @@ export function BeautyOwnerTransferPanel() {
     : items;
 
   return <section className="admin-login-card admin-role-invitations admin-beauty-owner-transfers">
-    <div className="admin-section-heading"><div><h2>Передача кабинета мастера</h2><p>Кандидат уже подтвердил Google-аккаунт. Финальная смена владельца выполняется только superadmin.</p></div><button type="button" disabled={loading} onClick={() => void load()}>{loading ? "Загружаем…" : "Обновить"}</button></div>
+    <div className="admin-section-heading"><div><h2>Передача кабинета мастера</h2><p>Кандидат уже подтвердил Google-аккаунт. Финальную передачу или принятие текущим владельцем подтверждает только superadmin.</p></div><button type="button" disabled={loading} onClick={() => void load()}>{loading ? "Загружаем…" : "Обновить"}</button></div>
     {ordered.map((item) => <article className={`admin-role-row${item.transferId === requestedId ? " is-targeted" : ""}`} key={item.transferId}>
-      <div><strong>{display(item)}</strong><span>{item.currentOwnerUserKey} → {item.candidateUserKey}</span><span>Кандидат: {new Date(item.candidateClaimedAt).toLocaleString()} · до {new Date(item.expiresAt).toLocaleString()}</span></div>
+      <div><strong>{display(item)}</strong><span>{item.currentOwnerUserKey===item.candidateUserKey ? `Принятие текущим владельцем: ${item.currentOwnerUserKey}` : `${item.currentOwnerUserKey} → ${item.candidateUserKey}`}</span><span>Кандидат: {new Date(item.candidateClaimedAt).toLocaleString()} · до {new Date(item.expiresAt).toLocaleString()}</span></div>
       <div className="admin-master-copy-actions">
         <button type="button" disabled={busyId === item.transferId} onClick={() => void decide(item, "approve")}>{busyId === item.transferId ? "Применяем…" : "Подтвердить"}</button>
         <button className="admin-danger-button" type="button" disabled={busyId === item.transferId} onClick={() => void decide(item, "reject")}>Отклонить</button>
