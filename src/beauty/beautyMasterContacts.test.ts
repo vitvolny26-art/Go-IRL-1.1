@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { beautyContactLink, emptyBeautyMasterContacts, publicBeautyContactLinks } from "./beautyMasterContacts";
+import { withLegacyContacts } from "./beautyLegacyContactMigration";
 
 describe("MASTERS six-channel contacts", () => {
   it("defaults all channels to private and empty", () => {
@@ -25,7 +26,20 @@ describe("MASTERS six-channel contacts", () => {
     expect(beautyContactLink("instagram", { value: "https://instagram.com/fateeva_ludmila/", visible: true })).toBe("https://www.instagram.com/fateeva_ludmila/");
     expect(beautyContactLink("messenger", { value: "https://m.me/beautymaster", visible: true })).toBe("https://m.me/beautymaster");
   });
-  it("does not invent a Telegram username from a phone number", () => {
-    expect(beautyContactLink("telegram", { value: "+380997791168", visible: true })).toBeNull();
+  it("supports official Telegram phone links with privacy-dependent discovery", () => {
+    expect(beautyContactLink("telegram", { value: "+380997791168", visible: true })).toBe("https://t.me/+380997791168");
+  });
+  it("migrates only explicit legacy combined messenger numbers, preserving existing phone and Instagram", () => {
+    const draft = emptyBeautyMasterContacts();
+    const result = withLegacyContacts(draft, "+420607457986; Viber, WhatsApp, Telegram +380997791168", "https://instagram.com/fateeva_ludmila/");
+    expect(result.phone.value).toBe("+420607457986");
+    expect(result.instagram.value).toBe("https://instagram.com/fateeva_ludmila/");
+    expect(result.viber).toEqual({ value: "+380997791168", visible: true });
+    expect(result.whatsapp).toEqual({ value: "+380997791168", visible: true });
+    expect(result.telegram).toEqual({ value: "+380997791168", visible: true });
+    const independent = emptyBeautyMasterContacts();
+    independent.whatsapp = { value: "+420777888999", visible: false };
+    expect(withLegacyContacts(independent, "+420607457986; Viber, WhatsApp, Telegram +380997791168", "").whatsapp).toEqual(independent.whatsapp);
+    expect(withLegacyContacts(emptyBeautyMasterContacts(), "+420607457986", "").telegram.value).toBe("");
   });
 });

@@ -8,10 +8,12 @@ describe("published beauty contacts", () => {
       { channel: "instagram", href: "https://evil.example/steal" },
       { channel: "telegram", href: "javascript:alert(1)" },
       { channel: "phone", href: "tel:+420607457986" },
+      { channel: "telegram", href: "https://t.me/+380997791168" },
       { channel: "phone", href: "tel:+380997791168" },
     ])).toEqual([
       { channel: "whatsapp", href: "https://wa.me/420607457986" },
       { channel: "phone", href: "tel:+420607457986" },
+      { channel: "telegram", href: "https://t.me/+380997791168" },
     ]);
   });
   it("fails closed on malformed publication payloads", () => {
