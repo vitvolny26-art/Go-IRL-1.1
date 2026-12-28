@@ -5,6 +5,7 @@ export type EventNotificationKind =
   | "join_confirmed" | "join_pending" | "join_waitlisted" | "request_approved" | "request_rejected"
   | "event_changed" | "event_cancelled" | "social.favorited" | "social.favorite_organizer_event_created"
   | "services.promotion_consent_requested"
+  | "services.promotion_consent_decided"
   | "services.booking_requested" | "services.booking_confirmed" | "services.booking_declined" | "services.booking_cancelled"
   | "services.booking_rescheduled" | "services.waitlist_slot_available"
   | "post_event.organizer_confirmation" | "post_event.participant_confirmation";

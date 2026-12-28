@@ -9,6 +9,7 @@ const headings: Record<EventNotificationKind, string> = {
   event_changed: "✏️ Событие изменено",
   event_cancelled: "❌ Событие отменено",
   "services.promotion_consent_requested": "GO IRL",
+  "services.promotion_consent_decided": "GO IRL",
   "services.booking_requested": "🆕 Новый запрос на запись",
   "services.booking_confirmed": "✅ Запись подтверждена",
   "services.booking_declined": "❌ Запись отклонена",
@@ -32,6 +33,7 @@ const postEventCopy = {
 const localized = (value: EventNotificationDelivery["payload"]["title"], language: EventNotificationDelivery["language"]) => value?.[language] || value?.ru || value?.cs || value?.en || value?.uk || "";
 
 export const buildEventNotificationText = (delivery: EventNotificationDelivery) => {
+  if (delivery.kind === "services.promotion_consent_requested" || delivery.kind === "services.promotion_consent_decided") return localized(delivery.payload.title, delivery.language) || "GO IRL";
   const title = localized(delivery.payload.title, delivery.language) || localized(delivery.payload.activity, delivery.language) || "GO IRL";
   const eventDate = delivery.payload.eventDate || delivery.payload.date;
   const eventTime = delivery.payload.eventTime || delivery.payload.time;
