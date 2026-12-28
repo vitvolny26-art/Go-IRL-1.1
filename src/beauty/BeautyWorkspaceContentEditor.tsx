@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { BeautyWorkspaceContactsPanel } from "./BeautyWorkspaceContactsPanel";
 import { ArrowDown, ArrowUp, Clipboard, ExternalLink, ImagePlus, Languages, Plus, Trash2, Upload } from "lucide-react";
 import type { Language } from "../types";
 import {
@@ -229,6 +230,7 @@ export function BeautyWorkspaceContentEditor({ workspace, language, onChange }: 
       <label><span>{text.publicName}<b>{text.required}</b></span><input value={workspace.profile.displayName} onChange={(event) => updateProfile("displayName", event.target.value)} /></label>
       <label><span>{text.city}<b>{text.required}</b></span><input value={workspace.profile.city} onChange={(event) => updateProfile("city", event.target.value)} /></label>
       <label><span>{text.publicLocation}<b>{text.required}</b></span><input value={workspace.profile.publicLocation} onChange={(event) => updateProfile("publicLocation", event.target.value)} /></label>
+      <BeautyWorkspaceContactsPanel />
       <label><span>{text.contact}<b>{text.required}</b></span><input value={workspace.profile.contact} onChange={(event) => updateProfile("contact", event.target.value)} /></label>
       <label className="is-wide"><span>{text.exactAddress}<b>{text.required}</b></span><input value={workspace.profile.exactAddress} onChange={(event) => updateProfile("exactAddress", event.target.value)} /></label>
       <label className="is-wide"><span>{text.instagram}<i>{text.optional}</i></span><input type="url" inputMode="url" placeholder="https://instagram.com/..." value={workspace.profile.instagramUrl} onChange={(event) => updateProfile("instagramUrl", event.target.value)} /></label>

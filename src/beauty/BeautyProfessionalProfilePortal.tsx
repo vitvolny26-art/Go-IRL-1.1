@@ -1,3 +1,4 @@
+import { BeautyPublishedContactsPanel } from "./BeautyPublishedContactsPanel";
 import { serviceQuoteCopy } from "../services/serviceQuotePricing";
 import { masterLocationDisplay } from "../services/masterLocationDisplay";
 import { createPortal } from "react-dom";
@@ -506,6 +507,7 @@ export function BeautyProfessionalProfileContent({
           <div className="beauty-pro-profile-empty-reviews"><MessageCircle /><strong>{text.noReviews}</strong><p>{text.noReviewsHint}</p></div>
         </section>
 
+          <BeautyPublishedContactsPanel profileId={professional.profileId} />
           <section className="beauty-pro-profile-contact-grid">
             <button type="button" onClick={() => window.open(`https://mapy.cz/zakladni?q=${encodeURIComponent(professional.publicLocation)}`, "_blank", "noopener,noreferrer")}><MapPin /><span><small>{text.location}</small><strong>{displayLocation}</strong></span></button>
             <button type="button" onClick={() => triggerCardAction(".services-professional-actions .primary")}><CalendarDays /><span><small>{text.availability}</small><strong>{text.availabilityHint}</strong></span></button>
