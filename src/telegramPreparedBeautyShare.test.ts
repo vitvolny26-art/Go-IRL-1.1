@@ -46,3 +46,26 @@ describe("exact Telegram master share transport", () => {
     } finally {vi.unstubAllGlobals();}
   });
 });
+
+describe("native recipient picker lifecycle", () => {
+  it("does not time out into another dialog while selecting recipients", async () => {
+    const {sharePreparedTelegramBeauty} = await import("./telegramPreparedBeautyShare");
+    const {vi} = await import("vitest");
+    let callback: ((sent:boolean)=>void) | undefined;
+    const shareMessage = vi.fn((_id:string, cb:(sent:boolean)=>void) => {callback = cb;});
+    vi.useFakeTimers();
+    vi.stubGlobal("window",{Telegram:{WebApp:{initData:"fixture-data",shareMessage,isVersionAtLeast:()=>true}},setTimeout,clearTimeout});
+    vi.stubGlobal("fetch",vi.fn(async()=>new Response(JSON.stringify({preparedMessageId:"prepared-test"}))));
+    try {
+      const result = sharePreparedTelegramBeauty("https://go-irl.fun/master/hairdresser/ludmila/ru","","ru");
+      let completed = false;
+      void result.then(()=>{completed=true;});
+      await vi.advanceTimersByTimeAsync(0);
+      expect(shareMessage).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(completed).toBe(false);
+      callback?.(false);
+      expect(await result).toBe("cancelled");
+    } finally {vi.useRealTimers();vi.unstubAllGlobals();}
+  });
+});

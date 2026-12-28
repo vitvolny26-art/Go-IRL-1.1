@@ -98,8 +98,11 @@ describe("buildTelegramEventCard", () => {
     expect(result.photo_width).toBe(1080);
     expect(result.photo_height).toBe(900);
     expect(result.caption).toBe("");
-    expect("title" in result).toBe(false);
-    expect("description" in result).toBe(false);
+    expect(result.title).toBe("Studio Vita");
+    expect(result.description).toBe("Маникюр с гель-лаком");
+    expect(result.id).toMatch(/-ru-v2$/);
+    expect(result.photo_url).toBe(imageUrl);
+    expect(result.thumbnail_url).toBe(imageUrl);
     expect(result.reply_markup.inline_keyboard).toEqual([[{
       text: "Открыть профиль",
       url: "https://t.me/GOirl_bot?startapp=beauty-test",

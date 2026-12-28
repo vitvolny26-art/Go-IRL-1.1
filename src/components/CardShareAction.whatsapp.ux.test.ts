@@ -125,6 +125,13 @@ describe("WhatsApp prepared share UX", () => {
     }
   });
 
+  it("never overlays or opens a fallback over the native Telegram recipient picker", () => {
+    expect(source).toContain('result === "shared" || result === "cancelled"');
+    expect(source).toContain("telegramShareInFlight.current");
+    expect(source).toContain('typeof document !== "undefined" && telegramFallback ? createPortal(');
+    expect(source).not.toContain("(preparingTelegram || telegramFallback)");
+  });
+
   it("passes the ISO Beauty date only to prepared card generation", () => {
     expect(source).toContain("sharePreparedTelegramBeauty(url, selectedDate || date, language)");
     expect(serviceCardSource).toContain("selectedDate={cardDate}");

@@ -125,11 +125,13 @@ export function buildTelegramBeautyCard(input: TelegramBeautyCardInput, imageUrl
   const labels = beautyCopy[input.language] || beautyCopy.en;
   return {
     type: "photo" as const,
-    id: input.eventId.slice(0, 64),
+    id: `${input.eventId.slice(0, 36)}-${input.language}-v2`,
     photo_url: imageUrl,
     thumbnail_url: imageUrl,
     photo_width: 1080,
     photo_height: 900,
+    title: clean(input.activity || input.title, 120),
+    description: clean(input.title, 180),
     caption: "",
     reply_markup: {
       inline_keyboard: [[{ text: labels.open, url: input.inviteUrl }]],
