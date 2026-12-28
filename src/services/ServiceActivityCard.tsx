@@ -1,13 +1,13 @@
 import { handoffFile, makePrivateHandoff, type PrivateHandoff } from "../masters002/privateHandoff";
 import { formatServicePrice, serviceQuoteCopy } from "./serviceQuotePricing";
 import { createPortal } from "react-dom";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Bell, BellRing, CalendarDays, CalendarPlus, Check, ChevronLeft, ChevronRight, Clock3, MapPin, Scissors, Ticket, UserRound, UsersRound, X } from "lucide-react";
 import type { Language } from "../types";
 import { masterLocationDisplay } from "./masterLocationDisplay";
 import { CardShareAction } from "../components/CardShareAction";
 import type { ServicesProfessional } from "./servicesProfessionalDirectory";
-import { resolveServiceArtwork } from "./serviceArtwork";
+import { resolveServiceArtwork, type ServiceArtwork } from "./serviceArtwork";
 import {
   createServiceBookingIdempotencyKey,
   loadServiceAvailability,
@@ -191,6 +191,65 @@ type ServiceActivityCardProps = {
   serverOnly?: boolean;
 };
 
+type ServiceCardFaceProps = {
+  displayName: string;
+  serviceName: string;
+  avatar: string;
+  artwork: ServiceArtwork | null;
+  artworkVariant: "share" | "card" | "sheet";
+  dateLabel: string;
+  priceLabel: string;
+  city: string;
+  locationDetail: string;
+  durationMinutes: number;
+  slotSummary: string;
+  language: Language;
+  topActions?: ReactNode;
+  exampleBadge?: string;
+  onSlots?: () => void;
+  slotsOpen?: boolean;
+  onOpenDetails?: () => void;
+  onDate?: () => void;
+  dateOpen?: boolean;
+  onMap?: () => void;
+  onServices?: () => void;
+  onBook?: () => void;
+};
+
+/** The same visual face used by live and explicitly labelled, inert examples.
+ *  No directory, booking, share or storage operation runs here. */
+export function ServiceCardFace({
+  displayName, serviceName, avatar, artwork, artworkVariant, dateLabel, priceLabel, city, locationDetail,
+  durationMinutes, slotSummary, language, topActions, exampleBadge, onSlots, slotsOpen, onOpenDetails,
+  onDate, dateOpen, onMap, onServices, onBook,
+}: ServiceCardFaceProps) {
+  const labels = text[language];
+  const example = Boolean(exampleBadge);
+  const cardArtwork = artwork ? (artworkVariant === "sheet" ? artwork.sheet : artworkVariant === "card" ? artwork.card : artwork.share) : null;
+  return <article className="services-professional-card service-activity-card" data-artwork-variant={artworkVariant} data-guest-example-card={example ? "true" : undefined}>
+    <div className="services-professional-artwork" aria-hidden="true">{cardArtwork ? <img src={cardArtwork} alt="" decoding="async" /> : <span>{avatar}</span>}</div>
+    {exampleBadge && <span className="guest-services-demo-badge">{exampleBadge}</span>}
+    <div className="services-professional-top-actions">
+      {example ? <>
+        <span className="service-reminder-action"><button className="sport-card-icon-action" type="button" aria-label={labels.reminder} disabled><Bell /></button></span>
+        <span className="card-share-action"><button className="sport-card-icon-action" type="button" aria-label={labels.book} disabled><svg className="card-share-forward-icon" viewBox="8 12 50 36" aria-hidden="true"><path d="M10 45C16 30 27 23 42 23V13L56 28 42 43V33C29 33 20 37 10 45Z" /></svg></button></span>
+      </> : topActions}
+    </div>
+    <div className="service-card-right-stack">
+      <button className="service-free-slots-badge" type="button" aria-expanded={slotsOpen} onClick={onSlots} disabled={example}><UsersRound /><strong>{slotSummary}</strong></button>
+      <div className="service-duration-badge"><Clock3 /><strong>{durationMinutes}</strong><span>min</span></div>
+    </div>
+    <button className="services-professional-main" type="button" onClick={onOpenDetails} disabled={example}><strong>{displayName}</strong><span>{serviceName}</span></button>
+    <div className="services-professional-meta service-professional-meta-row">
+      <div className="service-master-avatar" aria-label={displayName}>{artwork ? <img src={artwork.icon} alt="" decoding="async" /> : <span>{avatar}</span>}</div>
+      <button className="service-meta-item service-meta-date-item" type="button" aria-expanded={dateOpen} onClick={onDate} disabled={example}><CalendarDays /><strong>{dateLabel}</strong></button>
+      <div className="service-meta-item service-price"><Ticket /><strong>{priceLabel}</strong></div>
+      <button className="service-meta-item service-location" type="button" onClick={onMap} disabled={example}><MapPin /><strong><span className="service-location-city">{city}{locationDetail ? ", " : ""}</span>{locationDetail && <span className="service-location-address">{locationDetail}</span>}</strong></button>
+    </div>
+    <div className="services-professional-actions"><button className="secondary" type="button" onClick={onServices} disabled={example}><Scissors />{labels.services}</button><button className="primary" type="button" onClick={onBook} disabled={example}><CalendarPlus />{labels.book}</button></div>
+  </article>;
+}
+
 export function ServiceActivityCard({ professional: initialProfessional, serviceOptions = [], language, artworkVariant = "share", serverOnly: explicitServerOnly = false }: ServiceActivityCardProps) {
   const labels = text[language];
   const waitlistLabels = waitlistText[language];
@@ -230,7 +289,6 @@ export function ServiceActivityCard({ professional: initialProfessional, service
   const [waitlistActionError, setWaitlistActionError] = useState("");
   const [waitlistIdempotencyKey, setWaitlistIdempotencyKey] = useState(createServiceWaitlistIdempotencyKey);
   const artwork = resolveServiceArtwork(professional.profession, professional.serviceName);
-  const cardArtwork = artwork ? (artworkVariant === "sheet" ? artwork.sheet : artworkVariant === "card" ? artwork.card : artwork.share) : null;
   const { city: localizedCity, detail: locationDetail, formatted: localizedLocation } = masterLocationDisplay(professional.publicLocation, professional.cityId, language);
   const url = new URL(professional.publicLink, window.location.origin).toString();
   const avatar = professional.displayName.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase();
@@ -615,25 +673,18 @@ export function ServiceActivityCard({ professional: initialProfessional, service
   </div>, document.body) : null;
 
   return <>
-    <article className="services-professional-card service-activity-card" data-artwork-variant={artworkVariant}>
-      <div className="services-professional-artwork" aria-hidden="true">{cardArtwork ? <img src={cardArtwork} alt="" decoding="async" /> : <span>{avatar}</span>}</div>
-      <div className="services-professional-top-actions">
-        <ServiceReminderAction professional={professional} date={cardDate} time={nextSlot} language={language} />
-        <CardShareAction title={professional.displayName} date={`${formatCompactDate(cardDate, language)} · ${nextSlot}`} address={localizedLocation} url={url} label={labels.book} selectedDate={cardDate} />
-      </div>
-      <div className="service-card-right-stack">
-        <button className="service-free-slots-badge" type="button" aria-expanded={slotsOpen} onClick={() => setSlotsOpen((value) => !value)}><UsersRound /><strong>{slotSummary}</strong></button>
-        <div className="service-duration-badge"><Clock3 /><strong>{professional.durationMinutes}</strong><span>min</span></div>
-      </div>
-      <button className="services-professional-main" type="button" onClick={() => setDetailsOpen(true)}><strong>{professional.displayName}</strong><span>{professional.serviceName}</span></button>
-      <div className="services-professional-meta service-professional-meta-row">
-        <div className="service-master-avatar" aria-label={professional.displayName}>{artwork ? <img src={artwork.icon} alt="" decoding="async" /> : <span>{avatar}</span>}</div>
-        <button className="service-meta-item service-meta-date-item" type="button" aria-expanded={compactCalendarOpen} onClick={() => { setCalendarMonth(cardDate.slice(0, 7)); setCompactCalendarOpen(true); }}><CalendarDays /><strong>{formatCompactDate(cardDate, language)}</strong></button>
-        <div className="service-meta-item service-price"><Ticket /><strong>{formatServicePrice(professional.priceCzk, professional.currency, professional.priceKind, language)}</strong></div>
-        <button className="service-meta-item service-location" type="button" onClick={openMap}><MapPin /><strong><span className="service-location-city">{localizedCity}{locationDetail ? ", " : ""}</span>{locationDetail && <span className="service-location-address">{locationDetail}</span>}</strong></button>
-      </div>
-      <div className="services-professional-actions"><button className="secondary" type="button" onClick={() => setServicesOpen(true)}><Scissors />{labels.services}</button><button className="primary" type="button" onClick={() => openBooking()}><CalendarPlus />{labels.book}</button></div>
-    </article>
+    <ServiceCardFace
+      displayName={professional.displayName} serviceName={professional.serviceName} avatar={avatar}
+      artwork={artwork} artworkVariant={artworkVariant} dateLabel={formatCompactDate(cardDate, language)}
+      priceLabel={formatServicePrice(professional.priceCzk, professional.currency, professional.priceKind, language)}
+      city={localizedCity} locationDetail={locationDetail} durationMinutes={professional.durationMinutes}
+      slotSummary={slotSummary} language={language} slotsOpen={slotsOpen} dateOpen={compactCalendarOpen}
+      topActions={<><ServiceReminderAction professional={professional} date={cardDate} time={nextSlot} language={language} />
+        <CardShareAction title={professional.displayName} date={`${formatCompactDate(cardDate, language)} · ${nextSlot}`} address={localizedLocation} url={url} label={labels.book} selectedDate={cardDate} /></>}
+      onSlots={() => setSlotsOpen((value) => !value)} onOpenDetails={() => setDetailsOpen(true)}
+      onDate={() => { setCalendarMonth(cardDate.slice(0, 7)); setCompactCalendarOpen(true); }}
+      onMap={openMap} onServices={() => setServicesOpen(true)} onBook={() => openBooking()}
+    />
     {details}{booking}{servicePicker}{slotsPicker}{compactCalendar}
   </>;
 }

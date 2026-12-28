@@ -117,15 +117,12 @@
   html[data-go-irl-client="web"] .activity-stack .compact-sport-card.compact-sport-card .activity-card-details.sport-details-grid {
     grid-template-columns: 44px fit-content(70px) fit-content(78px) minmax(0, 1fr) !important;
   }
-  html[data-go-irl-client="web"] .services-catalog-view .service-activity-card .services-professional-meta {
-    grid-template-columns: 44px fit-content(78px) minmax(0, 1fr) !important;
-  }
   html[data-go-irl-client="web"] .service-activity-card .service-professional-meta-row > *,
   html[data-go-irl-client="web"] .compact-sport-card .sport-details-grid > * {
     min-width: 0 !important;
     padding-inline: 3px !important;
   }
-  html[data-go-irl-client="web"] :is(.services-for-you-view,.services-catalog-view) .service-activity-card .service-master-avatar > :is(img,span) {
+  html[data-go-irl-client="web"] .services-for-you-view .service-activity-card .service-master-avatar > :is(img,span) {
     position: static !important;
     width: 38px !important;
     min-width: 38px !important;

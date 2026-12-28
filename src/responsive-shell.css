@@ -357,23 +357,6 @@
   grid-template-columns: 56px max-content max-content minmax(0, 1fr) !important;
 }
 
-.services-catalog-view .service-activity-card .services-professional-meta {
-  right: 5px !important;
-  bottom: 5px !important;
-  left: 5px !important;
-  overflow: hidden !important;
-  border: 1px solid rgba(212,175,55,.82) !important;
-  border-radius: 12px !important;
-  box-shadow: none !important;
-}
-.services-catalog-view .service-activity-card .services-professional-meta > * {
-  border-right: 1px solid rgba(212,175,55,.68) !important;
-  box-shadow: none !important;
-}
-.services-catalog-view .service-activity-card .services-professional-meta > *:last-child {
-  border-right: 0 !important;
-}
-
 /* WEB001-D6: use the desktop LaunchPage width for denser Root/Home previews only. */
 @media (min-width: 960px) {
   html[data-go-irl-client="web"] .launch-preview-section {

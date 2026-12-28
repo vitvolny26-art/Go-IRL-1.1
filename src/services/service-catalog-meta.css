@@ -1,0 +1,97 @@
+/* One Catalog footer layout for every profession and viewport. The separators
+   belong to the actual grid cells, never to fixed-pixel artwork or gradients. */
+.services-catalog-view .service-activity-card[data-artwork-variant="card"] .services-professional-meta {
+  display: grid !important;
+  position: absolute !important;
+  inset: auto 8px 8px !important;
+  width: auto !important;
+  grid-template-columns: 48px fit-content(42%) minmax(0, 1fr) !important;
+  gap: 0 !important;
+  align-items: stretch !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  overflow: visible !important;
+}
+.services-catalog-view .service-activity-card[data-artwork-variant="card"] .service-meta-date-item {
+  display: none !important;
+}
+.services-catalog-view .service-activity-card[data-artwork-variant="card"] .service-professional-meta-row > * {
+  box-sizing: border-box !important;
+  min-width: 0 !important;
+  width: auto !important;
+  height: auto !important;
+  min-height: 60px !important;
+  margin: 0 !important;
+  padding: 6px 6px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  overflow: visible !important;
+  text-shadow: 0 1px 5px #000 !important;
+}
+.services-catalog-view .service-activity-card[data-artwork-variant="card"] .service-professional-meta-row > :is(.service-price,.service-location) {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 18px auto;
+  align-content: start !important;
+  align-items: start !important;
+  justify-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  border-left: 1px solid rgba(212,175,55,.65) !important;
+}
+.services-catalog-view .service-activity-card[data-artwork-variant="card"] .service-meta-item > svg {
+  position: static !important;
+  inset: auto !important;
+  width: 18px !important;
+  height: 18px !important;
+  transform: none !important;
+  color: #d4af37;
+}
+.services-catalog-view .service-activity-card[data-artwork-variant="card"] .service-meta-item > strong {
+  display: block !important;
+  box-sizing: border-box;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  transform: none !important;
+  text-align: center !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+  word-break: normal !important;
+  overflow: visible !important;
+  -webkit-line-clamp: unset !important;
+  line-height: 1.15 !important;
+  font-size: clamp(12px, 1.1vw, 15px) !important;
+}
+.services-catalog-view .service-activity-card[data-artwork-variant="card"] .service-price > strong {
+  font-size: clamp(13px, 1.25vw, 16px) !important;
+}
+.services-catalog-view .service-activity-card[data-artwork-variant="card"] .service-location strong > span {
+  display: inline !important;
+  font-size: inherit !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+}
+.services-catalog-view .service-activity-card[data-artwork-variant="card"] .service-professional-meta-row > .service-master-avatar {
+  display: grid !important;
+  place-items: center !important;
+  padding: 4px !important;
+}
+.services-catalog-view .service-activity-card[data-artwork-variant="card"] .service-master-avatar > :is(img,span) {
+  position: static !important;
+  width: 38px !important;
+  min-width: 38px !important;
+  height: 38px !important;
+  min-height: 38px !important;
+  margin: 0 !important;
+  border-radius: 9px !important;
+  object-fit: cover !important;
+}

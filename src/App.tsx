@@ -104,7 +104,6 @@ import { EventWeatherStrip } from "./components/EventWeatherStrip";
 import { isOutdoorGenericActivity } from "./eventWeather";
 import { getEventSheetBackgroundStyle } from "./eventSheetBackground";
 import { ServicesCatalogView, ServicesForYouView } from "./services/ServicesClientViews";
-import { GuestServicesDemoCard } from "./services/GuestServicesDemoCard";
 import { isGuestServicesPreview, serviceGuestCopy } from "./services/servicesGuestPreview";
 import { professionalCountLabel, professionalsForCity } from "./services/servicesProfessionalDirectory";
 import { openPreparedTelegramEventInvite, sharePreparedTelegramEvent } from "./telegramPreparedShare";
@@ -787,7 +786,7 @@ function HomeView({ language, onOpen, onJoin }: { language: Language; onOpen: Op
         ))}
       </div>
 
-      {guestServices ? <GuestServicesDemoCard language={language} /> : <>
+      {!guestServices && <>
       {loading ? <EventListSkeleton /> : nearby.length ? <ActivitySection title={t.nearby} activities={nearby} language={language} onOpen={onOpen} onJoin={onJoin} /> : <EmptyState text={t.noEvents} />}
       {urgent.length > 0 && <ActivitySection title={t.urgent} icon={<Zap size={18} />} activities={urgent} language={language} onOpen={onOpen} onJoin={onJoin} urgent />}
       <ActivitySection title={t.popular} activities={popular} language={language} onOpen={onOpen} onJoin={onJoin} />

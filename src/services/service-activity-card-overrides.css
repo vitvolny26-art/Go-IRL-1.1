@@ -489,47 +489,6 @@
   font-size:11px!important;
 }
 .services-catalog-view .service-activity-card .service-free-slots-badge strong{font-size:14px!important}
-.services-catalog-view .service-activity-card .services-professional-meta{
-  right:14px!important;
-  bottom:14px!important;
-  left:14px!important;
-  z-index:4!important;
-  grid-template-columns:72px 82px minmax(0,1fr)!important;
-  margin:0!important;
-  border-top:0!important;
-}
-.services-catalog-view .service-activity-card .service-meta-date-item{display:none!important}
-.services-catalog-view .service-activity-card .service-professional-meta-row>button,
-.services-catalog-view .service-activity-card .service-professional-meta-row>div{
-  position:relative!important;
-  min-width:0!important;
-  min-height:62px!important;
-  padding:24px 4px 5px!important;
-  border-right:0!important;
-  background:transparent!important;
-  text-shadow:0 1px 4px rgba(0,0,0,.9);
-}
-.services-catalog-view .service-activity-card .service-professional-meta-row>*:last-child{border-right:0!important}
-.services-catalog-view .service-activity-card .service-professional-meta-row .service-meta-item strong{
-  display:-webkit-box!important;
-  overflow:hidden!important;
-  font-size:11px!important;
-  line-height:1.08!important;
-  white-space:normal!important;
-  -webkit-box-orient:vertical!important;
-  -webkit-line-clamp:2!important;
-}
-.services-catalog-view .service-activity-card .service-master-avatar{display:flex!important;align-items:center!important;justify-content:center!important;min-height:62px!important;padding:0!important}
-.services-catalog-view .service-activity-card .service-master-avatar>span{
-  display:grid!important;
-  width:52px!important;
-  min-width:52px!important;
-  height:52px!important;
-  min-height:52px!important;
-  place-items:center!important;
-  border-radius:14px!important;
-  font-size:15px!important;
-}
 .services-catalog-view .service-activity-card .services-professional-actions{
   display:none!important;
   right:14px!important;
@@ -557,14 +516,7 @@
   line-height:1.15!important;
   padding-top:8px!important;
 }
-.services-catalog-view .service-activity-card .services-professional-meta>*{
-  border-right:1px solid rgba(212,175,55,.22)!important;
-}
-.services-catalog-view .service-activity-card .services-professional-meta>*:last-child{border-right:0!important}
-.services-catalog-view .service-activity-card .services-professional-meta .service-price,
-.services-catalog-view .service-activity-card .services-professional-meta .service-location{padding-top:30px!important}
-
-/* WEB001 production follow-up: For You parity + Catalog metadata alignment. */
+/* WEB001 production follow-up: For You parity. */
 .services-for-you-view .service-activity-card .services-professional-main strong{
   overflow:visible!important;
   padding-top:8px!important;
@@ -574,48 +526,13 @@
   line-height:1.15!important;
   white-space:nowrap!important;
 }
-.services-catalog-view .service-activity-card .services-professional-meta>*{border-right:1px solid rgba(212,175,55,.34)!important}
-.services-catalog-view .service-activity-card .services-professional-meta>*:last-child{border-right:1px solid rgba(212,175,55,.34)!important}
-.services-catalog-view .service-activity-card .services-professional-meta .service-price,
-.services-catalog-view .service-activity-card .services-professional-meta .service-location{padding-top:32px!important}
-.services-catalog-view .service-activity-card .services-professional-meta .service-price svg,
-.services-catalog-view .service-activity-card .services-professional-meta .service-location svg{top:10px!important}
-
-/* Design024 final visual correction: durable Catalog dividers + lower price/address content. */
-.services-catalog-view .service-activity-card .services-professional-meta>*{
-  border-right:0!important;
-  box-shadow:inset -1px 0 rgba(212,175,55,.58)!important;
-}
-.services-catalog-view .service-activity-card .services-professional-meta .service-price svg,
-.services-catalog-view .service-activity-card .services-professional-meta .service-location svg{top:11px!important}
-.services-catalog-view .service-activity-card .services-professional-meta .service-price strong,
-.services-catalog-view .service-activity-card .services-professional-meta .service-location strong{transform:translateY(6px)!important}
-
-/* Design024 table outline: keep the full Services grid visibly inset from the card edge. */
-.services-catalog-view .service-activity-card .services-professional-meta{
-  right:18px!important;
-  bottom:18px!important;
-  left:18px!important;
-  overflow:hidden!important;
-  border:1px solid rgba(212,175,55,.72)!important;
-  border-radius:12px!important;
-  box-shadow:none!important;
-}
-.services-catalog-view .service-activity-card .services-professional-meta>*{
-  border-right:1px solid rgba(212,175,55,.58)!important;
-  box-shadow:none!important;
-}
-.services-catalog-view .service-activity-card .services-professional-meta>*:last-child{border-right:0!important}
-
-/* GROOMING019: fill the Beauty artwork logo cell in For You and Catalog. */
-.services-for-you-view .service-activity-card .service-master-avatar,
-.services-catalog-view .service-activity-card .service-master-avatar{
+/* GROOMING019: fill the Beauty artwork logo cell in For You. */
+.services-for-you-view .service-activity-card .service-master-avatar{
   position:relative!important;
   overflow:hidden!important;
   padding:0!important;
 }
-.services-for-you-view .service-activity-card .service-master-avatar>img,
-.services-catalog-view .service-activity-card .service-master-avatar>img{
+.services-for-you-view .service-activity-card .service-master-avatar>img{
   position:absolute!important;
   inset:0!important;
   display:block!important;
