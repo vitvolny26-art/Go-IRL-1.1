@@ -45,13 +45,15 @@
 
 .beauty-share-card-layout {
   display: grid;
-  grid-template-columns: minmax(280px, 430px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 430px) minmax(0, 1fr);
+  grid-template-areas: "preview services" "appearance services";
   gap: 22px;
   align-items: start;
   min-width: 0;
 }
 
 .beauty-share-card-preview-column {
+  grid-area: preview;
   display: grid;
   gap: 10px;
   min-width: 0;
@@ -60,12 +62,11 @@
 }
 
 .beauty-share-card-preview {
-  position: sticky;
-  top: 14px;
+  position: relative;
   width: 100%;
   max-width: 430px;
   min-width: 0;
-  aspect-ratio: 18 / 17;
+  aspect-ratio: 6 / 5;
   justify-self: center;
   overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--beauty-gold) 65%, transparent);
@@ -77,11 +78,8 @@
 .beauty-share-card-preview > img { width: 100%; height: 100%; display: block; object-fit: contain; background: #130d18; }
 .beauty-share-card-empty { height: 100%; display: grid; place-items: center; align-content: center; gap: 12px; color: var(--beauty-muted); text-align: center; }
 .beauty-share-card-empty svg { width: 42px; height: 42px; color: var(--beauty-gold); }
-.beauty-share-card-updating { position: absolute; inset: auto 12px 12px; display: flex; justify-content: center; align-items: center; gap: 8px; padding: 9px; border: 1px solid color-mix(in srgb, var(--beauty-gold) 40%, transparent); border-radius: 12px; background: rgba(14, 9, 18, .84); color: var(--beauty-gold); font-size: 12px; font-weight: 800; backdrop-filter: blur(10px); }
-.beauty-share-card-updating svg { width: 16px; animation: beauty-share-card-spin 1s linear infinite; }
-
-@keyframes beauty-share-card-spin { to { transform: rotate(360deg); } }
-
+.beauty-share-card-appearance { grid-area: appearance; }
+.beauty-share-card-services-controls { grid-area: services; }
 .beauty-share-card-controls { display: grid; gap: 14px; min-width: 0; }
 .beauty-share-card-controls > section { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--beauty-line); border-radius: 16px; background: rgba(41, 29, 54, .64); }
 .beauty-share-card-controls h3 { margin: 0; font-size: 16px; }
@@ -89,23 +87,23 @@
 .beauty-share-card-upload-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .beauty-share-card-upload-row.beauty-share-card-media-actions {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(108px, 118px);
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   width: 100%;
   max-width: 600px;
 }
 .beauty-share-card-media-actions > section { min-width: 0; }
-.beauty-share-card-media-actions > section:last-child {
+.beauty-share-card-media-actions > .beauty-share-card-logo {
   align-content: center;
   padding: 10px;
 }
-.beauty-share-card-media-actions > section:last-child h3 { display: none; }
-.beauty-share-card-media-actions > section:last-child .beauty-share-card-upload-row {
+
+.beauty-share-card-media-actions > .beauty-share-card-logo .beauty-share-card-upload-row {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
 }
-.beauty-share-card-media-actions > section:last-child label,
-.beauty-share-card-media-actions > section:last-child button {
+.beauty-share-card-media-actions > .beauty-share-card-logo label,
+.beauty-share-card-media-actions > .beauty-share-card-logo button {
   width: 100%;
   min-width: 0;
   padding-inline: 8px;
@@ -148,7 +146,8 @@
 .beauty-share-card-services > div { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; padding: 9px 10px; border: 1px solid var(--beauty-line); border-radius: 12px; background: rgba(16, 11, 22, .6); }
 .beauty-share-card-services > div.is-selected { border-color: color-mix(in srgb, var(--beauty-gold) 58%, transparent); }
 .beauty-share-card-services label { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; min-width: 0; cursor: pointer; }
-.beauty-share-card-services label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.beauty-share-card-services label span { min-width: 0; overflow-wrap: anywhere; white-space: normal; }
+.beauty-share-card-services label b { white-space: nowrap; }
 .beauty-share-card-services label b { color: var(--beauty-gold); font-size: 12px; }
 .beauty-share-card-services input { accent-color: var(--beauty-gold); }
 .beauty-share-card-services > div > div { display: flex; gap: 4px; }
@@ -157,7 +156,7 @@
 .beauty-share-card-services svg { width: 15px; }
 
 .beauty-share-card-warning { margin: 0; padding: 10px 12px; border: 1px solid rgba(255, 143, 159, .38); border-radius: 12px; background: rgba(255, 143, 159, .09); color: #ffc0ca; font-size: 13px; }
-.beauty-share-card-actions { display: grid; grid-template-columns: minmax(0, 1fr) !important; gap: 8px; }
+.beauty-share-card-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .beauty-share-card-actions > * { box-sizing: border-box; width: 100%; }
 .beauty-share-card-actions .beauty-primary { min-height: 46px; }
 .beauty-share-card-delete { grid-column: 1 / -1; border-color: rgba(255, 143, 159, .32); background: rgba(255, 143, 159, .08); color: #ffb4c0; }
@@ -165,29 +164,25 @@
 @media (max-width: 720px) {
   .beauty-share-card-heading { display: grid; }
   .beauty-share-card-status { justify-self: start; }
-  .beauty-share-card-layout { grid-template-columns: minmax(0, 1fr); }
+  .beauty-share-card-layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "preview" "appearance" "services"; }
   .beauty-share-card-preview {
     position: relative;
     top: auto;
-    width: min(100%, 380px);
+    width: min(100%, 380px, 52dvh);
     max-width: 100%;
-    max-height: 46dvh;
-    aspect-ratio: auto;
+    aspect-ratio: 6 / 5;
     margin: 0 auto;
   }
   .beauty-share-card-preview > img {
-    height: auto;
-    max-height: 46dvh;
+    height: 100%;
   }
 }
 
 @media (max-width: 480px) {
   .beauty-share-card-editor { overflow-x: clip; }
   .beauty-share-card-preview {
-    width: min(100%, calc(100vw - 48px));
-    max-height: 42dvh;
+    width: min(100%, calc(100vw - 48px), 50dvh);
   }
-  .beauty-share-card-preview > img { max-height: 42dvh; }
   .beauty-share-card-upload-row.beauty-share-card-media-actions { grid-template-columns: 1fr; }
   .beauty-share-card-media-actions > section:first-child .beauty-share-card-range { grid-template-columns: 1fr; }
   .beauty-share-card-actions { grid-template-columns: 1fr; }
@@ -199,3 +194,7 @@
 .beauty-share-card-typography label { display: grid; gap: 6px; min-width: 0; color: var(--beauty-muted); font-size: 13px; }
 .beauty-share-card-typography select { box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px; padding: 8px 10px; border: 1px solid var(--beauty-line); border-radius: 10px; background: var(--beauty-surface-2); color: var(--beauty-text); font: inherit; }
 .beauty-share-card-typography select:disabled { opacity: .6; }
+
+.beauty-share-card-color-control { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; color: var(--beauty-muted); font-size: 13px; }
+.beauty-share-card-color-control input { width: 40px; height: 32px; padding: 2px; border: 1px solid var(--beauty-line); background: var(--beauty-surface-2); border-radius: 6px; cursor: pointer; }
+.beauty-share-card-preview-settings { width: 100%; min-width: 0; }

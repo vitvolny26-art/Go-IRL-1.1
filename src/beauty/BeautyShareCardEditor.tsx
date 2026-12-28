@@ -510,10 +510,6 @@ export function BeautyShareCardEditor({
   return <section className="beauty-share-card-editor">
     <header className="beauty-share-card-heading">
       <div><span>SHARE CARD</span><h2>{text.title}</h2><p>{text.hint}</p></div>
-      <div className={`beauty-share-card-status ${statusClass(workspace.shareCard.status)}`} role="status" aria-live="polite">
-        <strong>{statusText}{workspace.shareCard.status === "ready" && generatedTime ? ` · ${generatedTime}` : ""}</strong>
-        {workspace.shareCard.status === "error" && <button type="button" onClick={() => updateShareCard({ status: "updating", sourceFingerprint: "", errorMessage: "" })}>{text.retry}</button>}
-      </div>
     </header>
 
     <div className="beauty-share-card-layout">
@@ -522,11 +518,35 @@ export function BeautyShareCardEditor({
           {hasCurrentGeneratedCard
             ? <img src={workspace.shareCard.generatedImageDataUrl} alt={text.title} />
             : <div className="beauty-share-card-empty"><ImagePlus /><span>{statusText}</span></div>}
-          {workspace.shareCard.status === "updating" && <div className="beauty-share-card-updating"><RefreshCw />{text.updating}</div>}
         </div>
+        <div className={`beauty-share-card-status ${statusClass(workspace.shareCard.status)}`} role="status" aria-live="polite">
+          <strong>{statusText}{workspace.shareCard.status === "ready" && generatedTime ? ` · ${generatedTime}` : ""}</strong>
+          {workspace.shareCard.status === "error" && <button type="button" onClick={() => updateShareCard({ status: "updating", sourceFingerprint: "", errorMessage: "" })}>{text.retry}</button>}
+        </div>
+        <div className="beauty-share-card-controls beauty-share-card-preview-settings">
+          <section className="beauty-share-card-typography">
+            <h3>{fontText.title}</h3>
+            <label>
+              <span>{fontText.name}</span>
+              <select value={typography.titleFont} disabled={!workspace.shareCard.enabled}
+                onChange={(event) => updateShareCard({ ...normalizeBeautyShareTypography({ ...typography, titleFont: event.target.value }), status: "updating", sourceFingerprint: "", errorMessage: "" })}>
+                {beautyShareTitleFonts.map((font) => <option key={font} value={font}>{fontText[font]}</option>)}
+              </select>
+            </label>
+            <label>
+              <span>{fontText.description}</span>
+              <select value={typography.descriptionFont} disabled={!workspace.shareCard.enabled}
+                onChange={(event) => updateShareCard({ ...normalizeBeautyShareTypography({ ...typography, descriptionFont: event.target.value }), status: "updating", sourceFingerprint: "", errorMessage: "" })}>
+                {beautyShareDescriptionFonts.map((font) => <option key={font} value={font}>{fontText[font]}</option>)}
+              </select>
+            </label>
+          </section>
+        </div>
+      </div>
 
+      <div className="beauty-share-card-controls beauty-share-card-appearance">
         <div className="beauty-share-card-controls beauty-share-card-upload-row beauty-share-card-media-actions">
-          <section>
+          <section className="beauty-share-card-background">
             <h3>{text.background}</h3>
             <div className="beauty-share-card-upload-row">
               <label><Upload />{text.uploadBackground}<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void upload(event.target.files?.[0], "background")} /></label>
@@ -536,7 +556,7 @@ export function BeautyShareCardEditor({
             <label className="beauty-share-card-range"><span>{text.position}</span><input type="range" min="0" max="100" value={workspace.shareCard.backgroundPositionY} onChange={(event) => updateShareCard({ backgroundPositionY: Number(event.target.value), status: "updating", sourceFingerprint: "" })} /></label>
           </section>
 
-          <section>
+          <section className="beauty-share-card-logo">
             <h3>{text.logo}</h3>
             <div className="beauty-share-card-upload-row">
               <label><Upload />{text.uploadLogo}<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void upload(event.target.files?.[0], "logo")} /></label>
@@ -544,7 +564,7 @@ export function BeautyShareCardEditor({
             </div>
           </section>
 
-          <section>
+          <section className="beauty-share-card-text-color">
             <h3>Цвет имени и описания</h3>
             <label className="beauty-share-card-color-control">
               <span>Общий цвет текста</span>
@@ -557,26 +577,10 @@ export function BeautyShareCardEditor({
             </label>
           </section>
         </div>
+
       </div>
 
-      <div className="beauty-share-card-controls">
-        <section className="beauty-share-card-typography">
-          <h3>{fontText.title}</h3>
-          <label>
-            <span>{fontText.name}</span>
-            <select value={typography.titleFont} disabled={!workspace.shareCard.enabled}
-              onChange={(event) => updateShareCard({ ...normalizeBeautyShareTypography({ ...typography, titleFont: event.target.value }), status: "updating", sourceFingerprint: "", errorMessage: "" })}>
-              {beautyShareTitleFonts.map((font) => <option key={font} value={font}>{fontText[font]}</option>)}
-            </select>
-          </label>
-          <label>
-            <span>{fontText.description}</span>
-            <select value={typography.descriptionFont} disabled={!workspace.shareCard.enabled}
-              onChange={(event) => updateShareCard({ ...normalizeBeautyShareTypography({ ...typography, descriptionFont: event.target.value }), status: "updating", sourceFingerprint: "", errorMessage: "" })}>
-              {beautyShareDescriptionFonts.map((font) => <option key={font} value={font}>{fontText[font]}</option>)}
-            </select>
-          </label>
-        </section>
+      <div className="beauty-share-card-controls beauty-share-card-services-controls">
         <section>
           <h3>{text.services}</h3><p>{text.servicesHint}</p>
           {activeServices.length ? <div className="beauty-share-card-services">

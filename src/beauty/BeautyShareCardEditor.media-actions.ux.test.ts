@@ -8,7 +8,7 @@ describe("GROOMING002-G business-card media actions", () => {
   it("places the background and logo media panels below the preview before the controls", () => {
     const previewIndex = editorSource.indexOf('<div className="beauty-share-card-preview"');
     const mediaActionsIndex = editorSource.indexOf('beauty-share-card-upload-row beauty-share-card-media-actions');
-    const controlsIndex = editorSource.indexOf('<div className="beauty-share-card-controls">');
+    const controlsIndex = editorSource.indexOf('beauty-share-card-controls beauty-share-card-services-controls');
 
     expect(previewIndex).toBeGreaterThan(-1);
     expect(mediaActionsIndex).toBeGreaterThan(previewIndex);
@@ -19,12 +19,13 @@ describe("GROOMING002-G business-card media actions", () => {
     expect(editorSource).toContain('upload(event.target.files?.[0], "logo")');
   });
 
-  it("maximizes background controls while making the logo panel minimal and titleless", () => {
+  it("groups appearance controls, maintains compact media panels and preserves the mobile stack", () => {
     expect(editorCss).toContain('.beauty-share-card-preview-column');
     expect(editorCss).toContain('.beauty-share-card-upload-row.beauty-share-card-media-actions');
-    expect(editorCss).toContain('grid-template-columns: minmax(0, 1fr) minmax(108px, 118px);');
-    expect(editorCss).toContain('.beauty-share-card-media-actions > section:last-child h3 { display: none; }');
-    expect(editorCss).toContain('.beauty-share-card-media-actions > section:last-child .beauty-share-card-upload-row');
+    expect(editorCss).toContain('grid-template-areas: "preview" "appearance" "services"');
+    expect(editorSource).toContain('beauty-share-card-appearance');
+    expect(editorSource).toContain('beauty-share-card-logo');
+    expect(editorCss).toContain('.beauty-share-card-media-actions > .beauty-share-card-logo .beauty-share-card-upload-row');
     expect(editorCss).toContain('font-size: 11px;');
     expect(editorCss).toContain('.beauty-share-card-media-actions > section:first-child .beauty-share-card-range');
     expect(editorCss).toContain('grid-template-columns: auto minmax(0, 1fr);');
@@ -44,7 +45,7 @@ describe("GROOMING002-G business-card media actions", () => {
     expect(editorSource).toContain('{!onSave && <button className="beauty-primary"');
     expect(downloadIndex).toBeGreaterThan(saveIndex);
     expect(deleteIndex).toBeGreaterThan(downloadIndex);
-    expect(editorCss).toContain('.beauty-share-card-actions { display: grid; grid-template-columns: minmax(0, 1fr) !important; gap: 8px; }');
+    expect(editorCss).toContain('.beauty-share-card-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }');
     expect(editorCss).toContain('.beauty-share-card-actions > * { box-sizing: border-box; width: 100%; }');
   });
 });
