@@ -10,6 +10,7 @@ export type EventNotificationKind =
   | "event_changed"
   | "event_cancelled"
   | "services.promotion_consent_requested"
+  | "services.promotion_consent_decided"
   | "services.booking_requested"
   | "services.booking_confirmed"
   | "services.booking_declined"

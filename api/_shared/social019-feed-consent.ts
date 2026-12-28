@@ -18,9 +18,15 @@ export async function handleSocial019Consent(body:Record<string,unknown>,admin:A
  if(typeof body.profileId!=='string'||!uuid.test(body.profileId))return json(400,{error:'social019_invalid'});
  try{
   const db=dbFactory();
+  const withDelivery=async(items:Record<string,unknown>[])=>{
+   if(!items[0]||typeof items[0].id!=='string')return items;
+   const report=await db.rpc('int009_social021_delivery_status',{p_id:items[0].id,p_admin:admin.userKey});
+   return [{...items[0],notifications:report.error?null:report.data},...items.slice(1)];
+  };
+
   if(body.action==='social019_status'){
    const r=await db.rpc('int009_social_020_admin_status',{p_profile_id:body.profileId,p_admin:admin.userKey});
-   if(r.error||!Array.isArray(r.data))throw Error('social019_status');return json(200,{items:r.data});
+   if(r.error||!Array.isArray(r.data))throw Error('social019_status');return json(200,{items:await withDelivery(r.data)});
   }
   if(body.action!=='social019_prepare')return json(400,{error:'social019_invalid'});
   const x=parseSocial019Input(body);if(!x)return json(400,{error:'social019_invalid'});
@@ -37,6 +43,6 @@ export async function handleSocial019Consent(body:Record<string,unknown>,admin:A
   if(r.error||r.data!==id)return json(409,{error:'social019_prepare_blocked'});
   const result=await db.rpc('int009_social_020_admin_status',{p_profile_id:x.profileId,p_admin:admin.userKey});
   if(result.error||result.data?.[0]?.id!==id||result.data[0].feed_sha256!==x.feedSha256||!result.data[0].is_current||result.data[0].consent_version!=='meta-social-feed-only-lifetime-v1')throw Error('social019_readback');
-  return json(200,{items:result.data});
+  return json(200,{items:await withDelivery(result.data)});
  }catch{return json(503,{error:'social019_unavailable'});}
 }

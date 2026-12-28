@@ -158,6 +158,26 @@ export async function handleReminderRun(request: Request) {
     catch { return json(503, { error: "preview_reminder_disabled" }); }
   }
   const mode = new URL(request.url).searchParams.get("mode");
+  // SOCIAL021: notification-only lane. Never fall through to reminders, Meta or Stories.
+  if (mode === "promotion-consent-notify") {
+    if (!isReminderWorkerAuthorized(request)) return json(401, { error: "unauthorized" });
+    if (readEnv("REMINDER_WORKER_ENABLED") !== "true") return json(503, { error: "reminder_worker_disabled" });
+    if (request.method !== "HEAD" && request.method !== "POST") return new Response(null, {status:405,headers:{Allow:"HEAD, POST"}});
+    try {
+      const url=requireEnv("SUPABASE_URL"), key=requireEnv("SUPABASE_SERVICE_ROLE_KEY");
+      const db=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
+      const control=await db.rpc("int009_social021_fast_enabled");
+      if(control.error || typeof control.data !== "boolean") return json(503,{error:"promotion_notify_unavailable"});
+      if(request.method==="HEAD")return new Response(null,{status:204,headers:{"X-Go-Irl-Promotion-Notify-Version":"1","X-Go-Irl-Promotion-Notify-Enabled":String(control.data),"Cache-Control":"no-store"}});
+      if(!control.data)return json(503,{error:"promotion_notify_disabled"});
+      const raw=await request.text();if(raw.length>32)return json(400,{error:"promotion_notify_invalid_input"});
+      let body:unknown;try{body=JSON.parse(raw)}catch{return json(400,{error:"promotion_notify_invalid_input"})}
+      if(!body||typeof body!=="object"||Array.isArray(body)||Object.keys(body).length!==0)return json(400,{error:"promotion_notify_invalid_input"});
+      const repository=new EventNotificationRepository(url,key,"https://go-irl.fun",["telegram"],true);
+      const dispatcher=new EventNotificationDispatcher({telegramBotToken:requireEnv("TELEGRAM_BOT_TOKEN"),graphVersion:readEnv("META_GRAPH_VERSION")||"v23.0"});
+      return json(200,await runEventNotificationWorker(repository,dispatcher,20));
+    } catch {return json(503,{error:"promotion_notify_failed"});}
+  }
   if (mode === "city-posters-maintenance") return handleCityPostersMaintenance(request);
   if (mode === "meta-master-prepared-preview" || mode === "meta-master-prepared-stage") {
     // Authenticated exact feed admission; stage writes only a verified private JPEG. Unknown or invalid
