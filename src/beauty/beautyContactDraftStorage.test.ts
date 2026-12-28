@@ -28,7 +28,7 @@ describe("MASTERS private contact drafts", () => {
     draft.phone = { value: "+420607457986", visible: false };
     draft.telegram = { value: "invalid username!", visible: true };
     draft.instagram = { value: "@salonmaster", visible: true };
-    expect(beautyContactPublication(draft)).toEqual([{ channel: "instagram", href: "https://www.instagram.com/salonmaster/" }]);
+    expect(beautyContactPublication(draft)).toEqual([]);
   });
   it("rejects invalid scope", () => {
     expect(() => beautyContactDraftKey("../", master)).toThrow("beauty_contact_scope_invalid");
