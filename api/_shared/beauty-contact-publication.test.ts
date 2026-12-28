@@ -44,6 +44,12 @@ describe("contact publication owner boundary", () => {
     expect(response.status).toBe(400);
     expect(deps.replacePublished).not.toHaveBeenCalled();
   });
+  it("rejects private or unexpected payload fields before storage", async () => {
+    const deps = fixture();
+    const response = await handleBeautyContactPublication(put([{ ...payload[0], privateNote: "must-not-store" }]), deps);
+    expect(response.status).toBe(400);
+    expect(deps.replacePublished).not.toHaveBeenCalled();
+  });
   it("revokes all channels by replacing with empty snapshot", async () => {
     const deps = fixture();
     expect((await handleBeautyContactPublication(put([]), deps)).status).toBe(200);
