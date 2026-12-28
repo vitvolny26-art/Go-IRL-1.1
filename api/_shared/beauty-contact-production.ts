@@ -35,12 +35,18 @@ export function productionBeautyContactDependencies(): ContactPublicationDepende
   return {
     authenticate: async request => {
       const identity = await identify(request);
-      return identity?.userKey ? { userKey: identity.userKey } : null;
+      return identity?.userKey ? { userKey: identity.userKey, token: identity.token } : null;
     },
-    isCurrentOwner: async (profileId, userKey) => {
-      // Never use a browser-supplied owner ID. A separate verified user token is required.
-      // The owner check is provided by the authenticated RPC and must not be bypassed.
-      return false;
+    isCurrentOwner: async (profileId, owner) => {
+      if (!owner.token || !owner.userKey) return false;
+      const client = createClient(url, anon, {
+        auth: { persistSession: false, autoRefreshToken: false },
+        global: { headers: { authorization: `Bearer ${owner.token}` } },
+      });
+      const { data, error } = await client.rpc("get_my_beauty_profile_v3");
+      if (error) throw new Error("masters_owner_rpc_unavailable");
+      const row = Array.isArray(data) ? data[0] : data;
+      return Boolean(row && row.profile_id === profileId);
     },
     replacePublished: async (profileId, contacts) => { await remote("PUT", profileId, contacts); },
     readPublished: async profileId => {
