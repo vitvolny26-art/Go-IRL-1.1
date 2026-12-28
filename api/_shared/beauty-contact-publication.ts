@@ -31,6 +31,9 @@ export async function handleBeautyContactPublication(request: Request, dependenc
     let parsed: unknown;
     try { parsed = JSON.parse(raw); } catch { return respond(400, { error: "invalid_json" }); }
     if (!Array.isArray(parsed) || parsed.length > 6) return respond(400, { error: "invalid_contacts" });
+    // Do not accept extra fields: only the exact public snapshot may cross the store boundary.
+    if (parsed.some(entry => !entry || typeof entry !== "object" || Array.isArray(entry) ||
+      Object.keys(entry).sort().join(",") !== "channel,href")) return respond(400, { error: "invalid_contacts" });
     const contacts = sanitizePublishedBeautyContacts(parsed);
     if (contacts.length !== parsed.length) return respond(400, { error: "invalid_contacts" });
     // Replacement snapshot: absent channels are revoked, including empty array.
