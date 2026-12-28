@@ -1,3 +1,4 @@
+import { isDefaultBeautyShareTypography, normalizeBeautyShareTypography } from "../../api/_shared/beauty-share-typography.js";
 import {
   beautyTranslationLanguages,
   primaryBeautySpecialization,
@@ -86,6 +87,8 @@ export const buildBeautyShareCardFingerprint = (
   backgroundPositionY: workspace.shareCard.backgroundPositionY,
   titleOverlayOpacity: workspace.shareCard.titleOverlayOpacity,
   textColor: workspace.shareCard.textColor,
+  // Preserve the exact legacy fingerprint for default typography.
+  ...(isDefaultBeautyShareTypography(workspace.shareCard) ? {} : { typography: normalizeBeautyShareTypography(workspace.shareCard) }),
 }));
 
 export const formatBeautyShareCardPublicLink = (value: string) => {

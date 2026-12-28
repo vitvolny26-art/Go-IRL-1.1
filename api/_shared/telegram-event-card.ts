@@ -1,3 +1,5 @@
+import type { BeautyShareTitleFont, BeautyShareDescriptionFont } from "./beauty-share-typography.js";
+
 export type TelegramEventLanguage = "ru" | "uk" | "cs" | "en" | "pl" | "sk";
 export type BeautyShareLanguage = TelegramEventLanguage;
 
@@ -41,6 +43,8 @@ export type TelegramBeautyCardInput = Omit<TelegramEventCardInput, "language"> &
   language: BeautyShareLanguage;
   textColor?: string;
   titleOverlayOpacity?: number;
+  titleFont?: BeautyShareTitleFont;
+  descriptionFont?: BeautyShareDescriptionFont;
 };
 
 const copy = {

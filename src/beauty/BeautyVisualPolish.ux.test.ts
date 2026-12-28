@@ -46,7 +46,9 @@ describe("WEB001 Beauty profile and share-card visual polish", () => {
     expect(readFileSync(new URL('../../images/fonts/GreatVibes-Regular.woff2', import.meta.url)).subarray(0,4).toString()).toBe('wOF2');
     expect(shareCardSvgSource).toContain('@font-face{font-family:"GO IRL Beauty Script Web"');
     expect(shareCardSvgSource).toContain('local("Segoe Script")');
-    expect(shareCardSvgSource).toContain('font-family="GO IRL Beauty Script Web, GO IRL Beauty Script, Great Vibes, cursive"');
+    expect(shareCardSvgSource).toContain('font-family="${beautyShareFontFamilies[typography.titleFont]}"');
+    const typographySource = readFileSync(new URL("../../api/_shared/beauty-share-typography.ts", import.meta.url), "utf8");
+    expect(typographySource).toContain("GO IRL Beauty Script Web, GO IRL Beauty Script, Great Vibes, cursive");
   });
 
   it("renders the Business Card title in white and bounds client raster waits", () => {
