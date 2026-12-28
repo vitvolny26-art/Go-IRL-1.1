@@ -49,3 +49,18 @@ describe("Beauty public slug", () => {
       .toEqual({});
   });
 });
+
+describe("categorized master links", () => {
+  it("allows a human name without injecting a Beauty prefix and keeps existing slug unchanged", async () => {
+    const { normalizeMasterSlug, buildMasterPublicLink, parseMasterStartParam, buildTelegramMasterShareInviteUrl } = await import("./beautyPublicSlug");
+    expect(normalizeMasterSlug(" Ludmila ")).toBe("ludmila");
+    expect(buildMasterPublicLink("hairdresser", "ludmila")).toBe("/master/hairdresser/ludmila");
+    expect(beautySlugFromPublicLink("/master/hairdresser/ludmila/ru")).toBe("ludmila");
+    expect(beautySlugFromPublicLink("/master/hairdresser/beauty-ludmila")).toBe("beauty-ludmila");
+    expect(beautySlugFromPublicLink("/beauty/workspace")).toBe("");
+    expect(parseMasterStartParam("hairdresser-ludmila__tgmsg")).toEqual({ profession:"hairdresser",slug:"ludmila",attributed:true });
+    expect(parseMasterStartParam("hairdresser-beauty-ludmila")?.slug).toBe("beauty-ludmila");
+    expect(parseMasterStartParam("city-poster-test")).toBeNull();
+    expect(buildTelegramMasterShareInviteUrl("hairdresser","ludmila","GOirl_bot")).toBe("https://t.me/GOirl_bot?startapp=hairdresser-ludmila__tgmsg");
+  });
+});

@@ -18,7 +18,7 @@ import {
   type BeautyWeekday,
   type BeautyWorkspace,
 } from "./beautySetupModel";
-import { buildBeautyPublicLink, isValidBeautyPublicSlug, normalizeBeautyPublicSlug } from "./beautyPublicSlug";
+import { beautySlugFromPublicLink, buildMasterPublicLink, isValidMasterPublicSlug, normalizeMasterSlug } from "./beautyPublicSlug";
 import {
   loadLocalBeautyWorkspaceDraftState,
   archiveLocalBeautyWorkspaceConflict,
@@ -226,7 +226,7 @@ const mapServerProfile = (base: BeautyWorkspace, row: BeautyProfileRow, language
     ...(row.publication_state === "published" && services.some(service=>service.active && service.priceKind==="from") ? {bookingMode:"semi_automatic" as const} : {}),
     currentStep: row.publication_state === "published" ? "pro_setup_published" : base.currentStep,
     updatedAt: row.updated_at,
-    publicLink: `/beauty/${row.slug}`,
+    publicLink: buildMasterPublicLink(services[0].specialization, row.slug),
     profile: {
       ...base.profile,
       displayName: row.display_name,
@@ -353,7 +353,7 @@ export const loadBeautyWorkspace = async (language: Language = "en", scope = cap
   // A stale draft can already have been relabelled Massage/Hairdresser while
   // retaining Nails/Barber profile content, so profession alone is insufficient.
   let linkMismatch = true;
-  try { linkMismatch = new URL(local.publicLink, "https://goirl.local").pathname.replace(/\/$/, "") !== `/beauty/${row.slug}`; } catch { /* invalid local link is not authoritative */ }
+  try { linkMismatch = beautySlugFromPublicLink(local.publicLink) !== row.slug; } catch { /* invalid local link is not authoritative */ }
   const staleDraft = Boolean(localDraft?.dirty && localDraft.baseUpdatedAt !== row.updated_at);
   if (professionMismatch || statusMismatch || linkMismatch || staleDraft) {
     const canonical = await loadCanonicalBeautyWorkspace(row, language, scope);
@@ -510,11 +510,11 @@ export const saveBeautyWorkspace = async (workspace: BeautyWorkspace, scope = ca
 
 export const updateBeautyPublicSlug = async (workspace: BeautyWorkspace, requestedSlug: string, scope = captureBeautyWorkspaceScope()) => {
   assertBeautyWorkspaceScope(scope);
-  const slug = normalizeBeautyPublicSlug(requestedSlug);
-  if (!isValidBeautyPublicSlug(slug)) throw new Error("beauty_slug_invalid");
+  const slug = normalizeMasterSlug(requestedSlug);
+  if (!isValidMasterPublicSlug(slug) || ["workspace", "claim"].includes(slug)) throw new Error("beauty_slug_invalid");
 
   if (!usesTrustedBeautyStorage()) {
-    const localWorkspace = { ...workspace, publicLink: buildBeautyPublicLink(slug) };
+    const localWorkspace = { ...workspace, publicLink: buildMasterPublicLink(primaryBeautySpecialization(workspace), slug) };
     await saveLocalBeautyWorkspace(localWorkspace, scope);
     return localWorkspace;
   }
@@ -532,7 +532,7 @@ export const updateBeautyPublicSlug = async (workspace: BeautyWorkspace, request
   setRevision(scope, row.updated_at);
   const updatedWorkspace = {
     ...workspace,
-    publicLink: buildBeautyPublicLink(row.public_slug),
+    publicLink: buildMasterPublicLink(primaryBeautySpecialization(workspace), row.public_slug),
     updatedAt: row.updated_at || workspace.updatedAt,
   };
   await saveLocalBeautyWorkspace(updatedWorkspace, scope);

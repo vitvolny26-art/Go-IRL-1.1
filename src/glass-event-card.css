@@ -507,3 +507,10 @@
 .organizer-profile-sheet h2 { margin:6px 0 2px; font-size:28px; }
 .organizer-profile-sheet > p { margin:0; color:rgba(255,255,255,.64); }
 .organizer-profile-count { display:flex; margin:22px auto 0; width:120px; padding:12px; align-items:center; justify-content:center; gap:8px; border:1px solid rgba(255,255,255,.12); border-radius:16px; background:rgba(255,255,255,.05); }
+
+@media(min-width:960px) {
+  html[data-go-irl-client="web"] {
+    --feed-card-min-height: clamp(390px,calc(100dvh - 220px),520px);
+    --feed-card-web-width: clamp(280px,calc((100dvh - 180px) * .65),400px);
+  }
+}

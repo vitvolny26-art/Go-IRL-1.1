@@ -1,4 +1,4 @@
-import { buildTelegramBeautyShareInviteUrl } from "./beauty/beautyPublicSlug";
+import { buildTelegramBeautyShareInviteUrl, buildTelegramMasterShareInviteUrl, beautySlugFromPublicLink, type MasterProfessionRoute } from "./beauty/beautyPublicSlug";
 import { buildSocialAttributionUrl, type SocialAttribution } from "./socialAttribution";
 import type { Language } from "./types";
 
@@ -47,9 +47,7 @@ export const buildCardShareText = ({ title, date, address, url }: CardShareConte
 const beautyShareSlugFromUrl = (value: string) => {
   try {
     const url = new URL(value);
-    const match = url.pathname.match(/^\/beauty\/([^/]+)(?:\/(?:ru|uk|cs|en|pl|sk))?\/?$/i);
-    const slug = match?.[1] ? decodeURIComponent(match[1]).trim().toLowerCase() : "";
-    return beautySlugPattern.test(slug) ? slug : "";
+    return beautySlugFromPublicLink(url.toString());
   } catch {
     return "";
   }
@@ -58,6 +56,8 @@ const beautyShareSlugFromUrl = (value: string) => {
 const buildTelegramBeautyShareUrl = (content: CardShareContent) => {
   const slug = beautyShareSlugFromUrl(content.url);
   if (!slug) return "";
+  const profession = new URL(content.url).pathname.match(/^\/master\/(massage|barber|hairdresser|nails)\//)?.[1] as MasterProfessionRoute | undefined;
+  if (profession || !beautySlugPattern.test(slug)) return buildTelegramMasterShareInviteUrl(profession || null, slug, String(import.meta.env.VITE_GO_IRL_BOT_USERNAME || "GOirl_bot"), String(import.meta.env.VITE_GO_IRL_APP_NAME || "")) || "";
   return buildTelegramBeautyShareInviteUrl(
     slug,
     String(import.meta.env.VITE_GO_IRL_BOT_USERNAME || "GOirl_bot"),
@@ -109,7 +109,7 @@ export const buildCardShareLandingUrl = (content: CardShareContent) => {
     }
 
     const beautySlug = previewUrl.searchParams.get("slug") || "";
-    if (beautySlugPattern.test(beautySlug)) {
+    if (beautySlugPattern.test(beautySlug) && !new URL(content.url).pathname.startsWith("/master/")) {
       return new URL(`/s/${encodeURIComponent(beautySlug)}/${language}`, publicAppOrigin).toString();
     }
   } catch {
