@@ -6,7 +6,11 @@ const profileOverrides=readFileSync(new URL("./beauty/beauty-professional-profil
 describe("desktop web responsive contracts",()=>{
   it("uses available viewport height for the launcher and preserves two columns",()=>{
     expect(css).toContain("--desktop-launch-card-height: clamp(120px, calc((100dvh");
-    expect(css).toContain("repeat(2, minmax(0, calc(var(--desktop-launch-card-height) * 4 / 3)))");
+    expect(css).toContain("repeat(2, minmax(0, 1fr))");
+    expect(css).toContain("--desktop-launch-grid-width: min(100%, 1080px");
+    expect(css).toContain("height: var(--desktop-launch-card-height)");
+    expect(css).toContain("--desktop-service-category-height: clamp(180px");
+    expect(css).toContain("max-height: var(--desktop-service-category-height)");
     expect(css).toContain('html[data-go-irl-client="web"] .launch-home .launch-domain-card');
   });
   it("reserves address width and unifies profession assets in the same profile geometry",()=>{

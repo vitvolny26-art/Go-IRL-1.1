@@ -3,32 +3,36 @@
   html[data-go-irl-client="web"] {
     --desktop-rail-width: 200px;
     --desktop-layout-gap: 16px;
-    --desktop-launch-card-height: clamp(120px, calc((100dvh - var(--app-safe-top) - var(--app-header-height) - 62px) / 2), 320px);
+    --desktop-launch-card-height: clamp(120px, calc((100dvh - var(--app-safe-top) - var(--app-header-height) - 62px) / 2), 380px);
+    --desktop-launch-grid-width: min(100%, 1080px, calc(var(--desktop-launch-card-height) * 4.7 + var(--desktop-layout-gap)));
+    --desktop-service-category-height: clamp(180px, calc(100dvh - var(--app-safe-top) - var(--app-header-height) - 96px), 360px);
     --desktop-category-edge: clamp(150px, calc((100dvh - var(--app-safe-top) - var(--app-header-height) - 76px) / 2), 280px);
     --feed-card-web-width: clamp(320px, 30vw, 400px);
   }
 
-  /* Two rows, both entirely inside a normal desktop viewport. Never grow the
-     four illustrations just because a monitor is wider. */
+  /* Keep both rows visible while using the available horizontal space.
+     On short desktop windows the artwork is panoramic, not a tiny 4:3 tile. */
   html[data-go-irl-client="web"] .launch-home .launch-domain-grid {
-    grid-template-columns: repeat(2, minmax(0, calc(var(--desktop-launch-card-height) * 4 / 3)));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: var(--desktop-launch-grid-width);
+    margin-inline: auto;
     justify-content: center;
     gap: var(--desktop-layout-gap);
   }
   html[data-go-irl-client="web"] .launch-home .launch-domain-card {
-    aspect-ratio: 4 / 3;
+    aspect-ratio: auto;
     min-height: 0;
-    height: auto;
+    height: var(--desktop-launch-card-height);
     padding: clamp(10px, 1.4vw, 18px);
     border-radius: 12px;
   }
   html[data-go-irl-client="web"] .launch-home .launch-domain-copy strong {
-    font-size: clamp(19px, 2.1vw, 26px);
+    font-size: clamp(22px, 2.45vw, 34px);
     line-height: 1.08;
     overflow-wrap: anywhere;
   }
   html[data-go-irl-client="web"] .launch-home .launch-domain-copy small {
-    font-size: clamp(11px, 1vw, 14px);
+    font-size: clamp(12px, 1.15vw, 16px);
     line-height: 1.3;
   }
   html[data-go-irl-client="web"] .launch-home .guest-header-auth-actions {
@@ -67,6 +71,21 @@
     min-height: 0;
     aspect-ratio: 1;
     min-width: 0;
+  }
+  /* Services has a single three-card row; it does not need the two-row
+     height budget used by Activities and the city poster categories. */
+  html[data-go-irl-client="web"] .category-grid.module-grid:has(.category-button[data-category="coaching"]) {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    width: 100%;
+    max-width: 1080px;
+  }
+  html[data-go-irl-client="web"] .category-grid.module-grid:has(.category-button[data-category="coaching"]) .category-button {
+    aspect-ratio: 1;
+    max-height: var(--desktop-service-category-height);
+    padding: clamp(14px, 1.6vw, 22px);
+  }
+  html[data-go-irl-client="web"] .category-grid.module-grid:has(.category-button[data-category="coaching"]) .category-button strong {
+    font-size: clamp(23px, 2.3vw, 32px);
   }
   html[data-go-irl-client="web"] .city-posters-category-grid {
     --desktop-category-edge: clamp(140px, calc((100dvh - var(--app-safe-top) - var(--app-header-height) - 212px) / 2), 260px);
