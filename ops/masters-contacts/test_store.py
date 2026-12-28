@@ -47,6 +47,10 @@ class StoreTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.store.replace(PROFILE, channels + [channels[0]])
         self.assertEqual(self.store.read(PROFILE), channels)
+    def test_telegram_phone_deep_link(self):
+        entry = [{"channel":"telegram","href":"https://t.me/+380997791168"}]
+        self.store.replace(PROFILE, entry)
+        self.assertEqual(self.store.read(PROFILE), entry)
     def test_two_profiles_are_isolated(self):
         other = "a1510c43-9ca4-4c12-96bd-cfdf99f594d5"
         first = [{"channel":"telegram","href":"https://t.me/samplemaster"}]
