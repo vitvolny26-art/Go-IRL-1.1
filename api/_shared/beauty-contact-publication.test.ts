@@ -7,7 +7,7 @@ const payload = [{ channel: "telegram", href: "https://t.me/samplemaster" }];
 function fixture() {
   const dependencies: ContactPublicationDependencies = {
     authenticate: vi.fn(async () => ({ userKey: "owner-a" })),
-    isCurrentOwner: vi.fn(async (_id, user) => user === "owner-a"),
+    isCurrentOwner: vi.fn(async (_id, owner) => owner.userKey === "owner-a"),
     replacePublished: vi.fn(async () => undefined),
     readPublished: vi.fn(async () => payload as never),
   };
