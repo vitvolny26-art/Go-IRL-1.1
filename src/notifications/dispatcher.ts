@@ -94,6 +94,7 @@ export class EventNotificationDispatcher {
   }
 
   async send(delivery: EventNotificationDelivery): Promise<EventNotificationOutcome> {
+    if (delivery.kind === "services.promotion_consent_requested" && delivery.provider !== "telegram") return { status: "cancelled", reason: "promotion_consent_requires_telegram" };
     if (delivery.kind === "activity.coach_interest" && delivery.provider !== "telegram") return { status: "cancelled", reason: "coach_interest_requires_telegram" };
     const messageDelivery = delivery.provider === "telegram" ? await this.postEventDelivery(delivery) : delivery;
     const postEventCleanup = messageDelivery.payload.postEventStage === "organizer_cleanup"

@@ -81,6 +81,7 @@ export async function preflightPreparedMasterPair(request: PreparedMasterRequest
     throw Error("meta_prepared_master_consent_or_source_required");
   }
   if (await deps.alreadyQueued(x.campaignId)) throw Error("meta_prepared_master_already_queued");
+  if(source.lifetime===true&&(typeof source.ownerCaptionSha256!=="string"||sha(x.caption)!==source.ownerCaptionSha256)) throw Error("meta_prepared_master_caption_not_consented");
   const link = preparedMasterUrl(campaign.profession,source.sourceSlug,source.locale);
   assertPreparedCaption(x.caption,link);
   const path=pathFor(x.campaignId,x.feedSha256);
