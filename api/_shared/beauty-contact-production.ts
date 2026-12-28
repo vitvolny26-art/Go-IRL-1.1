@@ -20,7 +20,7 @@ export function productionBeautyContactDependencies(): ContactPublicationDepende
     if (!token) return null;
     const { data, error } = await auth.auth.getUser(token);
     if (error || !data.user) return null;
-    return { token, userKey: String(data.user.app_metadata?.go_irl_user_key || "") };
+    return { token, userKey: data.user.id };
   };
   const remote = async (method: "GET" | "PUT", profileId: string, contacts?: unknown) => {
     const response = await fetch(`${storeUrl.replace(/\/$/, "")}/${encodeURIComponent(profileId)}`, {
