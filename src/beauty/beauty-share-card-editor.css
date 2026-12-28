@@ -195,3 +195,7 @@
   .beauty-share-card-services > div { grid-template-columns: 1fr; }
   .beauty-share-card-services > div > div { justify-self: end; }
 }
+
+.beauty-share-card-typography label { display: grid; gap: 6px; min-width: 0; color: var(--beauty-muted); font-size: 13px; }
+.beauty-share-card-typography select { box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px; padding: 8px 10px; border: 1px solid var(--beauty-line); border-radius: 10px; background: var(--beauty-surface-2); color: var(--beauty-text); font: inherit; }
+.beauty-share-card-typography select:disabled { opacity: .6; }

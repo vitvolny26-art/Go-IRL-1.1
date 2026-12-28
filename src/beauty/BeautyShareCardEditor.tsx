@@ -1,3 +1,4 @@
+import { beautyShareTitleFonts, beautyShareDescriptionFonts, normalizeBeautyShareTypography } from "../../api/_shared/beauty-share-typography.js";
 import { captureBeautyWorkspaceScope } from "./beautyWorkspaceAccountSession";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Download, ImagePlus, RefreshCw, Save, Trash2, Upload } from "lucide-react";
@@ -187,6 +188,15 @@ const copy = {
     maxServices: "Lze vybrat nejvýše tři služby.",
     emptyServices: "Nejprve přidejte aktivní službu do ceníku.",
   },
+} satisfies Record<Language, Record<string, string>>;
+
+const typographyCopy = {
+  ru: { title: "Шрифты визитки", name: "Имя мастера", description: "Описание", classic: "Каллиграфический", serif: "Классический с засечками", sans: "Современный без засечек" },
+  uk: { title: "Шрифти візитки", name: "Ім’я майстра", description: "Опис", classic: "Каліграфічний", serif: "Класичний із зарубками", sans: "Сучасний без зарубок" },
+  cs: { title: "Písma vizitky", name: "Jméno profesionála", description: "Popis", classic: "Kaligrafické", serif: "Klasické patkové", sans: "Moderní bezpatkové" },
+  en: { title: "Card fonts", name: "Professional name", description: "Description", classic: "Calligraphic", serif: "Classic serif", sans: "Modern sans-serif" },
+  pl: { title: "Kroje pisma wizytówki", name: "Imię specjalisty", description: "Opis", classic: "Kaligraficzny", serif: "Klasyczny szeryfowy", sans: "Nowoczesny bezszeryfowy" },
+  sk: { title: "Písma vizitky", name: "Meno profesionála", description: "Opis", classic: "Kaligrafické", serif: "Klasické pätkové", sans: "Moderné bezpätkové" },
 } satisfies Record<Language, Record<string, string>>;
 
 const beautyShareImageTimeoutMs = 4_000;
@@ -427,6 +437,8 @@ export function BeautyShareCardEditor({
   saveDisabled?: boolean;
 }) {
   const text = copy[language];
+  const fontText = typographyCopy[language];
+  const typography = normalizeBeautyShareTypography(workspace.shareCard);
   const [uploadError, setUploadError] = useState("");
   const workspaceRef = useRef(workspace);
   const onChangeRef = useRef(onChange);
@@ -548,6 +560,23 @@ export function BeautyShareCardEditor({
       </div>
 
       <div className="beauty-share-card-controls">
+        <section className="beauty-share-card-typography">
+          <h3>{fontText.title}</h3>
+          <label>
+            <span>{fontText.name}</span>
+            <select value={typography.titleFont} disabled={!workspace.shareCard.enabled}
+              onChange={(event) => updateShareCard({ ...normalizeBeautyShareTypography({ ...typography, titleFont: event.target.value }), status: "updating", sourceFingerprint: "", errorMessage: "" })}>
+              {beautyShareTitleFonts.map((font) => <option key={font} value={font}>{fontText[font]}</option>)}
+            </select>
+          </label>
+          <label>
+            <span>{fontText.description}</span>
+            <select value={typography.descriptionFont} disabled={!workspace.shareCard.enabled}
+              onChange={(event) => updateShareCard({ ...normalizeBeautyShareTypography({ ...typography, descriptionFont: event.target.value }), status: "updating", sourceFingerprint: "", errorMessage: "" })}>
+              {beautyShareDescriptionFonts.map((font) => <option key={font} value={font}>{fontText[font]}</option>)}
+            </select>
+          </label>
+        </section>
         <section>
           <h3>{text.services}</h3><p>{text.servicesHint}</p>
           {activeServices.length ? <div className="beauty-share-card-services">

@@ -1,3 +1,4 @@
+import { beautyShareFontFamilies, normalizeBeautyShareTypography, resolveBeautyShareTitleFontSize } from "./beauty-share-typography.js";
 import type { TelegramBeautyCardInput } from "./telegram-event-card.js";
 
 const copy = {
@@ -58,6 +59,7 @@ type BeautyShareCardVariant = "default" | "telegram";
 
 const buildBeautyShareCardSvgVariant = (input: TelegramBeautyCardInput, variant: BeautyShareCardVariant) => {
   const isTelegram = variant === "telegram";
+  const typography = normalizeBeautyShareTypography(input);
   const labels = copy[input.language] || copy.en;
   const name = clean(input.activity || input.organizer || "GO IRL Beauty", 48);
   const textColor = /^#[0-9a-f]{6}$/iu.test(input.textColor || "") ? input.textColor! : "#ffffff";
@@ -65,7 +67,7 @@ const buildBeautyShareCardSvgVariant = (input: TelegramBeautyCardInput, variant:
     ? Math.min(60, Math.max(0, Number(input.titleOverlayOpacity))) / 100
     : 0.15;
   const description = clean(input.description || input.level || input.title, 220);
-  const nameFontSize = name.length > 34 ? 62 : name.length > 24 ? 76 : 100;
+  const nameFontSize = resolveBeautyShareTitleFontSize(name, typography.titleFont);
   const services = (input.beautyServices?.length
     ? input.beautyServices
     : [{ name: input.title, priceCzk: input.price, priceKind: undefined }])
@@ -133,8 +135,8 @@ const buildBeautyShareCardSvgVariant = (input: TelegramBeautyCardInput, variant:
   </g>
   <rect data-beauty-title-overlay="true" x="${Math.round(442.5 - titleBackdropWidth / 2)}" y="58" width="${titleBackdropWidth}" height="115" rx="20" fill="#000000" fill-opacity="${titleOverlayOpacity}"/>
   <rect data-beauty-description-overlay="true" x="65" y="179" width="${descriptionBackdropWidth}" height="${descriptionBackdropHeight}" rx="16" fill="#000000" fill-opacity="${titleOverlayOpacity}"/>
-  <text data-beauty-premium-title="true" x="442.5" y="150" text-anchor="middle" fill="${textColor}" font-family="GO IRL Beauty Script Web, GO IRL Beauty Script, Great Vibes, cursive" font-size="${nameFontSize}" font-weight="400" letter-spacing=".4">${xml(name)}</text>
-  <text fill="${textColor}" font-size="26" font-family="DejaVu Serif, Georgia, serif">${tspans(descriptionLines, 80, 215, 37, "beauty-description")}</text>
+  <text data-beauty-premium-title="true" x="442.5" y="150" text-anchor="middle" fill="${textColor}" font-family="${beautyShareFontFamilies[typography.titleFont]}" font-size="${nameFontSize}" font-weight="400" letter-spacing=".4">${xml(name)}</text>
+  <text fill="${textColor}" font-size="26" font-family="${beautyShareFontFamilies[typography.descriptionFont]}">${tspans(descriptionLines, 80, 215, 37, "beauty-description")}</text>
   ${serviceRows}
   <g data-beauty-location="true">
     <text data-beauty-location-text="true" x="${locationX}" y="835" text-anchor="${locationAnchor}" fill="#e6d8eb" font-size="28" font-family="DejaVu Serif, Georgia, serif">${xml(location)}</text>

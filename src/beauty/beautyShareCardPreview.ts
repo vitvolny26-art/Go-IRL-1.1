@@ -1,3 +1,4 @@
+import { normalizeBeautyShareTypography } from "../../api/_shared/beauty-share-typography.js";
 import { buildTelegramBeautyShareCardSvg } from "../../api/_shared/beauty-share-card-svg.js";
 import type { TelegramBeautyCardInput } from "../../api/_shared/telegram-event-card.js";
 import {
@@ -58,6 +59,7 @@ export const buildBeautyShareCardPreviewInput = (
     environment: publicLocation,
     isSport: false,
     language,
+    ...normalizeBeautyShareTypography(workspace.shareCard),
     textColor: workspace.shareCard.textColor,
     titleOverlayOpacity: workspace.shareCard.titleOverlayOpacity,
   };

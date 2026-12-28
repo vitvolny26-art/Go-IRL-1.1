@@ -1,3 +1,4 @@
+import { beautyShareFontFamilies, normalizeBeautyShareTypography, resolveBeautyShareTitleFontSize } from "../../api/_shared/beauty-share-typography.js";
 import type { BeautyWorkspace } from "./beautySetupModel";
 
 const beautyShareTitleFontFamily = '"GO IRL Beauty Share Canvas"';
@@ -37,17 +38,24 @@ export const drawBeautyShareTitle = async (
   context: CanvasRenderingContext2D,
   workspace: BeautyWorkspace,
 ) => {
-  const title = workspace.profile.displayName.trim() || "GO IRL Beauty";
-  const fontSize = title.length > 34 ? 62 : title.length > 24 ? 76 : 100;
-  await loadBeautyShareTitleFont();
+  const { titleFont } = normalizeBeautyShareTypography(workspace.shareCard);
+  const rawTitle = workspace.profile.displayName.trim() || "GO IRL Beauty";
+  const title = titleFont === "classic" ? rawTitle : rawTitle.replace(/\s+/gu, " ").slice(0, 48);
+  const fontSize = resolveBeautyShareTitleFontSize(title, titleFont);
+  if (titleFont === "classic") await loadBeautyShareTitleFont();
 
   context.save();
-  context.font = `400 ${fontSize}px ${beautyShareTitleFontFamily}, ${beautyShareTitleFontFallback}`;
+  if (titleFont === "classic") {
+    context.font = `400 ${fontSize}px ${beautyShareTitleFontFamily}, ${beautyShareTitleFontFallback}`;
+  } else {
+    context.font = `400 ${fontSize}px ${beautyShareFontFamilies[titleFont]}`;
+  }
   context.textBaseline = "alphabetic";
   context.fillStyle = /^#[0-9a-f]{6}$/iu.test(workspace.shareCard.textColor)
     ? workspace.shareCard.textColor
     : "#ffffff";
   context.textAlign = "center";
-  context.fillText(title, 442.5, 150);
+  if (titleFont === "classic") context.fillText(title, 442.5, 150);
+  else context.fillText(title, 442.5, 150, 740);
   context.restore();
 };
