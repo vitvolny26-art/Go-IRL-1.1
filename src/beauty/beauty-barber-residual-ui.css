@@ -141,16 +141,7 @@ body:has(.beauty-pro-profile-shell--barber, .beauty-pro-profile-shell--massage) 
 
 /* Keep the Barber business-card workspace compact and on the same navy / gold visual system. */
 @media (min-width: 980px) {
-  .beauty-workspace-shell[data-service-specialization="barber"] .beauty-workspace-business-card-editor .beauty-share-card-layout {
-    grid-template-columns: minmax(300px, 0.72fr) minmax(0, 1.28fr);
-    gap: 22px;
-  }
-
   .beauty-workspace-shell[data-service-specialization="barber"] .beauty-workspace-business-card-editor .beauty-share-card-preview {
-    width: min(100%, 400px);
-    max-width: 400px;
-    aspect-ratio: 6 / 5;
-    justify-self: center;
     border-color: rgba(212, 175, 55, 0.72);
     background: #06111f;
     box-shadow: 0 18px 42px rgba(0, 0, 0, 0.44), 0 0 0 1px rgba(212, 175, 55, 0.08);
@@ -209,22 +200,5 @@ body:has(.beauty-pro-profile-shell--barber, .beauty-pro-profile-shell--massage) 
 
   .beauty-workspace-shell[data-service-specialization="barber"] .beauty-workspace-business-card-editor .beauty-share-card-delete {
     background: #07182b;
-  }
-}
-
-/* Wide desktop: enlarge the business-card preview to 150% of the compact Barber size, with the same preview size for Nails. */
-@media (min-width: 1280px) {
-  .beauty-workspace-shell[data-service-specialization="barber"] .beauty-workspace-business-card-editor .beauty-share-card-layout,
-  .beauty-workspace-shell[data-service-specialization="nails"] .beauty-workspace-business-card-editor .beauty-share-card-layout,
-  .beauty-workspace-shell[data-service-specialization="hairdresser"] .beauty-workspace-business-card-editor .beauty-share-card-layout {
-    grid-template-columns: minmax(520px, 1.2fr) minmax(320px, 0.8fr);
-    gap: 20px;
-  }
-
-  .beauty-workspace-shell[data-service-specialization="barber"] .beauty-workspace-business-card-editor .beauty-share-card-preview,
-  .beauty-workspace-shell[data-service-specialization="nails"] .beauty-workspace-business-card-editor .beauty-share-card-preview,
-  .beauty-workspace-shell[data-service-specialization="hairdresser"] .beauty-workspace-business-card-editor .beauty-share-card-preview {
-    width: min(100%, 600px);
-    max-width: 600px;
   }
 }
