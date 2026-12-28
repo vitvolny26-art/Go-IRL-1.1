@@ -11,6 +11,8 @@ import { getTranslation, localeByLanguage } from "./i18n";
 import { isCanonicalWebGuest } from "./launchSurface";
 import { loadPublicActivityPreviews, type PublicActivityPreview } from "./publicActivityPreviews";
 import { loadProfessionalDirectory, type ServicesProfessional } from "./services/servicesProfessionalDirectory";
+import { GuestServicesDemoCard } from "./services/GuestServicesDemoCard";
+import { isGuestServicesPreview } from "./services/servicesGuestPreview";
 import { getTelegramInitData } from "./telegram";
 import type { Language } from "./types";
 import "./launch-page.css";
@@ -59,13 +61,14 @@ export function LaunchPage({ language, selectedCityId, onLanguageChange, onCityC
   const [professionals, setProfessionals] = useState<ServicesProfessional[]>([]);
   const [previewLoading, setPreviewLoading] = useState(true);
   const showWebAuth = typeof window !== "undefined" && !getTelegramInitData() && !isTrustedAuthReady();
+  const guestServices = isGuestServicesPreview();
 
   useEffect(() => {
     let active = true;
     setPreviewLoading(true);
     void Promise.allSettled([
       loadPublicActivityPreviews(selectedCityId, language),
-      loadProfessionalDirectory(selectedCityId, language, { browserMock: false }),
+      guestServices ? Promise.resolve([] as ServicesProfessional[]) : loadProfessionalDirectory(selectedCityId, language, { browserMock: false }),
     ]).then(([activityResult, professionalResult]) => {
       if (!active) return;
       setActivities(activityResult.status === "fulfilled" ? activityResult.value : []);
@@ -75,7 +78,7 @@ export function LaunchPage({ language, selectedCityId, onLanguageChange, onCityC
       if (active) setPreviewLoading(false);
     });
     return () => { active = false; };
-  }, [language, selectedCityId]);
+  }, [language, selectedCityId, guestServices]);
 
   const eventDateFormatter = useMemo(() => new Intl.DateTimeFormat(localeByLanguage[language], { day: "numeric", month: "short" }), [language]);
 
@@ -155,7 +158,7 @@ export function LaunchPage({ language, selectedCityId, onLanguageChange, onCityC
 
         <section className="launch-preview-section" id="launch-masters-preview" aria-label={t.masters}>
           <div className="launch-preview-heading"><h2>{t.masters}</h2><small>{t.readOnly}</small></div>
-          {previewLoading ? <p className="launch-preview-empty">{t.loading}</p> : professionals.length ? <div className="launch-preview-grid">{professionals.map((professional) => <article className="launch-preview-card" key={professional.profileId} aria-disabled="true">
+          {guestServices ? <GuestServicesDemoCard language={language} /> : previewLoading ? <p className="launch-preview-empty">{t.loading}</p> : professionals.length ? <div className="launch-preview-grid">{professionals.map((professional) => <article className="launch-preview-card" key={professional.profileId} aria-disabled="true">
             <strong>{professional.displayName}</strong>
             <span>{professional.serviceName}</span>
             <small>{professional.publicLocation}</small>

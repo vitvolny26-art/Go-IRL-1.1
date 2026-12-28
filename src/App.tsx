@@ -104,6 +104,8 @@ import { EventWeatherStrip } from "./components/EventWeatherStrip";
 import { isOutdoorGenericActivity } from "./eventWeather";
 import { getEventSheetBackgroundStyle } from "./eventSheetBackground";
 import { ServicesCatalogView, ServicesForYouView } from "./services/ServicesClientViews";
+import { GuestServicesDemoCard } from "./services/GuestServicesDemoCard";
+import { isGuestServicesPreview, serviceGuestCopy } from "./services/servicesGuestPreview";
 import { professionalCountLabel, professionalsForCity } from "./services/servicesProfessionalDirectory";
 import { openPreparedTelegramEventInvite, sharePreparedTelegramEvent } from "./telegramPreparedShare";
 
@@ -770,7 +772,8 @@ function HomeView({ language, onOpen, onJoin }: { language: Language; onOpen: Op
   const urgent = cityActivities.filter((item) => item.urgent);
   const homeCategories = homeCategoriesForPath(window.location.pathname, language);
   const servicesDomain = window.location.pathname.replace(/\/+$/, "") === "/services";
-  const professionalCount = servicesDomain ? professionalsForCity(selectedCityId).length : 0;
+  const guestServices = servicesDomain && isGuestServicesPreview();
+  const professionalCount = servicesDomain && !guestServices ? professionalsForCity(selectedCityId).length : 0;
 
   return (
     <>
@@ -779,14 +782,16 @@ function HomeView({ language, onOpen, onJoin }: { language: Language; onOpen: Op
           <button className="category-button" data-category={category.id} key={category.id} onClick={() => setCategory(category.id)} type="button">
             <span>{category.icon}</span>
             <strong>{category.name[language]}</strong>
-            <small>{servicesDomain ? professionalCount + " " + professionalCountLabel(language, professionalCount) : cityActivities.filter((activity) => activity.categoryId === category.id).length + " " + t.eventCountLabel}</small>
+            <small>{guestServices ? (category.id === "creativity" ? serviceGuestCopy[language].category : "") : servicesDomain ? professionalCount + " " + professionalCountLabel(language, professionalCount) : cityActivities.filter((activity) => activity.categoryId === category.id).length + " " + t.eventCountLabel}</small>
           </button>
         ))}
       </div>
 
+      {guestServices ? <GuestServicesDemoCard language={language} /> : <>
       {loading ? <EventListSkeleton /> : nearby.length ? <ActivitySection title={t.nearby} activities={nearby} language={language} onOpen={onOpen} onJoin={onJoin} /> : <EmptyState text={t.noEvents} />}
       {urgent.length > 0 && <ActivitySection title={t.urgent} icon={<Zap size={18} />} activities={urgent} language={language} onOpen={onOpen} onJoin={onJoin} urgent />}
       <ActivitySection title={t.popular} activities={popular} language={language} onOpen={onOpen} onJoin={onJoin} />
+      </>}
     </>
   );
 }

@@ -1,5 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import * as authSession from "../authSession";
 import {
   clearProfessionalDirectoryCache,
   loadAvailableServicesCityIds,
@@ -11,6 +12,72 @@ import {
 } from "./servicesProfessionalDirectory";
 
 describe("services professional directory", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    clearProfessionalDirectoryCache();
+  });
+
+  it("blocks catalog data and fixture in deployed guest mode even with legacy demo auth", async () => {
+    vi.stubEnv("DEV", false);
+    vi.stubGlobal("window", {});
+    vi.spyOn(authSession, "isTrustedAuthReady").mockReturnValue(false);
+    vi.spyOn(authSession, "isBrowserMockMode").mockReturnValue(true);
+    const rpc = vi.fn(async () => ({ data: [], error: null }));
+    const client = { rpc } as unknown as SupabaseClient;
+    await expect(loadProfessionalDirectory("olomouc", "en", { client })).resolves.toEqual([]);
+    await expect(loadProfessionalDirectory("olomouc", "en", { client, browserMock: false })).resolves.toEqual([]);
+    await expect(loadProfessionalDirectory("olomouc", "en", { client, browserMock: true })).resolves.toEqual([]);
+    expect(professionalsForCity("olomouc", sharedMockProfessionals)).toEqual([]);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("never exposes fixtures when the guest catalog adapter is active in development", async () => {
+    vi.stubEnv("DEV", true);
+    vi.stubGlobal("window", {});
+    vi.spyOn(authSession, "isTrustedAuthReady").mockReturnValue(false);
+    vi.spyOn(authSession, "isBrowserMockMode").mockReturnValue(true);
+    vi.stubGlobal("document", { documentElement: { classList: { contains: (name: string) => name === "go-irl-guest-app" } } });
+    const rpc = vi.fn(async () => ({ data: [], error: null }));
+    const client = { rpc } as unknown as SupabaseClient;
+    await expect(loadProfessionalDirectory("olomouc", "en", { client })).resolves.toEqual([]);
+    expect(rpc).not.toHaveBeenCalled();
+    expect(professionalsForCity("olomouc")).toEqual([]);
+  });
+
+  it("unlocks the real directory only after trusted authentication and hides cached rows again", async () => {
+    vi.stubEnv("DEV", false);
+    vi.stubGlobal("window", {});
+    const trusted = vi.spyOn(authSession, "isTrustedAuthReady").mockReturnValue(true);
+    vi.spyOn(authSession, "isBrowserMockMode").mockReturnValue(false);
+    const row = {
+      profile_id: "published-master", service_id: "published-service", slug: "ludmila",
+      display_name: "Ludmyla", city_id: "olomouc", service_specialization: "hairdresser",
+      public_location: "Olomouc", service_name: "Haircut", duration_minutes: 60,
+      price_czk: 650, currency: "CZK", public_link: "/master/hairdresser/ludmila", updated_at: "",
+    };
+    const rpc = vi.fn(async () => ({ data: [row], error: null }));
+    const client = { rpc } as unknown as SupabaseClient;
+    const directory = await loadProfessionalDirectory("olomouc", "en", { client });
+    expect(rpc).toHaveBeenCalledOnce();
+    expect(directory.map(item => item.displayName)).toEqual(["Ludmyla"]);
+    expect(professionalsForCity("olomouc").map(item => item.displayName)).toEqual(["Ludmyla"]);
+    trusted.mockReturnValue(false);
+    expect(professionalsForCity("olomouc")).toEqual([]);
+    await expect(loadProfessionalDirectory("olomouc", "en", { client })).resolves.toEqual([]);
+    expect(rpc).toHaveBeenCalledOnce();
+  });
+
+  it("retains the local developer fixture only outside the guest catalog", async () => {
+    vi.stubEnv("DEV", true);
+    vi.spyOn(authSession, "isBrowserMockMode").mockReturnValue(true);
+    const rpc = vi.fn();
+    const client = { rpc } as unknown as SupabaseClient;
+    await expect(loadProfessionalDirectory("olomouc", "en", { client })).resolves.toEqual(sharedMockProfessionals);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
   it("keeps Studio Vita inside explicit browser demo mode", async () => {
     await expect(loadProfessionalDirectory("olomouc", "en", { browserMock: true })).resolves.toEqual(sharedMockProfessionals);
     expect(professionalsForCity("praha", sharedMockProfessionals)).toEqual([]);

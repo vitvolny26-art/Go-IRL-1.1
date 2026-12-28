@@ -12,6 +12,8 @@ import { getTelegramWebApp } from "../telegram";
 import type { Language } from "../types";
 import { markBeautyDeepLinkFocusHandled, pendingBeautyDeepLinkFocusSlug } from "./beautyDeepLink";
 import { loadProfessionalDirectory, type ServicesProfessional } from "./servicesProfessionalDirectory";
+import { isGuestServicesPreview } from "./servicesGuestPreview";
+import { GuestServicesDemoCard } from "./GuestServicesDemoCard";
 import { manicureArtwork } from "./serviceArtwork";
 import { ServiceActivityCard } from "./ServiceActivityCard";
 import { servicesPreferenceLabel } from "./servicesPreferenceLabels";
@@ -90,7 +92,15 @@ function ProfessionalSection({ title, professionals, language, artworkVariant = 
   return <section className="discover-section"><div className="section-title"><h2>{title}</h2></div><ProfessionalCards professionals={professionals} state="ready" empty="" loading="" error="" language={language} artworkVariant={artworkVariant} /></section>;
 }
 
-export function ServicesForYouView({ language, selectedCityId }: { language: Language; selectedCityId: string }) {
+export function ServicesForYouView(props: { language: Language; selectedCityId: string }) {
+  if (isGuestServicesPreview()) return <section className="page-section services-client-view services-for-you-view">
+    <div className="page-title"><Sparkles /><div><h1>{copy[props.language].forYou}</h1></div></div>
+    <GuestServicesDemoCard language={props.language} />
+  </section>;
+  return <AuthenticatedServicesForYouView {...props} />;
+}
+
+function AuthenticatedServicesForYouView({ language, selectedCityId }: { language: Language; selectedCityId: string }) {
   const userKey = getCurrentUserKey();
   const preferences = useServicesClientPreferences(userKey);
   const { professionals, state } = useProfessionalDirectory(selectedCityId, language);
@@ -187,7 +197,15 @@ export function ServicesForYouView({ language, selectedCityId }: { language: Lan
   </section>;
 }
 
-export function ServicesCatalogView({ language, selectedCityId }: { language: Language; selectedCityId: string }) {
+export function ServicesCatalogView(props: { language: Language; selectedCityId: string }) {
+  if (isGuestServicesPreview()) return <section className="page-section services-client-view services-catalog-view">
+    <div className="page-title"><Compass /><div><h1>{copy[props.language].catalog}</h1></div></div>
+    <GuestServicesDemoCard language={props.language} />
+  </section>;
+  return <AuthenticatedServicesCatalogView {...props} />;
+}
+
+function AuthenticatedServicesCatalogView({ language, selectedCityId }: { language: Language; selectedCityId: string }) {
   const { professionals, state } = useProfessionalDirectory(selectedCityId, language);
   const city = getCity(selectedCityId);
   const text = copy[language];
