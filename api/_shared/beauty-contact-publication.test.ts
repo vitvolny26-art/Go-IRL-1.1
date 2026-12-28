@@ -32,6 +32,12 @@ describe("contact publication owner boundary", () => {
     expect((await handleBeautyContactPublication(put([{ channel: "telegram", href: "javascript:alert(1)" }]), deps)).status).toBe(400);
     expect(deps.replacePublished).not.toHaveBeenCalled();
   });
+  it("rejects malformed JSON without writes", async () => {
+    const deps = fixture();
+    const response = await handleBeautyContactPublication(new Request(url, { method: "PUT", body: "{" }), deps);
+    expect(response.status).toBe(400);
+    expect(deps.replacePublished).not.toHaveBeenCalled();
+  });
   it("revokes all channels by replacing with empty snapshot", async () => {
     const deps = fixture();
     expect((await handleBeautyContactPublication(put([]), deps)).status).toBe(200);
