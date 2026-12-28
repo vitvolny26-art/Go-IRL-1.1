@@ -59,6 +59,7 @@ export const buildBeautyShareCardPreviewInput = (
     isSport: false,
     language,
     textColor: workspace.shareCard.textColor,
+    titleOverlayOpacity: workspace.shareCard.titleOverlayOpacity,
   };
 };
 

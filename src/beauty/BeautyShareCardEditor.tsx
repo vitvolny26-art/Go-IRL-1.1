@@ -46,6 +46,7 @@ const copy = {
     uploadLogo: "Загрузить лого",
     reset: "Вернуть стандартный",
     position: "Положение фона",
+    titleOverlay: "Затемнение под именем",
     services: "Услуги на визитке",
     servicesHint: "Выберите до трёх активных услуг и задайте порядок.",
     ready: "● Визитка готова",
@@ -70,6 +71,7 @@ const copy = {
     uploadLogo: "Завантажити лого",
     reset: "Повернути стандартний",
     position: "Положення фону",
+    titleOverlay: "Затемнення під ім’ям",
     services: "Послуги на візитці",
     servicesHint: "Оберіть до трьох активних послуг і задайте порядок.",
     ready: "● Візитка готова",
@@ -94,6 +96,7 @@ const copy = {
     uploadLogo: "Nahrát logo",
     reset: "Obnovit výchozí",
     position: "Pozice pozadí",
+    titleOverlay: "Ztmavení pod jménem",
     services: "Služby na vizitce",
     servicesHint: "Vyberte až tři aktivní služby a nastavte pořadí.",
     ready: "● Vizitka je připravena",
@@ -118,6 +121,7 @@ const copy = {
     uploadLogo: "Upload logo",
     reset: "Restore default",
     position: "Background position",
+    titleOverlay: "Name background dimming",
     services: "Services on the card",
     servicesHint: "Choose up to three active services and set their order.",
     ready: "● Business card ready",
@@ -142,6 +146,7 @@ const copy = {
     uploadLogo: "Upload logo",
     reset: "Restore default",
     position: "Background position",
+    titleOverlay: "Name background dimming",
     services: "Services on the card",
     servicesHint: "Choose up to three active services and set their order.",
     ready: "● Business card ready",
@@ -166,6 +171,7 @@ const copy = {
     uploadLogo: "Nahrát logo",
     reset: "Obnovit výchozí",
     position: "Pozice pozadí",
+    titleOverlay: "Ztmavení pod jménem",
     services: "Služby na vizitce",
     servicesHint: "Vyberte až tři aktivní služby a nastavte pořadí.",
     ready: "● Vizitka je připravena",
@@ -514,6 +520,7 @@ export function BeautyShareCardEditor({
               <label><Upload />{text.uploadBackground}<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void upload(event.target.files?.[0], "background")} /></label>
               {workspace.shareCard.backgroundImageDataUrl && <button type="button" onClick={() => updateShareCard({ backgroundImageDataUrl: "", status: "updating", sourceFingerprint: "" })}>{text.reset}</button>}
             </div>
+            <label className="beauty-share-card-range"><span>{text.titleOverlay}: {workspace.shareCard.titleOverlayOpacity ?? 15}%</span><input type="range" min="0" max="60" step="5" value={workspace.shareCard.titleOverlayOpacity ?? 15} onChange={(event) => updateShareCard({ titleOverlayOpacity: Number(event.target.value), status: "updating", sourceFingerprint: "", errorMessage: "" })} /></label>
             <label className="beauty-share-card-range"><span>{text.position}</span><input type="range" min="0" max="100" value={workspace.shareCard.backgroundPositionY} onChange={(event) => updateShareCard({ backgroundPositionY: Number(event.target.value), status: "updating", sourceFingerprint: "" })} /></label>
           </section>
 

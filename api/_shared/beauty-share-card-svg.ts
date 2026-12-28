@@ -61,6 +61,9 @@ const buildBeautyShareCardSvgVariant = (input: TelegramBeautyCardInput, variant:
   const labels = copy[input.language] || copy.en;
   const name = clean(input.activity || input.organizer || "GO IRL Beauty", 48);
   const textColor = /^#[0-9a-f]{6}$/iu.test(input.textColor || "") ? input.textColor! : "#ffffff";
+  const titleOverlayOpacity = Number.isFinite(input.titleOverlayOpacity)
+    ? Math.min(60, Math.max(0, Number(input.titleOverlayOpacity))) / 100
+    : 0.15;
   const description = clean(input.description || input.level || input.title, 220);
   const nameFontSize = name.length > 34 ? 62 : name.length > 24 ? 76 : 100;
   const services = (input.beautyServices?.length
@@ -121,6 +124,7 @@ const buildBeautyShareCardSvgVariant = (input: TelegramBeautyCardInput, variant:
     <rect x="6" y="6" width="158" height="158" rx="12" fill="none" stroke="url(#goldGrad)" stroke-width="1" stroke-opacity=".5"/>
     <text data-beauty-monogram="true" x="85" y="114" text-anchor="middle" fill="url(#goldGrad)" filter="url(#goldGlow)" font-family="DejaVu Serif, Georgia, serif" font-size="96" font-style="italic" font-weight="600">${xml(monogram)}</text>
   </g>
+  <rect data-beauty-title-overlay="true" x="65" y="58" width="755" height="115" rx="20" fill="#000000" fill-opacity="${titleOverlayOpacity}"/>
   <text data-beauty-premium-title="true" x="80" y="150" fill="${textColor}" font-family="GO IRL Beauty Script Web, GO IRL Beauty Script, Great Vibes, cursive" font-size="${nameFontSize}" font-weight="400" letter-spacing=".4">${xml(name)}</text>
   <text fill="${textColor}" font-size="26" font-family="DejaVu Serif, Georgia, serif">${tspans(descriptionLines, 80, 215, 37, "beauty-description")}</text>
   ${serviceRows}
