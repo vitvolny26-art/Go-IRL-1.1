@@ -1,0 +1,20 @@
+# SOCIAL022 — automatic master feed intake
+Date: 29 Dec 2026, Europe/Prague. Status: local implementation and QA PASS; release and production activation not authorized yet. Original base c00cef9; branch verified at 15228af; fresh nonoverlapping main a9edc6e (exact a9edc6e0cffd5543a324e5d8f217b6a7d13cd7b2). No release commit or PR exists.
+
+## Contract
+A new published, master-managed, verified-owner cabinet queues one durable job. Existing published profiles are not backfilled. Supported professions: massage, hairdresser, nails, barber; only the currently verified Olomouc destination. No crossposting unconfigured cities. The worker waits for the current stored Czech card and catalog; exact image may be mirrored at the edges from 1080×900 to 1200×900, not AI-generated or cropped. The Czech caption uses active public services and fixed/from prices, one profile URL, no personal contacts. Missing/stale card triggers one private notification after five minutes. Owner consent is exact to the JPEG and caption hashes, lifetime until revoke/unpublish. No campaign is enrolled before valid informed owner consent AND exact private moderator callback (“Публикуем, права подтверждаю”), tied to Telegram delivery receipt. Existing shared slot serializes review. Facebook then Instagram, readback 2/2; Stories cancelled. Cleanup only exact private bot preview, final compact report remains, next eligible review wakes. Explicit edit releases an unposted slot and requires a newly approved asset/consent. Ambiguous sends quarantine, never blind retry. No polling job added: existing SOCIAL021 5-minute fallback, event wake when eligible, no idle HTTP.
+
+## Files
+- supabase/migrations/20261228232500_social022_auto_master_intake.sql: installed disabled, no backfill; same cron and authenticated existing endpoint, bounded claims, consent and receipt verification, shared gate, release/reject.
+- api/_shared/social022-auto-master.ts, api/reminders/run.ts: existing production worker transport, private staging and source binding, compact relay after approval; no new API function.
+- n8n/code/social022-auto-intake-patch.cjs and social022-auto-master.sdk.txt: exact existing compact 35-node base → 38 nodes (auth webhook, conditional receipt route, receipt HTTP). Existing parent bot/callback route unchanged; credential binding must be verified before activation.
+- scripts/qa/social022-auto-local.mjs, backend unit tests and n8n node fixture; wired into existing package test command.
+
+## Actual verification
+Local PGlite 28/28 PASS (synthetic fixtures; no real PostgreSQL or provider calls). Node fixtures/legacy regressions 33/33 PASS; relevant Vitest 39/39 PASS, full pnpm test 2964 Vitest PASS, 4 skipped, all additional suites PASS; typecheck PASS; changed TypeScript lint 0 errors; build PASS (existing dynamic import warnings). SDK schema validator: valid, 38 nodes. No real Telegram or Meta calls, no production DB or n8n edits, no release.
+
+## Release gate
+Explicit owner approval for TEST SQL, commit/push/PR/merge after exact CI, PROD SQL disabled, VPS/Vercel, n8n patch, and scoped synthetic end-to-end QA without public posts. Check fresh main and existing exact active workflow, secure inbound credential availability and network path, real isolated TEST schema and owner claims, receipts, shared slot, and cutoff. Install disabled, deploy servers, readback gate and n8n credential, validate graph, prove workflow via synthetic exact test and no external publish; only then obtain/confirm activation scope. Existing production workflows and campaigns remain untouched until verification.
+
+## TEST PostgreSQL integration
+Real Supabase TEST lacks predecessor SOCIAL018–021 tables; validated their exact functions + migration in a dedicated rollback-only schema, with isolated fixture storage/notification/cron/net stubs. PASS: synthetic profile publish, consent, receipt, moderator enrollment, zero relay/network, zero fixture schemas remaining. No real master, provider, or durable TEST change.

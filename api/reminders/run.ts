@@ -218,6 +218,26 @@ export async function handleReminderRun(request: Request) {
       return json(200,await productionLegacySharedSlot(db,body));
     } catch {return json(409,{error:"shared_slot_blocked"});}
   }
+  // SOCIAL022: scoped existing reminder transport; never fall through to broad reminders.
+  if (mode === "meta-master-auto-intake" || mode === "meta-master-auto-review" || mode === "meta-master-auto-advance" || mode === "meta-master-auto-release" || mode === "meta-master-auto-reject" || mode === "meta-master-auto-receipt") {
+    if (!isReminderWorkerAuthorized(request)) return json(401,{error:"unauthorized"});
+    if (readEnv("VERCEL_ENV")!=="production"||readEnv("SOCIAL018_COMPACT_ENABLED")!=="true"||readEnv("META_PILOT_EXPIRY_ENABLED")!=="true")return json(503,{error:"social022_disabled"});
+    try {
+      const db=createClient(requireEnv("SUPABASE_URL"),requireEnv("SUPABASE_SERVICE_ROLE_KEY"),{auth:{persistSession:false,autoRefreshToken:false}});
+      const flag=await db.rpc("int009_social022_enabled");if(flag.error||typeof flag.data!=="boolean")return json(503,{error:"social022_unavailable"});
+      if(request.method==="HEAD")return new Response(null,{status:204,headers:{"X-Go-Irl-Social022-Version":"1","X-Go-Irl-Social022-Enabled":String(flag.data),"Cache-Control":"no-store"}});
+      if(request.method!=="POST")return new Response(null,{status:405,headers:{Allow:"HEAD, POST"}});
+      if(!flag.data)return json(503,{error:"social022_disabled"});
+      const raw=await request.text();if(raw.length>8192)return json(400,{error:"social022_invalid_input"});
+      const body=JSON.parse(raw) as unknown;
+      const {productionAutoIntake,productionAutoReview,productionAutoAdvance,productionAutoRelease,productionAutoReject,productionAutoReceipt}=await import("../_shared/social022-auto-master.js");
+      if(mode==="meta-master-auto-intake"){
+       if(!body||typeof body!=="object"||Array.isArray(body)||Object.keys(body).length)return json(400,{error:"social022_invalid_input"});
+       return json(200,await productionAutoIntake(db,requireEnv("REMINDER_WORKER_SECRET")));
+      }
+      return json(200,await (mode==="meta-master-auto-review"?productionAutoReview(db,body):mode==="meta-master-auto-advance"?productionAutoAdvance(db,body):mode==="meta-master-auto-reject"?productionAutoReject(db,body):mode==="meta-master-auto-receipt"?productionAutoReceipt(db,body):productionAutoRelease(db,body)));
+    }catch{return json(409,{error:"social022_blocked"});}
+  }
   if (mode === "meta-master-compact-preview" || mode === "meta-master-prepared-advance" || mode === "meta-master-compact-release") {
     if (!isReminderWorkerAuthorized(request)) return json(401,{error:"unauthorized"});
     if (readEnv("VERCEL_ENV") !== "production" || readEnv("META_PILOT_EXPIRY_ENABLED") !== "true" || readEnv("SOCIAL018_COMPACT_ENABLED") !== "true") return json(503,{error:"compact_disabled"});
@@ -226,7 +246,10 @@ export async function handleReminderRun(request: Request) {
       const db=createClient(requireEnv("SUPABASE_URL"),requireEnv("SUPABASE_SERVICE_ROLE_KEY"),{auth:{persistSession:false,autoRefreshToken:false}});
       const c=await compactControl(db);if(!c.enabled)return json(503,{error:"compact_disabled"});
       const {assertSharedGateInstalled}=await import("../_shared/meta-social-shared-slot.js");await assertSharedGateInstalled(db);
-      if(request.method==="HEAD")return new Response(null,{status:204,headers:{"X-Go-Irl-Compact-Preview-Version":"2","X-Go-Irl-Compact-Feed-Version":"2","X-Go-Irl-Shared-Gate-Version":"1","Cache-Control":"no-store"}});
+      if(request.method==="HEAD"){
+        const auto=await db.rpc("int009_social022_enabled");
+        return new Response(null,{status:204,headers:{"X-Go-Irl-Compact-Preview-Version":"2","X-Go-Irl-Compact-Feed-Version":"2","X-Go-Irl-Shared-Gate-Version":"1",...(!auto.error&&auto.data===true?{"X-Go-Irl-Social022-Version":"1"}:{}),"Cache-Control":"no-store"}});
+      }
       if(request.method!=="POST")return new Response(null,{status:405,headers:{Allow:"HEAD, POST"}});
       const raw=await request.text();if(raw.length>(mode==="meta-master-compact-preview"?2680000:8192))return json(400,{error:"compact_invalid_input"});
       let body:unknown;try{body=JSON.parse(raw)}catch{return json(400,{error:"compact_invalid_input"});}
