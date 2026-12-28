@@ -195,7 +195,15 @@ async function prepareBeautyShare(
     console.warn("telegram_beauty_share_unavailable", { reason: "artwork_not_ready" });
     return json(response, 409, { error: "beauty_card_not_ready" });
   }
-  const imageUrl = persistedArtwork.imageUrl;
+  // Use the application's public JPEG route, just like Activity media.
+  // Telegram's fetcher need not access the underlying storage provider.
+  const image = new URL("/api/meta/event-preview", telegramMediaOrigin);
+  image.searchParams.set("slug", slug);
+  image.searchParams.set("language", language);
+  image.searchParams.set("format", "image");
+  image.searchParams.set("channel", "telegram");
+  image.searchParams.set("v", `master-native-v2-${persistedArtwork.version}`);
+  const imageUrl = image.toString();
   const prepared = await savePreparedInlineMessage(
     botToken,
     user.id,

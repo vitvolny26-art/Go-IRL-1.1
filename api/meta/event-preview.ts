@@ -266,6 +266,8 @@ const sendBeautyCardImage = async (
       || length > 5 * 1024 * 1024) return response.status(503).end("beauty_card_unavailable");
     jpeg = new Uint8Array(await media.arrayBuffer());
     if (jpeg.length < 4 || jpeg.length > 5 * 1024 * 1024 || jpeg[0] !== 0xff || jpeg[1] !== 0xd8) return response.status(503).end("beauty_card_unavailable");
+  } else if (telegramArtwork) {
+    return response.status(503).end("beauty_card_unavailable");
   } else {
     jpeg = await renderTelegramBeautyShareCardJpeg(card);
   }

@@ -228,6 +228,7 @@ export function CardShareAction({
   const [telegramFallback, setTelegramFallback] = useState(false);
   const [preparingTelegram, setPreparingTelegram] = useState(false);
   const [telegramArtworkState, setTelegramArtworkState] = useState<"loading" | "ready" | "error">("loading");
+  const telegramShareInFlight = useRef(false);
   const rootRef = useRef<HTMLSpanElement>(null);
   const activityId = useMemo(() => activityIdFromInviteUrl(url), [url]);
   const joinedIds = useAppStore((state) => state.joinedIds);
@@ -479,17 +480,20 @@ export function CardShareAction({
         const result = await onTelegramShare();
         if (result === "shared" || result === "cancelled") return;
       } else if (canPrepareBeautyTelegramShare(url)) {
+        if (telegramShareInFlight.current) return;
+        telegramShareInFlight.current = true;
         setPreparingTelegram(true);
         try {
           const result = await sharePreparedTelegramBeauty(url, selectedDate || date, language);
-          if (result === "shared") return;
-          // No second send on cancellation. Offer an explicit JPEG fallback.
+          if (result === "shared" || result === "cancelled") return;
+          // Offer an explicit JPEG fallback only if native sharing could not open.
           // Unsupported clients and unauthenticated web cannot send inline photos.
           // Keep the actual JPEG available rather than silently sending only a URL.
           setTelegramArtworkState("loading");
           setTelegramFallback(true);
           return;
         } finally {
+          telegramShareInFlight.current = false;
           setPreparingTelegram(false);
         }
       }
@@ -698,6 +702,8 @@ export function CardShareAction({
         type="button"
         aria-label={label}
         aria-expanded={open}
+        aria-busy={preparingTelegram}
+        disabled={preparingTelegram}
         onClick={(event) => {
           event.preventDefault();
           event.stopPropagation();
@@ -760,10 +766,10 @@ export function CardShareAction({
           ) : null}
         </span>
       ) : null}
-      {typeof document !== "undefined" && (preparingTelegram || telegramFallback) ? createPortal(
+      {typeof document !== "undefined" && telegramFallback ? createPortal(
         <div className="whatsapp-share-prepared-backdrop telegram-share-prepared-backdrop" role="presentation">
           <section className="whatsapp-share-prepared" role="dialog" aria-modal="true" aria-label="Telegram">
-            {preparingTelegram ? <strong>{whatsappCopy.preparing}</strong> : <>
+            <>
               <strong>Telegram · {telegramArtworkState === "ready" ? whatsappCopy.title : telegramArtworkState === "loading" ? whatsappCopy.preparing : whatsappCopy.failed}</strong>
               <img src={telegramArtworkUrl()} alt={title} onLoad={() => setTelegramArtworkState("ready")} onError={() => setTelegramArtworkState("error")} />
               <button className="whatsapp-share-send" type="button" disabled={telegramArtworkState !== "ready"} onClick={() => {
@@ -782,7 +788,7 @@ export function CardShareAction({
                 openExternalShareTarget(downloadUrl);
               }}>{whatsappCopy.download}</button>
               <button className="whatsapp-share-close" type="button" onClick={() => setTelegramFallback(false)}>{whatsappCopy.close}</button>
-            </>}
+            </>
           </section>
         </div>, document.body,
       ) : null}

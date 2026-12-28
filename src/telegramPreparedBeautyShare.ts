@@ -45,8 +45,14 @@ export async function sharePreparedTelegramBeauty(
         window.clearTimeout(timeout);
         resolve(result);
       };
-      const timeout = window.setTimeout(() => finish("unavailable"), 20_000);
-      webApp.shareMessage?.(preparedMessageId, (success) => finish(success ? "shared" : "cancelled"));
+      // A native picker may remain open while the user selects recipients.
+      // Never launch a second share flow just because that picker is still open.
+      const timeout = window.setTimeout(() => finish("cancelled"), 120_000);
+      try {
+        webApp.shareMessage?.(preparedMessageId, (success) => finish(success ? "shared" : "cancelled"));
+      } catch {
+        finish("unavailable");
+      }
     });
   } catch {
     return "unavailable";

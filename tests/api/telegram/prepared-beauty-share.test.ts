@@ -64,9 +64,11 @@ describe("consolidated prepared Telegram share route", () => {
     expect(source).toContain('contentType !== "image/jpeg"');
     expect(source).toContain("contentLength > beautyArtworkMaxBytes");
     expect(source).toContain('return json(response, 409, { error: "beauty_card_not_ready" })');
-    expect(source).toContain("const imageUrl = persistedArtwork.imageUrl");
-    expect(source).not.toContain('new URL("/api/meta/event-preview"');
-    expect(source).not.toContain('image.searchParams.set("format", "image")');
+    expect(source).toContain('new URL("/api/meta/event-preview", telegramMediaOrigin)');
+    expect(source).toContain('image.searchParams.set("format", "image")');
+    expect(source).toContain('image.searchParams.set("channel", "telegram")');
+    expect(source).toContain('master-native-v2-${persistedArtwork.version}');
+    expect(source).toContain("const imageUrl = image.toString()");
     expect(source).not.toContain('persistedImageUrl || image.toString()');
     expect(source).toContain("buildTelegramBeautyCard(card, imageUrl)");
     expect(source).not.toContain("buildSocialAttributionUrl");
