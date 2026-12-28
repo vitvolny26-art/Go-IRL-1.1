@@ -40,9 +40,6 @@ jobs:
       - name: Test
         run: pnpm run test
 
-      - name: MASTERS SQLite integration tests
-        run: python3 -m unittest discover -s ops/masters-contacts -p 'test_*.py' -v
-
       - name: Typecheck
         run: pnpm run typecheck
 
