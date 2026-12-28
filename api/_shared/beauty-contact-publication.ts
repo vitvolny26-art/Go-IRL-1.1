@@ -1,10 +1,10 @@
 import { sanitizePublishedBeautyContacts, type PublishedBeautyContact } from "../../src/beauty/beautyPublishedContacts.js";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export type ContactOwner = Readonly<{ userKey: string }>;
+export type ContactOwner = Readonly<{ userKey: string; token?: string }>;
 export type ContactPublicationDependencies = {
   authenticate: (request: Request) => Promise<ContactOwner | null>;
-  isCurrentOwner: (profileId: string, userKey: string) => Promise<boolean>;
+  isCurrentOwner: (profileId: string, owner: ContactOwner) => Promise<boolean>;
   replacePublished: (profileId: string, contacts: readonly PublishedBeautyContact[]) => Promise<void>;
   readPublished: (profileId: string) => Promise<readonly PublishedBeautyContact[]>;
 };
@@ -25,7 +25,7 @@ export async function handleBeautyContactPublication(request: Request, dependenc
   try {
     const owner = await dependencies.authenticate(request);
     if (!owner?.userKey) return respond(401, { error: "unauthorized" });
-    if (!await dependencies.isCurrentOwner(profileId, owner.userKey)) return respond(403, { error: "forbidden" });
+    if (!await dependencies.isCurrentOwner(profileId, owner)) return respond(403, { error: "forbidden" });
     const raw = await request.text();
     if (raw.length > 4096) return respond(413, { error: "payload_too_large" });
     let parsed: unknown;
