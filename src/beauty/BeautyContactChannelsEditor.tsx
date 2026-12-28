@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { beautyContactLink, type BeautyContactChannel, type BeautyMasterContacts } from "./beautyMasterContacts";
+import { beautyContactLink, type BeautyMasterContacts } from "./beautyMasterContacts";
 
-const channels: readonly BeautyContactChannel[] = ["viber", "whatsapp", "telegram", "messenger"];
+const channels = ["viber", "whatsapp", "telegram", "messenger"] as const;
 const labels = { viber: "Viber", whatsapp: "WhatsApp", telegram: "Telegram", messenger: "Messenger" };
 const hints = { viber: "+420...", whatsapp: "+420...", telegram: "@username", messenger: "m.me/..." };
 
