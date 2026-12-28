@@ -4,22 +4,9 @@ import { captureBeautyWorkspaceScope, assertBeautyWorkspaceScope } from "./beaut
 import { beautyWorkspaceSupabase } from "./beautyWorkspaceSupabase";
 import { BeautyContactChannelsEditor } from "./BeautyContactChannelsEditor";
 import { beautyContactPublication, loadBeautyContactDraft, saveBeautyContactDraft } from "./beautyContactDraftStorage";
-import { beautyContactLink, emptyBeautyMasterContacts, type BeautyMasterContacts } from "./beautyMasterContacts";
+import { emptyBeautyMasterContacts, type BeautyMasterContacts } from "./beautyMasterContacts";
 
-/** Keep the existing profile fields intact; publish them alongside new messenger links. */
-function withLegacyContacts(draft: BeautyMasterContacts, contact: string, instagram: string): BeautyMasterContacts {
-  const result = { ...draft };
-  if (!result.phone.value) {
-    const number = contact.match(/\+[1-9](?:[\s().-]*\d){6,14}/)?.[0] ?? "";
-    if (number && beautyContactLink("phone", { value: number, visible: true })) {
-      result.phone = { value: number, visible: true };
-    }
-  }
-  if (!result.instagram.value && beautyContactLink("instagram", { value: instagram, visible: true })) {
-    result.instagram = { value: instagram, visible: true };
-  }
-  return result;
-}
+import { withLegacyContacts } from "./beautyLegacyContactMigration";
 
 /** All professions use the same editor. Missing identity must show a reason, never silently hide fields. */
 export function BeautyWorkspaceContactsPanel({ legacyContact, legacyInstagram }: { legacyContact: string; legacyInstagram: string }) {
