@@ -1,0 +1,143 @@
+// SOCIAL023 isolated PostgreSQL-WASM fixture: real MASTER001 and SOCIAL022 event functions; provider wake is inert.
+// Invoke with PGLITE_MODULE=/absolute/path/to/pglite/dist/index.js node scripts/qa/social023-master001-bridge-local.mjs
+import { fileURLToPath, URL } from 'node:url';
+import process from 'node:process';
+import console from 'node:console';
+const { PGlite } = await import(process.env.PGLITE_MODULE || '@electric-sql/pglite');
+import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+const db=new PGlite(); const root=fileURLToPath(new URL('../../',import.meta.url)); const read=p=>readFileSync(root+p,'utf8');
+const old=read('supabase/migrations/20260830114500_beauty_workspace_owner_transfer.sql');const lifecycle=read('supabase/migrations/20260903120000_grooming018j_beauty_cabinet_lifecycle.sql');const master=read('supabase/migrations/20261227140000_master001_admin_selected_cabinet_handoff.sql');const social=read('supabase/migrations/20261226142000_int009_social_016_master_launch.sql');
+function def(s,name){const a=s.indexOf('create or replace function public.'+name+'(');const b=s.indexOf('\nrevoke all on function public.'+name,a);assert(a>=0&&b>a);return s.slice(a,b);}
+await db.exec(`create role anon;create role authenticated;create role service_role; create table public.app_users(id uuid primary key default gen_random_uuid(),user_key text unique not null,status text not null);create table public.user_roles(user_key text primary key,role text,note text,updated_at timestamptz default now());create table public.user_provider_identities(user_key text,provider text,status text);create table public.beauty_professional_profiles(id uuid primary key default gen_random_uuid(),owner_user_key text not null,management_state text not null,management_updated_at timestamptz,updated_at timestamptz not null default now(),admin_archived_at timestamptz,admin_disabled_at timestamptz);create table public.beauty_share_cards(profile_id uuid,updated_at timestamptz);create table public.audit_log(actor_user_key text,action text,entity_type text,entity_id text,metadata jsonb);create table public.masters002_booking_dispatches(master_id text);create table public.beauty_bookings(profile_id uuid);create table public.beauty_booking_waitlist_entries(profile_id uuid);create table public.beauty_google_calendar_connections(profile_id uuid);create table public.beauty_google_calendar_events(profile_id uuid);create table public.beauty_time_blocks(profile_id uuid);create table public.beauty_visit_feedback(profile_id uuid);create table public.int009_social_016_master_launch_intents(profile_id uuid);create table public.int009_social_008_master_campaigns(profile_id uuid);create table public.beauty_master_onboarding_claims(id uuid,claimed_profile_id uuid,claimed_by_user_key text,claimed_at timestamptz,revoked_at timestamptz);create function public.go_irl_beauty_assert_superadmin(a text) returns void language plpgsql as $$begin if a<>'admin' then raise exception 'not_superadmin';end if;end$$; create function public.go_irl_beauty_workspace_revision(a uuid) returns timestamptz language sql as $$select updated_at from public.beauty_professional_profiles where id=a$$;`);
+await db.exec(old.slice(old.indexOf('create table if not exists public.beauty_workspace_ownership_transfers'),old.indexOf('create or replace function public.go_irl_request_beauty_workspace_owner_transfer')));
+await db.exec(lifecycle.slice(lifecycle.indexOf('alter table public.beauty_workspace_ownership_transfers\n  add column'),lifecycle.indexOf('create index if not exists beauty_workspace_owner_transfer_kind_profile_idx')));
+await db.exec(master.slice(master.indexOf('alter table public.beauty_workspace_ownership_transfers\n  add column'),master.indexOf('alter table public.beauty_professional_profiles add column')));
+for(const name of ['go_irl_master001_handoff_block_reason','go_irl_master001_handoff_revision','go_irl_admin_prepare_master001_handoff','go_irl_claim_beauty_workspace_owner_transfer','go_irl_master001_guard_targeted_handoff','go_irl_admin_revoke_master001_handoff'])await db.exec(def(master,name));
+await db.exec('create trigger master001_guard_targeted_handoff before update of owner_user_key on public.beauty_professional_profiles for each row execute function public.go_irl_master001_guard_targeted_handoff();');await db.exec(def(lifecycle,'go_irl_decide_beauty_workspace_owner_transfer'));
+let a=social.indexOf('create function public.int009_social_016_master_owner_evidence('),b=social.indexOf('\nrevoke all on function public.int009_social_016_master_owner_evidence',a);await db.exec(social.slice(a,b));
+await db.exec(read('supabase/migrations/20261228210000_master001_current_owner_confirmation.sql'));
+await db.exec(read('supabase/migrations/20261229081000_master001_existing_managed_owner_confirmation.sql'));
+await db.exec(`
+alter table public.beauty_professional_profiles add column city_id text default 'olomouc',add column publication_state text default 'published',add column public_location text default 'Olomouc, centrum',add column slug text default 'fixture-master',add column display_name text default 'Fixture Master';
+alter table public.app_users add column language_code text default 'ru';
+alter table public.user_provider_identities add column id uuid default gen_random_uuid(),add column provider_user_id text,add column last_inbound_at timestamptz;
+alter table public.int009_social_008_master_campaigns add column id uuid,add column revoked_at timestamptz,add column ends_at timestamptz;
+create table public.beauty_professional_services(id uuid primary key default gen_random_uuid(),profile_id uuid,specialization text,active boolean default true,archived boolean default false,currency text default 'CZK',price_czk int default 500,service_name_i18n jsonb default '{"cs":"Střih"}',updated_at timestamptz default now());
+create schema storage;create table storage.objects(bucket_id text,name text);
+create table public.int009_social_019_feed_consent_requests(id uuid primary key,profile_id uuid,owner_user_key text,created_by text,feed_sha256 text,caption text,caption_sha256 text,catalog_fingerprint text,consented_at timestamptz,revoked_at timestamptz,terminated_at timestamptz,superseded_at timestamptz,consent_version text default 'meta-social-feed-only-lifetime-v1');
+create function public.int009_social_019_is_current(p_id uuid) returns boolean language sql stable as $$select exists(select 1 from public.int009_social_019_feed_consent_requests r join public.beauty_professional_profiles p on p.id=r.profile_id and p.owner_user_key=r.owner_user_key where r.id=p_id and r.revoked_at is null and r.terminated_at is null and r.superseded_at is null and p.publication_state='published')$$;
+create table public.int009_meta_social_relay(event_id uuid);
+create table public.event_notifications(id uuid primary key default gen_random_uuid(),user_key text,activity_id uuid,kind text,payload jsonb,provider text,delivery_key text unique,status text default 'scheduled',updated_at timestamptz default now(),attempt_count smallint default 0,next_attempt_at timestamptz,leased_at timestamptz,sent_at timestamptz,provider_message_id text,last_error_code text,selected_route_id uuid,routing_outcome text,resolved_at timestamptz,created_at timestamptz default now());
+create table public.communication_routes(id uuid,user_key text,provider_identity_id uuid,channel text,readiness text,consent_state text,health_state text,capabilities text[]);
+create table public.communication_preferences(user_key text,primary_route_id uuid,state text);
+create function public.master001_notifications_enabled() returns boolean language sql stable as $$select true$$;
+create table public.qa_social_wakes(id uuid default gen_random_uuid());
+create function public.int009_social022_wake() returns void language sql as $$insert into public.qa_social_wakes default values$$;
+`);
+const mig21=read('supabase/migrations/20261228225000_social021_promotion_notifications.sql');
+const mig22=read('supabase/migrations/20261228232500_social022_auto_master_intake.sql');
+const migM=read('supabase/migrations/20261229083500_master001_private_confirmation_notifications.sql');
+function one(s,name){const i=s.indexOf('create function public.'+name+'(');const j=s.indexOf('\nrevoke all on function public.'+name,i);assert(i>=0&&j>i);return s.slice(i,j);}
+for(const n of ['int009_social021_telegram_ready','int009_social021_enqueue'])await db.exec(one(mig21,n));
+await db.exec(mig22.slice(mig22.indexOf('create table public.int009_social022_control'),mig22.indexOf('create function public.int009_social022_enabled')));
+for(const n of ['int009_social022_enabled','int009_social022_queue_profile','int009_social022_consent_event','int009_social022_review_source'])await db.exec(one(mig22,n));
+await db.exec("create trigger social022_queue_profile after insert or update of publication_state,management_state,owner_user_key,admin_disabled_at,admin_archived_at on public.beauty_professional_profiles for each row execute function public.int009_social022_queue_profile();create trigger social022_consent_event after update of consented_at,revoked_at,terminated_at,superseded_at on public.int009_social_019_feed_consent_requests for each row execute function public.int009_social022_consent_event();");
+for(const n of ['master001_notice_current','master001_queue_transfer_notice','master001_transfer_notice_trigger'])await db.exec(one(migM,n));
+await db.exec("create trigger master001_transfer_notice after insert or update of state,revoked_at on public.beauty_workspace_ownership_transfers for each row execute function public.master001_transfer_notice_trigger();");
+await db.exec(read('supabase/migrations/20261229091500_social023_master001_automatic_bridge.sql'));
+const q=async(sql,params=[]) => (await db.query(sql,params)).rows;
+const first=async(sql,params=[]) => (await q(sql,params))[0];
+let n=0; const pass=x=>console.log('PASS',++n,x);
+const P='11111111-1111-4111-8111-111111111111',P2='22222222-2222-4222-8222-222222222222',P3='33333333-3333-4333-8333-333333333333',P4='44444444-4444-4444-8444-444444444444',P5='55555555-5555-4555-8555-555555555555',P6='66666666-6666-4666-8666-666666666666',P7='77777777-7777-4777-8777-777777777777',P8='88888888-8888-4888-8888-888888888888',P9='99999999-9999-4999-8999-999999999999',R='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',R2='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',R3='cccccccc-cccc-4ccc-8ccc-cccccccccccc',H='a'.repeat(64),C='b'.repeat(64);
+const users=['admin','owner','owner2','owner3','owner4','owner5','owner6','owner7','owner8','owner9','wrong'];
+for(const u of users){await q("insert into public.app_users(user_key,status) values($1,'active')",[u]);await q("insert into public.user_roles(user_key,role) values($1,$2)",[u,u==='admin'?'superadmin':u==='wrong'?'user':'professional']);if(u!=='admin')await q("insert into public.user_provider_identities(user_key,provider,status) values($1,'google','active')",[u]);}
+await q("insert into public.user_provider_identities(user_key,provider,status,provider_user_id) values('admin','telegram','active','10001'),('wrong','telegram','active','10002')");
+await q("insert into public.communication_routes select gen_random_uuid(),i.user_key,i.id,'telegram','ready','granted','healthy',array['outbound','notification'] from public.user_provider_identities i where i.provider='telegram'");
+await q("insert into public.communication_preferences select user_key,id,'configured' from public.communication_routes");
+for(const [id,owner,city] of [[P,'owner','olomouc'],[P2,'owner2','olomouc'],[P3,'owner3','brno'],[P4,'owner4','olomouc'],[P5,'owner5','olomouc'],[P6,'owner6','olomouc'],[P7,'owner7','olomouc'],[P8,'owner8','olomouc'],[P9,'owner9','olomouc']]){
+ await q("insert into public.beauty_professional_profiles(id,owner_user_key,management_state,city_id,slug) values($1,$2,'master_managed',$3,$2)",[id,owner,city]);
+ await q("insert into public.beauty_professional_services(profile_id,specialization) values($1,'hairdresser')",[id]);
+}
+// Fixture profiles predate the feature: remove only synthetic auto-inserted jobs from setup.
+await q("delete from public.int009_social022_jobs");
+assert.equal((await first("select public.int009_social023_enabled() enabled")).enabled,false);
+assert.equal((await first("select count(*)::int n from public.int009_social022_jobs")).n,0);pass("disabled installation has no backfill");
+await q("update public.int009_social022_control set enabled=true,admin_user_key='admin' where singleton");
+await q("select public.int009_social023_configure(true,'admin')");
+const rev=async id=>(await first('select public.go_irl_master001_handoff_revision($1) as revision',[id])).revision;
+const prepare=async(id,user,token)=>first('select * from public.go_irl_admin_prepare_master001_owner_confirmation($1,$2,$3,$4,$5)',[id,user,await rev(id),token,'admin']);
+const claim=async(t,u)=>first('select * from public.go_irl_claim_beauty_workspace_owner_transfer($1,$2)',[t,u]);
+const decide=async(id)=>first('select * from public.go_irl_decide_beauty_workspace_owner_transfer($1,$2,$3)',[id,'approve','admin']);
+const t1=await prepare(P,'owner','a'.repeat(64));assert.equal(t1.status,'prepared');
+assert.equal((await claim('a'.repeat(64),'owner')).status,'pending_superadmin');
+assert.equal((await first("select count(*)::int n from public.int009_social022_jobs")).n,0);
+const notice=await first("select payload from public.event_notifications where delivery_key=$1",['master001-owner:'+t1.transfer_id+':claimed']);
+assert.equal(notice.payload.master001DecisionEnabled,true);
+assert.match(notice.payload.title.ru,/Fixture Master/);
+assert.match(notice.payload.title.ru,/Кабинеты на проверку: 1 · Посты в очереди: 0/);
+pass("candidate claim alone queues no promotion; Telegram callback flag only for genuine admin notice");
+assert.equal((await first("select public.master001_telegram_decide($1,'approve','10001','77') s",[t1.transfer_id])).s,'invalid');
+await q("update public.event_notifications set status='sent',provider_message_id='77',selected_route_id=(select id from public.communication_routes where user_key='admin') where delivery_key=$1",['master001-owner:'+t1.transfer_id+':claimed']);
+assert.equal((await first("select public.master001_telegram_decide($1,'approve','10002','77') s",[t1.transfer_id])).s,'invalid');
+assert.equal((await first("select public.master001_telegram_decide($1,'approve','10001','78') s",[t1.transfer_id])).s,'invalid');
+pass("unsent receipt, other sender and mismatched message rejected");
+const before=await first("select to_jsonb(p) j from public.beauty_professional_profiles p where id=$1",[P]);
+assert.equal((await first("select public.master001_telegram_decide($1,'approve','10001','77') s",[t1.transfer_id])).s,'approved');
+assert.equal((await first("select public.master001_telegram_decide($1,'approve','10001','77') s",[t1.transfer_id])).s,'approved');
+assert.equal((await first("select public.master001_telegram_decide($1,'reject','10001','77') s",[t1.transfer_id])).s,'not_decidable');
+assert.deepEqual(await first("select to_jsonb(p) j from public.beauty_professional_profiles p where id=$1",[P]),before);
+assert.equal((await first("select count(*)::int n from public.int009_social022_jobs where profile_id=$1 and state='waiting_card'",[P])).n,1);
+pass("exact real approval creates one waiting-card job, no owner/profile mutation; replay safe");
+const t2=await prepare(P2,'owner2','b'.repeat(64));await claim('b'.repeat(64),'owner2');
+await q("insert into public.int009_social022_jobs(profile_id,owner_user_key) values($1,'owner2')",[P2]);
+await decide(t2.transfer_id);
+assert.equal((await first("select count(*)::int n from public.int009_social022_jobs where profile_id=$1",[P2])).n,1);pass("existing publication job reused");
+const t3=await prepare(P3,'owner3','c'.repeat(64));await claim('c'.repeat(64),'owner3');await decide(t3.transfer_id);
+assert.equal((await first("select count(*)::int n from public.int009_social022_jobs where profile_id=$1",[P3])).n,0);pass("other city never enqueued");
+// Existing real owner evidence for other synthetic profiles; no state change on profile.
+for(const [id,u,tok] of [[P4,'owner4','d'],[P5,'owner5','e'],[P6,'owner6','f'],[P7,'owner7','1']]){
+ const t=await prepare(id,u,tok.repeat(64));await claim(tok.repeat(64),u);await decide(t.transfer_id);
+}
+const accept=async(id,profile,owner,asset=true)=>{
+ await q("insert into public.int009_social_019_feed_consent_requests(id,profile_id,owner_user_key,created_by,feed_sha256,caption,caption_sha256,catalog_fingerprint) values($1,$2,$3,'admin',$4,'Fixture caption',$5,$5)",[id,profile,owner,H,C]);
+ if(asset)await q("insert into storage.objects values('activity-share-cards',$1)",['social-consent/'+id+'/'+H+'.jpg']);
+ await q("update public.int009_social_019_feed_consent_requests set consented_at=now() where id=$1",[id]);
+};
+await accept(R,P4,'owner4');
+assert.equal((await first("select state from public.int009_social022_jobs where id=$1",[R])).state,'ready_review');
+assert.equal((await first("select count(*)::int n from public.int009_social022_jobs where profile_id=$1 and state='cancelled' and error_code='manual_exact_consent_adopted'",[P4])).n,1);
+assert.equal((await first("select count(*)::int n from public.int009_social_008_master_campaigns")).n,0);
+pass("exact manually accepted asset adopted, untouched waiting job superseded, no enrollment");
+await q("update public.int009_social022_jobs set state='preparing' where profile_id=$1 and state='waiting_card'",[P5]);await accept(R2,P5,'owner5');
+assert.equal(await first("select state from public.int009_social022_jobs where id=$1",[R2]),undefined);
+assert.equal((await first("select count(*)::int n from public.event_notifications where delivery_key=$1",['social023-conflict:'+R2])).n,1);
+pass("in-flight conflict stays intact and emits one admin warning");
+await accept(R3,P6,'owner6',false);
+assert.equal(await first("select state from public.int009_social022_jobs where id=$1",[R3]),undefined);
+assert.equal((await first("select count(*)::int n from public.event_notifications where delivery_key=$1",['social023-conflict:'+R3])).n,1);pass("missing exact asset fail closed and visible");
+await q("update public.int009_social022_jobs set state='awaiting_owner' where profile_id=$1 and state='waiting_card'",[P7]);
+const auto=(await first("select id from public.int009_social022_jobs where profile_id=$1 and state='awaiting_owner'",[P7])).id;
+await accept(auto,P7,'owner7');
+assert.equal((await first("select state from public.int009_social022_jobs where id=$1",[auto])).state,'ready_review');pass("original automatic consent trigger remains authoritative");
+const t8=await prepare(P8,'owner8','2'.repeat(64));await claim('2'.repeat(64),'owner8');
+await q("update public.event_notifications set status='sent',provider_message_id='88',selected_route_id=(select id from public.communication_routes where user_key='admin') where delivery_key=$1",['master001-owner:'+t8.transfer_id+':claimed']);
+await q("update public.user_roles set role='user' where user_key='admin'");
+assert.equal((await first("select public.master001_telegram_decide($1,'approve','10001','88') s",[t8.transfer_id])).s,'invalid');
+await q("update public.user_roles set role='superadmin' where user_key='admin'");
+assert.equal((await first("select public.master001_telegram_decide($1,'reject','10001','88') s",[t8.transfer_id])).s,'rejected');
+assert.equal((await first("select public.master001_telegram_decide($1,'reject','10001','88') s",[t8.transfer_id])).s,'rejected');
+assert.equal((await first("select count(*)::int n from public.int009_social022_jobs where profile_id=$1",[P8])).n,0);
+pass("role revoked denies; explicit reject and replay never queue promotion");
+const t9=await prepare(P9,'owner9','3'.repeat(64));await claim('3'.repeat(64),'owner9');
+await q("update public.event_notifications set status='sent',provider_message_id='99',selected_route_id=(select id from public.communication_routes where user_key='admin') where delivery_key=$1",['master001-owner:'+t9.transfer_id+':claimed']);
+await q("update public.beauty_workspace_ownership_transfers set created_at=now()-interval '3 days',expires_at=now()-interval '1 second' where id=$1",[t9.transfer_id]);
+assert.equal((await first("select public.master001_telegram_decide($1,'approve','10001','99') s",[t9.transfer_id])).s,'not_decidable');
+assert.equal((await first("select count(*)::int n from public.int009_social022_jobs where profile_id=$1",[P9])).n,0);pass("expired callback cannot create promotion");
+assert.equal((await first("select has_function_privilege('authenticated','public.master001_telegram_decide(uuid,text,text,text)','execute') a,has_function_privilege('anon','public.master001_telegram_decide(uuid,text,text,text)','execute') b,has_function_privilege('service_role','public.master001_telegram_decide(uuid,text,text,text)','execute') c")).a,false);
+assert.equal((await first("select has_function_privilege('anon','public.master001_telegram_decide(uuid,text,text,text)','execute') ok")).ok,false);
+assert.equal((await first("select has_function_privilege('service_role','public.master001_telegram_decide(uuid,text,text,text)','execute') ok")).ok,true);
+pass("callback RPC service-role only");
+await q("select public.int009_social023_configure(false,'admin')");
+assert.equal((await first("select public.master001_telegram_decide($1,'approve','10001','77') s",[t1.transfer_id])).s,'invalid');pass("rollback gate blocks callback");
+console.log('PASS',n,'checks');await db.close();

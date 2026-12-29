@@ -16,6 +16,16 @@ const postEventButtons: Record<UserLanguage, { openEvent: string; openApp: strin
 export const buildEventNotificationTelegramReplyMarkup = (delivery: EventNotificationDelivery, openUrl: string) => {
   if (delivery.kind === "activity.organizer_join_alert") return { inline_keyboard: [] };
   if (delivery.kind === "services.master001_owner_confirmation") {
+    const requestId = delivery.payload.ownerRequestId;
+    if (delivery.payload.master001DecisionEnabled === true && typeof requestId === "string"
+      && /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(requestId)
+      && delivery.payload.openPath === "/admin?beauty_transfer=" + requestId) {
+      const decisions = {
+        ru:["Подтвердить кабинет","Отклонить"],uk:["Підтвердити кабінет","Відхилити"],cs:["Potvrdit kabinet","Odmítnout"],
+        en:["Confirm workspace","Decline"],pl:["Potwierdź gabinet","Odrzuć"],sk:["Potvrdiť kabinet","Odmietnuť"],
+      }[delivery.language];
+      return {inline_keyboard:[[{text:decisions[0],callback_data:"m1:a:"+requestId},{text:decisions[1],callback_data:"m1:r:"+requestId}],[{text:"Admin",url:openUrl}]]};
+    }
     const claim = delivery.payload.openPath?.startsWith("/beauty/claim?owner_request=");
     const action = claim ? {ru:"Подтвердить кабинет",uk:"Підтвердити кабінет",cs:"Potvrdit kabinet",en:"Confirm workspace",pl:"Potwierdź gabinet",sk:"Potvrdiť kabinet"}[delivery.language]
       : delivery.payload.openPath?.startsWith("/admin") ? "Admin" : postEventButtons[delivery.language].openApp;
