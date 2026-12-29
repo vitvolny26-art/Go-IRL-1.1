@@ -1,4 +1,5 @@
 import { strict as assert } from "node:assert";
+import { it } from "vitest";
 import { canReconcile, deletionEvidence, exactTargetCasUrl } from "./city-posters-mtproto-consumer-core.ts";
 
 const target = {
@@ -7,19 +8,19 @@ const target = {
   last_error: "terminal_telegram_delete:telegram_deleteMessage_failed:Bad Request: message can't be deleted",
 };
 
-Deno.test("initially absent is ambiguous, never reconciled", () => {
+it("initially absent is ambiguous, never reconciled", () => {
   const evidence = deletionEvidence(false, false, false);
   assert.equal(evidence, "initially_absent");
   assert.equal(canReconcile(evidence), false);
 });
 
-Deno.test("confirmed deletion requires observed present, acknowledged delete, absent readback", () => {
+it("confirmed deletion requires observed present, acknowledged delete, absent readback", () => {
   assert.equal(canReconcile(deletionEvidence(true, false, true)), true);
   assert.equal(canReconcile(deletionEvidence(true, true, true)), false);
   assert.equal(canReconcile(deletionEvidence(true, false, false)), false);
 });
 
-Deno.test("exact target CAS retains event, message, original error and open ledger", () => {
+it("exact target CAS retains event, message, original error and open ledger", () => {
   const url = exactTargetCasUrl("https://example.supabase.co", target);
   assert.equal(url.pathname, "/rest/v1/city_posters_telegram_publications");
   assert.equal(url.searchParams.get("event_id"), `eq.${target.event_id}`);
@@ -29,7 +30,7 @@ Deno.test("exact target CAS retains event, message, original error and open ledg
   assert.equal(url.searchParams.size, 4);
 });
 
-Deno.test("invalid CAS targets fail closed", () => {
+it("invalid CAS targets fail closed", () => {
   assert.throws(() => exactTargetCasUrl("https://example.supabase.co", {...target, event_id:"bad"}));
   assert.throws(() => exactTargetCasUrl("https://example.supabase.co", {...target, telegram_message_id:0}));
   assert.throws(() => exactTargetCasUrl("https://example.supabase.co", {...target, last_error:"pending"}));
