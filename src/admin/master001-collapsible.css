@@ -10,3 +10,14 @@
 .master001-cabinet-details details {margin-top:.75rem;}
 .master001-directory input,.master001-directory select {width:100%;min-width:0;box-sizing:border-box;}
 @media (max-width:480px){.master001-cabinet-details dl{grid-template-columns:1fr;}.master001-cabinet-details dd{margin-bottom:.3rem;}}
+
+.master001-crm-review {min-width:0;overflow-wrap:anywhere;}
+.master001-crm-review select {width:100%; min-width:0; box-sizing:border-box;}
+.master001-crm-review .master001-cabinet-details dl {display:block;}
+.master001-crm-field {display:grid;grid-template-columns:minmax(90px,1fr) minmax(0,2fr);gap:.4rem;padding:.3rem 0;}
+.master001-crm-field dd {white-space:pre-wrap;}
+.master001-crm-services {display:grid;gap:.45rem;padding-left:0;list-style:none;}
+.master001-crm-services li {display:flex;flex-wrap:wrap;justify-content:space-between;gap:.25rem .75rem;}
+.master001-request-id {overflow-wrap:anywhere;font-size:.85em;}
+@media (max-width:480px){.master001-crm-field{grid-template-columns:1fr;gap:.1rem;}}
+.master001-legacy-requests > summary {cursor:pointer;padding:12px 18px;font-size:.95em;}

@@ -1,3 +1,4 @@
+import { master001CrmRequestIdPattern } from "../admin/master001CrmReviewContract";
 // Fixed private Mini App navigation intents. These are not credentials; server ownership and role checks remain mandatory.
 const uuid = '[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}';
 const adminPath = new RegExp('^/admin\\?beauty_transfer=(' + uuid + ')$');
@@ -6,12 +7,15 @@ export function masterTelegramStartForPath(path: string | undefined) {
   // Owner handoff requires current Google OAuth proof; preserve its browser URL.
   if (path === '/admin') return 'm1-admin';
   if (path === '/beauty/workspace') return 'm1-workspace';
+  const crm = /^\/admin\?master_intake=(GOIRL-[A-F0-9-]+)$/.exec(path || '');
+  if (crm && master001CrmRequestIdPattern.test(crm[1])) return 'm1-review-' + crm[1];
   const admin = adminPath.exec(path || '');
   return admin ? 'm1-admin-' + admin[1] : null;
 }
 export function masterTelegramPathForStart(start: string | undefined, hasTelegramInitData: boolean) {
   if (!hasTelegramInitData) return null;
   if (start === 'm1-admin') return '/admin?section=masters';
+  if (start?.startsWith('m1-review-') && master001CrmRequestIdPattern.test(start.slice(10))) return '/admin?master_intake=' + start.slice(10);
   if (start === 'm1-workspace') return '/beauty/workspace';
   const admin = adminStart.exec(start || '');
   return admin ? '/admin?beauty_transfer=' + admin[1] : null;
