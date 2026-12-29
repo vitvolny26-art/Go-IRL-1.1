@@ -68,6 +68,10 @@ async function handleInstagramPublisherReadiness(request: Request) {
 export async function handleAdminSession(request: Request) {
   const probe = new URL(request.url).searchParams.get("probe");
   if (probe === OFFERS_PROBE) return handleOffers(request);
+  if (probe === "master-intake-v2") {
+    const { handleMasterIntakeGateway } = await import("../_shared/master-intake-gateway.js");
+    return handleMasterIntakeGateway(request);
+  }
   if (probe === "meta-omnichannel-pilot") {
     if (request.method !== "GET" && request.method !== "POST") return json(405,{error:"method_not_allowed"});
     const auth = await authorizeAdminRequest(request, productionAdminAuthorizationDependencies());
