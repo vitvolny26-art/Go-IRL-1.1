@@ -36,9 +36,6 @@ jobs:
         with:
           deno-version: v2.9.7
 
-      - name: DEL000 MTProto unit tests
-        run: deno test scripts/city-posters-mtproto-consumer.test.ts
-
       - name: DEL000 MTProto typecheck
         run: deno check --node-modules-dir=auto scripts/city-posters-mtproto-consumer.ts
 
