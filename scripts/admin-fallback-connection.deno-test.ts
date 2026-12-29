@@ -1,0 +1,9 @@
+import {validateConnection,validateWorkerToken} from "./admin-fallback-connection.ts";
+const eq=(a:unknown,b:unknown)=>{if(a!==b)throw Error("mismatch")};
+const rejects=(f:()=>unknown)=>{let ok=false;try{f()}catch{ok=true}if(!ok)throw Error("expected rejection")};
+const jwt=(c:Record<string,string>)=>"header."+btoa(JSON.stringify(c)).replace(/=/g,"").replace(/\+/g,"-").replace(/\//g,"_")+".signature";
+const prod="https://tygfsvjkznypilfyyvdc.supabase.co",test="https://fgajrdwtpvmhgnxhwjqs.supabase.co";
+Deno.test("exact test and production origins only",()=>{eq(validateConnection("test",test,"sb_publishable_fixtures").base,test);eq(validateConnection("production",prod+"/",jwt({role:"anon"})).base,prod)});
+Deno.test("mismatched project, malicious hostname, credentials, port, paths and protocols blocked",()=>{for(const u of [prod,"https://evil.test","https://fgajrdwtpvmhgnxhwjqs.supabase.co.evil.test","http://fgajrdwtpvmhgnxhwjqs.supabase.co",test+":8443",test+"/bad",test+"?evil=1",test+"#evil","https://user@fgajrdwtpvmhgnxhwjqs.supabase.co"])rejects(()=>validateConnection("test",u,"sb_publishable_test"));rejects(()=>validateConnection("typo",test,"sb_publishable_test"))});
+Deno.test("privileged or malformed public API keys blocked",()=>{for(const k of ["sb_secret_test",jwt({role:"service_role"}),jwt({role:"authenticated"}),"bogus"])rejects(()=>validateConnection("test",test,k))});
+Deno.test("worker token bound to exact authenticated account, not service/anonymous token",()=>{const key=jwt({role:"authenticated",sub:"fixture-user"});eq(validateWorkerToken(key,"fixture-user"),key);for(const k of [jwt({role:"service_role",sub:"fixture-user"}),jwt({role:"anon",sub:"fixture-user"}),jwt({role:"authenticated",sub:"other"}),"invalid"])rejects(()=>validateWorkerToken(k,"fixture-user"))});
