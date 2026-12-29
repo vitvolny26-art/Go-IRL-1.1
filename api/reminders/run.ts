@@ -270,6 +270,43 @@ export async function handleReminderRun(request: Request) {
       return json(200,await (mode==="meta-master-compact-preview"?productionCompactPreview(db,body):mode==="meta-master-compact-release"?productionCompactRelease(db,body):productionCompactAdvance(db,body)));
     } catch {return json(409,{error:"compact_blocked"});}
   }
+  if (mode === "meta-maintenance-only") {
+    if (!isReminderWorkerAuthorized(request)) return json(401, { error: "unauthorized" });
+    if (readEnv("VERCEL_ENV") !== "production" || readEnv("META_PILOT_EXPIRY_ENABLED") !== "true") {
+      return json(503, { error: "meta_maintenance_disabled" });
+    }
+    if (request.method === "HEAD") return new Response(null, { status: 204, headers: {
+      "X-Go-Irl-Meta-Maintenance-Version": "1", "Cache-Control": "no-store"
+    } });
+    if (request.method !== "POST") return new Response(null, { status: 405, headers: { Allow: "HEAD, POST" } });
+    let failed = false;
+    let metaPending: unknown;
+    let metaSocialRelay: unknown;
+    try {
+      const { runProductionMetaPending } = await import("../_shared/meta-omnichannel-pending.js");
+      metaPending = await runProductionMetaPending();
+    } catch {
+      failed = true;
+      metaPending = { error: "meta_pending_failed" };
+      console.warn("meta_pending_worker_failed");
+    }
+    try {
+      const { runProductionMetaSocialRelay } = await import("../_shared/meta-social-relay.js");
+      const relay = await runProductionMetaSocialRelay();
+      metaSocialRelay = relay;
+      if (("generic" in relay && relay.generic === "migration_pending") ||
+          ("masterLaunch" in relay && relay.masterLaunch !== null &&
+           typeof relay.masterLaunch === "object" && "status" in relay.masterLaunch &&
+           (relay.masterLaunch.status === "deferred" || relay.masterLaunch.status === "migration_pending"))) {
+        failed = true;
+      }
+    } catch {
+      failed = true;
+      metaSocialRelay = { error: "meta_social_relay_failed" };
+      console.warn("meta_social_relay_worker_failed");
+    }
+    return json(failed ? 503 : 200, { metaPending, metaSocialRelay });
+  }
   if (mode === "meta-social-relay") {
     // Do not fall through to the broad reminder/notification worker, even on
     // malformed input or provider failure. This mode can only advance an exact
