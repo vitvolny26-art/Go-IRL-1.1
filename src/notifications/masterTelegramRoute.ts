@@ -1,4 +1,4 @@
-import { master001CrmRequestIdPattern } from "../admin/master001CrmReviewContract";
+import { master001CrmRequestIdPattern } from "../admin/master001CrmReviewContract.js";
 // Fixed private Mini App navigation intents. These are not credentials; server ownership and role checks remain mandatory.
 const uuid = '[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}';
 const adminPath = new RegExp('^/admin\\?beauty_transfer=(' + uuid + ')$');
