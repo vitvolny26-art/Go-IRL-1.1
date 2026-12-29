@@ -39,7 +39,8 @@ export function BeautyOwnerTransferPanel() {
       const code = cause instanceof Error ? cause.message : "";
       setError(code === "owner_changed" ? "Владелец кабинета уже изменился. Обновите список."
         : code === "profile_conflict" ? "Кандидат уже владеет другим кабинетом."
-          : code === "private_activity_exists" ? "Кабинет получил записи или личную интеграцию. Передача остановлена." : code === "role_conflict" ? "Роль кандидата несовместима с ролью мастера."
+          : code === "feed_retention_required" ? "Получатель должен отдельно подтвердить сохранение уже опубликованных постов."
+          : code === "private_activity_exists" ? "Кабинет получил записи, личную интеграцию или незавершённую рекламную кампанию. Передача остановлена." : code === "role_conflict" ? "Роль кандидата несовместима с ролью мастера."
             : code === "candidate_unavailable" ? "Кандидат больше не активен."
               : "Решение не применено. Обновите состояние и повторите.");
     } finally { setBusyId(""); }

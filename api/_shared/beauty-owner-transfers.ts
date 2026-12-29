@@ -68,7 +68,7 @@ export async function decideBeautyOwnerTransfer(
   }).single<DecisionRow>();
   if (result.error) {
     const reason=result.error.message||"";
-    const blocked = reason.includes("master001_handoff_privacy_conflict") ? "private_activity_exists" : reason.includes("master001_handoff_conflict") ? "owner_changed" : reason.includes("master001_handoff_candidate_unavailable") ? "candidate_unavailable" : null;
+    const blocked = reason.includes("master001_handoff_feed_consent_required") ? "feed_retention_required" : reason.includes("master001_handoff_privacy_conflict") ? "private_activity_exists" : reason.includes("master001_handoff_conflict") ? "owner_changed" : reason.includes("master001_handoff_candidate_unavailable") ? "candidate_unavailable" : null;
     if (blocked) return {status:409,payload:{beautyOwnerTransferDecision:{status:blocked,profileId:null,previousOwnerUserKey:null,currentOwnerUserKey:null}}};
     throw result.error;
   }
