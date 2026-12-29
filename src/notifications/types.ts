@@ -20,6 +20,7 @@ export type EventNotificationPayload = {
   counterpartName?: string; organizerUserKey?: string; organizerName?: string; sourceEventId?: string; feedbackId?: string;
   postEventStage?: "organizer_initial" | "organizer_reminder1" | "organizer_feedback" | "organizer_cleanup" | "participant_confirmation" | "participant_cleanup";
   eventDate?: string; eventTime?: string; eventTimezone?: string; openPath?: string;
+  ownerRequestId?: string; master001DecisionEnabled?: boolean;
   telegramMessageId?: string;
   deliveryMode?: "private_dm";
   feedbackResponseCount?: number; feedbackRatingCount?: number; feedbackAverageRating?: number | null;

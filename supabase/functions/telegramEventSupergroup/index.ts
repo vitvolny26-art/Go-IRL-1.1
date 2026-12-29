@@ -9,6 +9,7 @@ import {
   sendCommunicationVerificationRequests,
 } from "./communicationVerification.ts";
 import { handlePostEventCallback } from "./postEventCallback.ts";
+import { handleMaster001TelegramDecision } from "./master001TelegramDecision.ts";
 import {
   handleRepeatPublicationCallback,
   sendDueRepeatPublicationPrompts,
@@ -591,6 +592,13 @@ actualServe(async (request) => {
         const supabase = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false } });
         const telegram = <T>(method: string, body: Record<string, unknown> = {}) =>
           telegramApi<T>(botToken, method, body);
+
+        const master001Decision = await handleMaster001TelegramDecision({
+          supabase, telegramApi: telegram, callbackQuery: update.callback_query as never,
+        });
+        if (master001Decision.handled) return new Response(JSON.stringify({ok:true, master001Decision}), {
+          status:200, headers:{"Content-Type":"application/json"},
+        });
 
         const activ020Repeat = await handleActiv020RecurringApprovalCallback({
           supabase, telegramApi: telegram, callbackQuery: update.callback_query as never,
