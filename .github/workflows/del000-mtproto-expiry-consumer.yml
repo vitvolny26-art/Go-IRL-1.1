@@ -1,0 +1,46 @@
+name: DEL000 MTProto Expiry Consumer
+
+on:
+  schedule:
+    - cron: "2 * * * *"
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: Maximum terminal Telegram rows per run
+        required: false
+        default: "10"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: del000-mtproto-expiry-consumer
+  cancel-in-progress: false
+
+jobs:
+  consume:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 10
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
+      TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      DEL000_MTProto_LIMIT: ${{ github.event.inputs.limit || '10' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.7
+      - name: Validate secrets
+        run: |
+          set -euo pipefail
+          : "${SUPABASE_URL:?}"; : "${SUPABASE_SERVICE_ROLE_KEY:?}"
+          : "${TELEGRAM_API_ID:?}"; : "${TELEGRAM_API_HASH:?}"; : "${TELEGRAM_BOT_TOKEN:?}"
+      - name: Run bounded MTProto consumer
+        run: deno run -A --unstable-ffi --node-modules-dir=auto scripts/city-posters-mtproto-consumer.ts
