@@ -97,10 +97,11 @@ Deno.serve(async (request) => {
   try {
     const goIrlToken = readBearerToken(request);
     const transferToken = request.headers.get("x-beauty-transfer-token")?.trim() || "";
-    const body = await request.json().catch(() => null) as { action?: string } | null;
+    const body = await request.json().catch(() => null) as { action?: string; requestId?: unknown } | null;
+    const requestId = typeof body?.requestId === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.requestId) ? body.requestId : null;
     const action = body?.action === "status" ? "status" : "claim";
     if (!goIrlToken) return json({ error: "access_denied" }, 401);
-    if (!/^[A-Za-z0-9_-]{43}$/.test(transferToken)) return json({ error: "invalid_transfer" }, 400);
+    if (requestId ? Boolean(transferToken) : body?.requestId !== undefined || !/^[A-Za-z0-9_-]{43}$/.test(transferToken)) return json({ error: "invalid_transfer" }, 400);
 
     const supabaseUrl = requiredEnv("SUPABASE_URL");
     const serviceRoleKey = requiredEnv("SUPABASE_SERVICE_ROLE_KEY");
@@ -119,17 +120,19 @@ Deno.serve(async (request) => {
     if (userResult.error) throw userResult.error;
     if (!userResult.data || userResult.data.id !== claims.sub || userResult.data.status !== "active") return json({ error: "access_denied" }, 403);
 
-    const tokenHash = await sha256Hex(transferToken);
-    const rpcName = action === "claim" ? "go_irl_claim_beauty_workspace_owner_transfer" : "go_irl_get_beauty_workspace_owner_transfer_status";
-    const rpcArgs = action === "claim"
-      ? { p_token_hash: tokenHash, p_candidate_user_key: claims.go_irl_user_key }
-      : { p_token_hash: tokenHash, p_candidate_user_key: claims.go_irl_user_key };
+    const rpcName = requestId ? "master001_targeted_owner_transfer_action" : action === "claim" ? "go_irl_claim_beauty_workspace_owner_transfer" : "go_irl_get_beauty_workspace_owner_transfer_status";
+    const rpcArgs = requestId ? { p_request_id: requestId, p_candidate_user_key: claims.go_irl_user_key, p_action: action } : { p_token_hash: await sha256Hex(transferToken), p_candidate_user_key: claims.go_irl_user_key };
     const transferResult = await supabase.rpc(rpcName, rpcArgs).single<TransferRpcRow>();
     if (transferResult.error || !transferResult.data) throw transferResult.error || new Error("owner_transfer_rpc_no_row");
     const transfer = transferResult.data;
 
     if (action === "claim" && (transfer.status === "pending_superadmin") && transfer.transfer_id && transfer.profile_id && transfer.current_owner_user_key && transfer.candidate_user_key) {
-      try { await notifySuperadmins(transfer.transfer_id, transfer.profile_id, transfer.current_owner_user_key, transfer.candidate_user_key); }
+      try {
+        const route = await supabase.rpc("master001_notification_owns_transfer", { p_request_id: transfer.transfer_id });
+        // Targeted requests use the durable database trigger, never a second direct message.
+        if (route.error) throw new Error("master001_notification_route_check_failed");
+        if (route.data !== true) await notifySuperadmins(transfer.transfer_id, transfer.profile_id, transfer.current_owner_user_key, transfer.candidate_user_key);
+      }
       catch (error) { console.error("beauty_owner_transfer_notification_failed", error instanceof Error ? error.message : "unknown"); }
     }
 

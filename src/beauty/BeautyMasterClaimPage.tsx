@@ -109,5 +109,6 @@ function BeautyMasterOnboardingClaimPage() {
 
 export function BeautyMasterClaimPage() {
   const ownerTransferToken = new URL(window.location.href).searchParams.get("owner_transfer")?.trim() || "";
-  return ownerTransferToken ? <BeautyWorkspaceOwnerTransferClaimPage /> : <BeautyMasterOnboardingClaimPage />;
+  const ownerRequestId = new URL(window.location.href).searchParams.get("owner_request")?.trim() || "";
+  return ownerTransferToken || ownerRequestId ? <BeautyWorkspaceOwnerTransferClaimPage /> : <BeautyMasterOnboardingClaimPage />;
 }

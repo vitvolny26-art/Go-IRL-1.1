@@ -15,6 +15,13 @@ const postEventButtons: Record<UserLanguage, { openEvent: string; openApp: strin
 
 export const buildEventNotificationTelegramReplyMarkup = (delivery: EventNotificationDelivery, openUrl: string) => {
   if (delivery.kind === "activity.organizer_join_alert") return { inline_keyboard: [] };
+  if (delivery.kind === "services.master001_owner_confirmation") {
+    const claim = delivery.payload.openPath?.startsWith("/beauty/claim?owner_request=");
+    const action = claim ? {ru:"Подтвердить кабинет",uk:"Підтвердити кабінет",cs:"Potvrdit kabinet",en:"Confirm workspace",pl:"Potwierdź gabinet",sk:"Potvrdiť kabinet"}[delivery.language]
+      : delivery.payload.openPath?.startsWith("/admin") ? "Admin" : postEventButtons[delivery.language].openApp;
+    return {inline_keyboard:[[ { text:action,url:openUrl } ]]};
+  }
+
   const copy = postEventButtons[delivery.language];
   const openButton: TelegramInlineButton = { text: delivery.payload.eventId || delivery.activityId ? copy.openEvent : copy.openApp, url: openUrl };
   if (delivery.kind === "post_event.organizer_confirmation") {

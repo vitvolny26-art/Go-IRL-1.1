@@ -7,6 +7,7 @@ import {
   checkBeautyWorkspaceOwnerTransfer,
   claimBeautyWorkspaceOwnerTransfer,
   isBeautyWorkspaceOwnerTransferToken,
+  isMaster001OwnerRequestId,
 } from "./beautyWorkspaceOwnerTransfer";
 import "./beauty-setup.css";
 
@@ -31,14 +32,17 @@ const errorState = (error: unknown): ViewState => {
 export function BeautyWorkspaceOwnerTransferClaimPage() {
   const language = useAppStore((state: { language: Language }) => state.language) as Language;
   const text = copy[language];
-  const token = new URL(window.location.href).searchParams.get("owner_transfer")?.trim() || "";
+  const query = new URL(window.location.href).searchParams;
+  const requestId = query.get("owner_request")?.trim() || "";
+  const manualToken = query.get("owner_transfer")?.trim() || "";
+  const token = requestId && !manualToken && isMaster001OwnerRequestId(requestId) ? requestId : !requestId && isBeautyWorkspaceOwnerTransferToken(manualToken) ? manualToken : "";
   const [state, setState] = useState<ViewState>("checking");
   const [accepted, setAccepted] = useState(false);
 
   useEffect(() => {
     let active = true;
     let timer: number | undefined;
-    if (!isBeautyWorkspaceOwnerTransferToken(token)) {
+    if (!isBeautyWorkspaceOwnerTransferToken(token) && !isMaster001OwnerRequestId(token)) {
       setState("expired");
       return () => { active = false; };
     }

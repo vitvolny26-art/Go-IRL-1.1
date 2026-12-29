@@ -94,7 +94,7 @@ export class EventNotificationDispatcher {
   }
 
   async send(delivery: EventNotificationDelivery): Promise<EventNotificationOutcome> {
-    if ((delivery.kind === "services.promotion_consent_requested" || delivery.kind === "services.promotion_consent_decided") && delivery.provider !== "telegram") return { status: "cancelled", reason: "promotion_consent_requires_telegram" };
+    if ((delivery.kind === "services.promotion_consent_requested" || delivery.kind === "services.promotion_consent_decided" || delivery.kind === "services.master001_owner_confirmation") && delivery.provider !== "telegram") return { status: "cancelled", reason: "promotion_consent_requires_telegram" };
     if (delivery.kind === "activity.coach_interest" && delivery.provider !== "telegram") return { status: "cancelled", reason: "coach_interest_requires_telegram" };
     const messageDelivery = delivery.provider === "telegram" ? await this.postEventDelivery(delivery) : delivery;
     const postEventCleanup = messageDelivery.payload.postEventStage === "organizer_cleanup"
@@ -153,7 +153,7 @@ export class EventNotificationDispatcher {
       payload = await response.json() as ApiPayload;
     }
     const messageId = payload.result?.message_id || payload.messages?.[0]?.id || payload.message_id || payload.recipient_id;
-    if (response.ok && payload.ok && delivery.provider === "telegram" && (delivery.kind === "services.promotion_consent_requested" || delivery.kind === "services.promotion_consent_decided") && !Number.isSafeInteger(payload.result?.message_id)) return {status:"failed", errorCode:"telegram_receipt_missing"};
+    if (response.ok && payload.ok && delivery.provider === "telegram" && (delivery.kind === "services.promotion_consent_requested" || delivery.kind === "services.promotion_consent_decided" || delivery.kind === "services.master001_owner_confirmation") && !Number.isSafeInteger(payload.result?.message_id)) return {status:"failed", errorCode:"telegram_receipt_missing"};
     if (response.ok && (delivery.provider !== "telegram" || payload.ok)) return { status: "sent", ...(messageId ? { providerMessageId: String(messageId) } : {}) };
     const code = `${delivery.provider}_${payload.error?.code || response.status}` + (payload.error?.error_subcode ? `_${payload.error.error_subcode}` : "");
     if (response.status === 429 || response.status >= 500 || payload.error?.is_transient) throw new Error(code);
