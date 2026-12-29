@@ -67,6 +67,15 @@ async function handleInstagramPublisherReadiness(request: Request) {
 
 export async function handleAdminSession(request: Request) {
   const probe = new URL(request.url).searchParams.get("probe");
+  if (probe === "masters-contacts") {
+    try {
+      const { handleBeautyContactPublication } = await import("../_shared/beauty-contact-publication.js");
+      const { productionBeautyContactDependencies } = await import("../_shared/beauty-contact-production.js");
+      return await handleBeautyContactPublication(request, productionBeautyContactDependencies());
+    } catch {
+      return json(503, { error: "contacts_unavailable" });
+    }
+  }
   if (probe === OFFERS_PROBE) return handleOffers(request);
   if (probe === "master-intake-v2") {
     const { handleMasterIntakeGateway } = await import("../_shared/master-intake-gateway.js");
