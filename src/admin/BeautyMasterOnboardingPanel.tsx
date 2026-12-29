@@ -14,6 +14,8 @@ import {
 import { Master001CabinetHandoffPanel } from "./Master001CabinetHandoffPanel";
 import { BeautyOwnerTransferPanel } from "./BeautyOwnerTransferPanel";
 import { requestedBeautyOwnerTransferId } from "./beautyOwnerTransfers";
+import { Master001CrmReviewPanel } from "./Master001CrmReviewPanel";
+import { requestedMaster001CrmReviewId } from "./master001CrmReviewContract";
 import { Master001CabinetPriceDraftPanel } from "./Master001CabinetPriceDraftPanel";
 
 const errorCopy = (error: unknown) => {
@@ -34,7 +36,7 @@ const requestLabel = (request: BeautyMasterRequestSummary) => {
   return [identity, request.profession, request.city, request.status, request.submittedAt].filter(Boolean).join(" · ");
 };
 
-export function BeautyMasterOnboardingPanel() {
+export function BeautyMasterOnboardingPanel({ superadmin = false }: { superadmin?: boolean }) {
   const [requests, setRequests] = useState<BeautyMasterRequestSummary[]>([]);
   const [requestId, setRequestId] = useState("");
   const [approvedJson, setApprovedJson] = useState("");
@@ -105,11 +107,13 @@ export function BeautyMasterOnboardingPanel() {
   const selectedRequest = requests.find((request) => request.requestId === requestId) || null;
 
   return <section className="admin-tab-panel admin-tab-stack">
-    <details name="master001-admin-panel" className="admin-collapsible-section"><summary>Заявка мастера → кабинет</summary>
+    <details name="master001-admin-panel" className="admin-collapsible-section" open={typeof window !== "undefined" && Boolean(requestedMaster001CrmReviewId(window.location.href) || requestedBeautyMasterRequestId() || new URL(window.location.href).searchParams.get("section") === "masters") || undefined}><summary>Заявка мастера → кабинет</summary>
+    {superadmin ? <Master001CrmReviewPanel /> : null}
+    <details className="master001-legacy-requests" open={typeof window !== "undefined" && Boolean(requestedBeautyMasterRequestId()) || undefined}><summary>Заявки прежнего формата</summary>
     <section className="admin-login-card admin-role-invitations admin-master-onboarding">
       <div className="admin-section-heading">
         <div>
-          <h2>Заявка мастера → кабинет</h2>
+          <h2>Архивный формат заявки</h2>
           <p>Выберите активную заявку. Request ID подставляется автоматически; готовый перевод из intake также загрузится автоматически, если он уже есть.</p>
         </div>
         <button type="button" onClick={() => void loadRequests()} disabled={loadingRequests || preparing}>{loadingRequests ? "Загружаем…" : "Обновить заявки"}</button>
@@ -141,6 +145,7 @@ export function BeautyMasterOnboardingPanel() {
       </div> : null}
       {error ? <div className="admin-role-invitation-error">{error}</div> : null}
     </section>
+    </details>
     </details>
     <details name="master001-admin-panel" className="admin-collapsible-section"><summary>Цены кабинета</summary><Master001CabinetPriceDraftPanel /></details>
     <details name="master001-admin-panel" className="admin-collapsible-section"><summary>Кабинеты мастеров</summary><Master001CabinetHandoffPanel /></details>

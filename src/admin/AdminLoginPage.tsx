@@ -230,7 +230,7 @@ function KluciCinemaPublicationCard() {
 export function AdminPanelPage() {
   const [verifiedRole, setVerifiedRole] = useState<VerifiedAdminRole | null>(null);
   const authorized = verifiedRole !== null;
-  const [activeTab, setActiveTab] = useState<AdminTab>(() => typeof window !== "undefined" && (new URL(window.location.href).searchParams.has("beauty_transfer") || new URL(window.location.href).searchParams.get("section") === "masters") ? "masters" : "overview");
+  const [activeTab, setActiveTab] = useState<AdminTab>(() => typeof window !== "undefined" && (new URL(window.location.href).searchParams.has("beauty_transfer") || new URL(window.location.href).searchParams.has("beauty_request") || new URL(window.location.href).searchParams.has("master_intake") || new URL(window.location.href).searchParams.get("section") === "masters") ? "masters" : "overview");
   const [targetRole, setTargetRole] = useState<RoleInvitationTargetRole>("organizer");
   const [invitation, setInvitation] = useState<(CreatedRoleInvitation & { url: string }) | null>(null);
   const [invitationError, setInvitationError] = useState("");
@@ -316,7 +316,7 @@ export function AdminPanelPage() {
         <KluciCinemaPublicationCard />
       </section> : null}
 
-      {authorized && activeTab === "masters" ? <BeautyMasterOnboardingPanel /> : null}
+      {authorized && activeTab === "masters" ? <BeautyMasterOnboardingPanel superadmin={verifiedRole === "superadmin"} /> : null}
 
       {authorized && activeTab === "roles" ? <section className="admin-tab-panel admin-tab-stack">
         <section className="admin-login-card admin-role-invitations">
