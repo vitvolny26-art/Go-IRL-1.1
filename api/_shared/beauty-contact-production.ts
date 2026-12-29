@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { readEnv, requireEnv } from "./env.js";
+import { verifyBeautyContactTrustedSession } from "./beauty-contact-trusted-session.js";
 import type { ContactPublicationDependencies } from "./beauty-contact-publication.js";
 
 /** Only published, sanitized links cross this boundary. Private drafts never leave the browser. */
@@ -14,13 +15,14 @@ export function productionBeautyContactDependencies(): ContactPublicationDepende
       throw new Error("masters_contacts_config_missing");
     }
   };
-  const makeAuthClient = (token?: string) => {
+  const makeAuthClient = (token: string) => {
     const url = readEnv("SUPABASE_URL") || required("VITE_SUPABASE_URL");
     const anon = readEnv("SUPABASE_PUBLISHABLE_KEY") || readEnv("VITE_SUPABASE_PUBLISHABLE_KEY") || required("SUPABASE_ANON_KEY");
     try {
       return createClient(url, anon, {
         auth: { persistSession: false, autoRefreshToken: false },
-        ...(token ? { global: { headers: { authorization: `Bearer ${token}` } } } : {}),
+        accessToken: async () => token,
+        global: { headers: { authorization: `Bearer ${token}` } },
       });
     } catch {
       console.error("masters_contacts_auth_client_init_failed");
@@ -62,9 +64,12 @@ export function productionBeautyContactDependencies(): ContactPublicationDepende
   const identify = async (request: Request) => {
     const token = tokenOf(request);
     if (!token) return null;
-    const { data, error } = await makeAuthClient().auth.getUser(token);
-    if (error || !data.user) return null;
-    return { token, userKey: data.user.id };
+    const identity = verifyBeautyContactTrustedSession(token, required("GO_IRL_JWT_SECRET"));
+    if (!identity) {
+      console.warn("masters_contacts_trusted_session_rejected");
+      return null;
+    }
+    return { token, userKey: identity.userKey };
   };
   const remote = async (method: "GET" | "PUT", profileId: string, contacts?: unknown) => {
     const { storeUrl, storeSecret } = storeConfigFor(method);
@@ -116,9 +121,14 @@ export function productionBeautyContactDependencies(): ContactPublicationDepende
       if (!owner.token || !owner.userKey) return false;
       const client = makeAuthClient(owner.token);
       const { data, error } = await client.rpc("get_my_beauty_profile_v3");
-      if (error) throw new Error("masters_owner_rpc_unavailable");
+      if (error) {
+        console.warn("masters_contacts_owner_rpc_failed");
+        throw new Error("masters_owner_rpc_unavailable");
+      }
       const row = Array.isArray(data) ? data[0] : data;
-      return Boolean(row && row.profile_id === profileId);
+      const authorized = Boolean(row && row.profile_id === profileId);
+      if (!authorized) console.warn("masters_contacts_owner_mismatch");
+      return authorized;
     },
     replacePublished: async (profileId, contacts) => { await remote("PUT", profileId, contacts); },
     readPublished: async profileId => (await remote("GET", profileId)) as never,
