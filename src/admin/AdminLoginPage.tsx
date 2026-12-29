@@ -4,7 +4,7 @@ import { getTrustedAccessToken } from "../authSession";
 import { AdminIntegrationsPanel, countReadyIntegrations } from "./AdminIntegrationsPanel";
 import { AdminUpdatesPanel, getCurrentAdminUpdateSummary } from "./AdminUpdatesPanel";
 import { BeautyMasterOnboardingPanel } from "./BeautyMasterOnboardingPanel";
-import { adminRedirectForAuthorization, verifyCurrentAdminSession } from "./adminSession";
+import { adminRedirectForAuthorization, verifyCurrentAdminSession, verifyCurrentAdminRole, type VerifiedAdminRole } from "./adminSession";
 import {
   buildRoleInvitationUrl,
   getRoleDemotionErrorMessage,
@@ -228,7 +228,8 @@ function KluciCinemaPublicationCard() {
 }
 
 export function AdminPanelPage() {
-  const [authorized, setAuthorized] = useState(false);
+  const [verifiedRole, setVerifiedRole] = useState<VerifiedAdminRole | null>(null);
+  const authorized = verifiedRole !== null;
   const [activeTab, setActiveTab] = useState<AdminTab>(() => typeof window !== "undefined" && (new URL(window.location.href).searchParams.has("beauty_transfer") || new URL(window.location.href).searchParams.get("section") === "masters") ? "masters" : "overview");
   const [targetRole, setTargetRole] = useState<RoleInvitationTargetRole>("organizer");
   const [invitation, setInvitation] = useState<(CreatedRoleInvitation & { url: string }) | null>(null);
@@ -251,10 +252,10 @@ export function AdminPanelPage() {
   useEffect(() => {
     let active = true;
     void (async () => {
-      const allowed = await verifyCurrentAdminSession();
+      const role = await verifyCurrentAdminRole();
       if (!active) return;
-      if (!allowed) { window.location.replace("/admin/access-denied"); return; }
-      setAuthorized(true);
+      if (!role) { window.location.replace("/admin/access-denied"); return; }
+      setVerifiedRole(role);
       await loadAssignments();
     })();
     return () => { active = false; };
@@ -301,7 +302,7 @@ export function AdminPanelPage() {
       <section className="admin-login-card admin-panel-header">
         <div><span className="admin-eyebrow">GO IRL</span><h1>Admin panel</h1></div>
         <div className="admin-panel-header-actions">
-          <span className={authorized ? "admin-status is-ready" : "admin-status"}>{authorized ? "Доступ подтверждён" : "Проверяем доступ…"}</span>
+          <span role="status" className={authorized ? "admin-status is-ready" : "admin-status"}>{verifiedRole ? roleLabels[verifiedRole] : "Проверяем доступ…"}</span>
           {authorized ? <button className="admin-exit-button" type="button" onClick={() => window.location.assign("/")}>Выйти из админки</button> : null}
         </div>
       </section>

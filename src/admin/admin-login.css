@@ -169,10 +169,10 @@
 .admin-bottom-tabs button.is-active { background: rgba(201, 255, 61, 0.12); color: #c9ff3d; }
 
 @media (max-width: 640px) {
-  .admin-panel-header { align-items: flex-start; }
-  .admin-panel-header-actions { display: grid; justify-items: stretch; }
+  .admin-panel-header { align-items: flex-start; flex-wrap: wrap; gap: 12px; }
+  .admin-panel-header-actions { display: flex; flex: 1 1 180px; flex-wrap: wrap; justify-content: flex-start; }
   .admin-panel-header h1 { font-size: 27px; }
-  .admin-status { max-width: 120px; text-align: center; }
+  .admin-status { max-width: 100%; text-align: center; overflow-wrap: anywhere; }
   .admin-overview-grid { grid-template-columns: 1fr; }
   .admin-master-copy-actions { grid-template-columns: 1fr; }
   .admin-metric-card { min-height: 132px; }
