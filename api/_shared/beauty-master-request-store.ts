@@ -6,8 +6,11 @@ export type BeautyMasterRequestRow = {
   profession: string;
   publicName: string;
   city: string;
+  /** @deprecated Compatibility only: always empty, never transmit legacy PII payloads. */
   translatedPayloadJson: string;
+  /** @deprecated Compatibility only: always empty, never transmit legacy PII payloads. */
   normalizedWorkspacePayloadJson: string;
+  zohoLeadId: string;
   translationValidationStatus: string;
 };
 
@@ -33,8 +36,10 @@ export const normalizeBeautyMasterRequest = (value: unknown): BeautyMasterReques
     profession: text(row.profession).trim(),
     publicName: text(row.publicName).trim(),
     city: text(row.city).trim(),
-    translatedPayloadJson: text(row.translatedPayloadJson),
-    normalizedWorkspacePayloadJson: text(row.normalizedWorkspacePayloadJson),
+    // Legacy callers may still require these keys, but never receive stored form payloads.
+    translatedPayloadJson: "",
+    normalizedWorkspacePayloadJson: "",
+    zohoLeadId: /^\d{10,24}$/.test(text(row.zohoLeadId).trim()) ? text(row.zohoLeadId).trim() : "",
     translationValidationStatus: text(row.translationValidationStatus).trim(),
   };
 };
@@ -47,8 +52,7 @@ const requiredColumns = {
   profession: "profession",
   publicName: "public_name",
   city: "city",
-  translatedPayloadJson: "translated_payload_json",
-  normalizedWorkspacePayloadJson: "normalized_workspace_payload_json",
+  zohoLeadId: "zoho_lead_id",
   translationValidationStatus: "translation_validation_status",
 } as const;
 
@@ -59,7 +63,7 @@ export const parseBeautyMasterRequestSheetValues = (values: unknown): BeautyMast
     Object.entries(requiredColumns).map(([field, column]) => [field, headers.indexOf(column)]),
   ) as Record<keyof typeof requiredColumns, number>;
 
-  if (Object.values(indexes).some((index) => index < 0)) {
+  if ([indexes.requestId, indexes.submittedAt, indexes.status, indexes.sourceLanguage, indexes.profession, indexes.publicName, indexes.city, indexes.translationValidationStatus].some((index) => index < 0)) {
     throw new Error("beauty_master_requests_sheet_headers_invalid");
   }
 
@@ -73,8 +77,7 @@ export const parseBeautyMasterRequestSheetValues = (values: unknown): BeautyMast
       profession: row[indexes.profession],
       publicName: row[indexes.publicName],
       city: row[indexes.city],
-      translatedPayloadJson: row[indexes.translatedPayloadJson],
-      normalizedWorkspacePayloadJson: row[indexes.normalizedWorkspacePayloadJson],
+      zohoLeadId: indexes.zohoLeadId < 0 ? "" : row[indexes.zohoLeadId],
       translationValidationStatus: row[indexes.translationValidationStatus],
     }))
     .filter((row): row is BeautyMasterRequestRow => Boolean(row));
