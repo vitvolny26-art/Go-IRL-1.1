@@ -1,14 +1,16 @@
 'use strict';
 // Patch operations for existing lead-form-handler NHGQChuqhjGZD0ND only.
 // Deliberately never applies/publishes itself. Credentials must be bound in n8n, not source.
+const {normalizeMasterProfile}=require('../../api/_shared/master-intake-canonical.cjs');
 const VERSION='4175a2af-d840-405f-ac5b-95f5c3614606';
-const NORMALIZE=`const x=$input.first().json.body;
-const keys=new Set(['request_id','profession','other_profession','name','email','phone','city','services','language','consent_recorded','policy_version']);
+const NORMALIZE=`const normalizeMasterProfile=${normalizeMasterProfile.toString()};
+const x=$input.first().json.body;
+const keys=new Set(['request_id','profession','other_profession','name','email','phone','city','services','contact_channels','public_email','profile_details','availability','booking_mode','language','consent_recorded','policy_version']);
 const clean=(v,min,max)=>typeof v==='string'&&v.trim().length>=min&&v.trim().length<=max?v.trim():null;
 if(!x||typeof x!=='object'||Array.isArray(x)||Object.keys(x).some(k=>!keys.has(k))||!/^GOIRL-[0-9A-F]{8}-[0-9A-F]{4}-4[0-9A-F]{3}-[89AB][0-9A-F]{3}-[0-9A-F]{12}$/.test(x.request_id||'')||!['hairdresser','barber','nails','massage','other'].includes(x.profession)||!['cs','en','uk','ru','pl','sk'].includes(x.language)||x.consent_recorded!==true||!clean(x.policy_version,1,100))throw Error('INVALID_INTAKE');
-const name=clean(x.name,2,150),email=clean(x.email,3,254)?.toLowerCase(),phone=clean(x.phone,5,50),city=clean(x.city,2,100),services=clean(x.services,0,1500),other=x.profession==='other'?clean(x.other_profession,2,100):x.other_profession===''?'':null;
-if(!name||!email||!email.includes('@')||!phone||!city||services===null||other===null)throw Error('INVALID_INTAKE');
-const lead={External_Request_ID:x.request_id,Last_Name:name,Company:'GO IRL Beauty',Designation:x.profession,Email:email,Phone:phone,City:city,Description:JSON.stringify({language:x.language,other_profession:other,services,consent_recorded:true,policy_version:x.policy_version})};
+const name=clean(x.name,2,150),email=clean(x.email,3,254)?.toLowerCase(),city=clean(x.city,2,100),other=x.profession==='other'?clean(x.other_profession,2,100):x.other_profession===''?'':null,profile=normalizeMasterProfile(x);
+if(!name||!email||!email.includes('@')||!city||!profile||other===null)throw Error('INVALID_INTAKE');
+const lead={External_Request_ID:x.request_id,Last_Name:name,Company:'GO IRL Beauty',Designation:x.profession,Email:email,Phone:profile.phone,City:city,Description:JSON.stringify({language:x.language,other_profession:other,profile_details:profile.profile_details,services:profile.services,contact_channels:profile.contact_channels,public_email:profile.public_email,availability:profile.availability,booking_mode:profile.booking_mode,consent_recorded:true,policy_version:x.policy_version})};
 return [{json:{request_id:x.request_id,lead}}];`;
 const CLASSIFY=`const expected=$('Normalize lead').first().json.request_id;
 const result=$input.first().json.body;
