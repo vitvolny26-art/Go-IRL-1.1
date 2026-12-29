@@ -1,7 +1,6 @@
-import { readEnv } from "../_shared/env.js";
-import { createVercelHandler } from "../_shared/vercel-handler.js";
-import { isReminderWorkerAuthorized } from "../_shared/worker-authorization.js";
-import { runProductionMetaExpiry } from "../_shared/meta-omnichannel-expiry.js";
+import { readEnv } from "./env.js";
+import { isReminderWorkerAuthorized } from "./worker-authorization.js";
+import { runProductionMetaExpiry } from "./meta-omnichannel-expiry.js";
 
 const json = (status: number, payload: unknown) => new Response(JSON.stringify(payload), {
   status,
@@ -15,5 +14,3 @@ export async function handleMetaExpiryRun(request: Request) {
   try { return json(200, await runProductionMetaExpiry()); }
   catch (error) { console.error("meta_expiry_worker_failed", error instanceof Error ? error.message : "unknown"); return json(503, { error: "meta_expiry_failed" }); }
 }
-
-export default createVercelHandler(handleMetaExpiryRun);
