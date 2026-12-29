@@ -51,7 +51,7 @@ export function BeautyOwnerTransferPanel() {
     : items;
 
   return <section className="admin-login-card admin-role-invitations admin-beauty-owner-transfers">
-    <div className="admin-section-heading"><div><h2>Передача кабинета мастера</h2><p>Кандидат уже подтвердил Google-аккаунт. Финальную передачу или принятие текущим владельцем подтверждает только superadmin.</p></div><button type="button" disabled={loading} onClick={() => void load()}>{loading ? "Загружаем…" : "Обновить"}</button></div>
+    <div className="admin-section-heading"><div><h2>Передача кабинета мастера</h2><p>Кандидат уже подтвердил Google или Telegram. Финальную передачу или принятие текущим владельцем подтверждает только superadmin.</p></div><button type="button" disabled={loading} onClick={() => void load()}>{loading ? "Загружаем…" : "Обновить"}</button></div>
     {ordered.map((item) => <article className={`admin-role-row${item.transferId === requestedId ? " is-targeted" : ""}`} key={item.transferId}>
       <div><strong>{display(item)}</strong><span>{item.currentOwnerUserKey===item.candidateUserKey ? `Принятие текущим владельцем: ${item.currentOwnerUserKey}` : `${item.currentOwnerUserKey} → ${item.candidateUserKey}`}</span><span>Кандидат: {new Date(item.candidateClaimedAt).toLocaleString()} · до {new Date(item.expiresAt).toLocaleString()}</span></div>
       <div className="admin-master-copy-actions">

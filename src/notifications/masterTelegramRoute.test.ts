@@ -8,6 +8,7 @@ const id = "11111111-1111-4111-8111-111111111111";
 describe("private MASTER001/SOCIAL022 Mini App navigation",()=>{
   it.each([
     ["/admin?beauty_transfer="+id, "m1-admin-"+id, "/admin?beauty_transfer="+id],
+    ["/beauty/claim?owner_request="+id+"&via=telegram", "m1-claim-"+id, "/beauty/claim?owner_request="+id+"&via=telegram"],
     ["/admin", "m1-admin", "/admin?section=masters"],
     ["/beauty/workspace", "m1-workspace", "/beauty/workspace"],
   ])("roundtrips %s into Telegram without trusting the URL",(path,start,target)=>{
@@ -34,6 +35,14 @@ describe("private MASTER001/SOCIAL022 Mini App navigation",()=>{
     const dispatcher=new EventNotificationDispatcher({telegramBotToken:"test",graphVersion:"v23.0",fetchImpl:send});
     await dispatcher.send({id:"fixture",userKey:"owner",kind:"services.promotion_consent_requested",activityId:id,payload:{title:{ru:"Согласие"},openPath:"/beauty/workspace"},attemptCount:1,provider:"telegram",recipientId:"10001",language:"ru",openUrl:"https://go-irl.fun/beauty/workspace"});
     expect(JSON.parse(send.mock.calls[0][1].body).reply_markup.inline_keyboard[0][0].url).toBe("https://t.me/GOirl_bot?startapp=m1-workspace");
+  });
+  it("sends Telegram-bound recipient request as a private Mini App link",async()=>{
+    const send=vi.fn().mockResolvedValue(new Response(JSON.stringify({ok:true,result:{message_id:9}})));
+    const dispatcher=new EventNotificationDispatcher({telegramBotToken:"test",graphVersion:"v23.0",fetchImpl:send});
+    const path="/beauty/claim?owner_request="+id+"&via=telegram";
+    const receipt=await dispatcher.send({id:"fixture",userKey:"owner",kind:"services.master001_owner_confirmation",payload:{title:{ru:"Примите кабинет"},openPath:path,ownerRequestId:id},attemptCount:1,provider:"telegram",recipientId:"10001",language:"ru",openUrl:"https://go-irl.fun"+path});
+    expect(receipt).toEqual({status:"sent",providerMessageId:"9"});
+    expect(JSON.parse(send.mock.calls[0][1].body).reply_markup.inline_keyboard[0][0].url).toBe("https://t.me/GOirl_bot?startapp=m1-claim-"+id);
   });
   it("only reuses a cached verified Telegram session for the same live sender",()=>{
     const cached={source:"trusted-telegram",user:{telegramId:10001}} as TelegramTrustedAuthSession;
