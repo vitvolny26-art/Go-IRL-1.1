@@ -7,6 +7,7 @@ export default [
     ignores: ["**/*.cjs", "project-audit/**",
       "dist/**",
       ".cinema-worker-dist/**",
+      ".reminder-worker-dist/**",
       "node_modules/**",
       "old/**",
       "*.tsbuildinfo",

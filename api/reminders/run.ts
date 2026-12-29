@@ -35,6 +35,8 @@ const json = (status: number, payload: unknown) => new Response(JSON.stringify(p
 });
 
 const publicOrigin = () => {
+  const appOrigin = readEnv("GO_IRL_PUBLIC_ORIGIN");
+  if (appOrigin) return appOrigin.replace(/\/+$/, "");
   const host = readEnv("VERCEL_PROJECT_PRODUCTION_URL") || readEnv("VERCEL_URL");
   return host ? `https://${host.replace(/^https?:\/\//, "")}` : "https://go-irl-1-0.vercel.app";
 };
@@ -164,6 +166,8 @@ export async function handleReminderRun(request: Request) {
     catch { return json(503, { error: "preview_reminder_disabled" }); }
   }
   const mode = new URL(request.url).searchParams.get("mode");
+  // VPS core lane never executes Meta/Stories side effects.
+  const vpsCoreOnly = mode === "vps-reminder-only";
   if (mode === "master001-crm-handoff") {
     const {handleMaster001CrmHandoffWorker}=await import("../_shared/master001-crm-handoff-worker.js");
     return handleMaster001CrmHandoffWorker(request);
@@ -419,14 +423,14 @@ export async function handleReminderRun(request: Request) {
     );
     let metaPending:unknown={disabled:true};
     let metaSocialRelay:unknown={disabled:true};
-    if (readEnv("META_PILOT_EXPIRY_ENABLED")==="true") {
+    if (!vpsCoreOnly && readEnv("META_PILOT_EXPIRY_ENABLED")==="true") {
       try {const {runProductionMetaPending}=await import("../_shared/meta-omnichannel-pending.js");metaPending=await runProductionMetaPending();}
       catch {metaPending={error:"meta_pending_failed"};console.warn("meta_pending_worker_failed");}
       try {const {runProductionMetaSocialRelay}=await import("../_shared/meta-social-relay.js");metaSocialRelay=await runProductionMetaSocialRelay();}
       catch {metaSocialRelay={error:"meta_social_relay_failed"};console.warn("meta_social_relay_worker_failed");}
 
     }
-    return json(200, { reminders: summary, notifications, ...(readEnv("META_PILOT_EXPIRY_ENABLED")==="true" ? {metaPending,metaSocialRelay} : {}) });
+    return json(200, { reminders: summary, notifications, ...(!vpsCoreOnly && readEnv("META_PILOT_EXPIRY_ENABLED")==="true" ? {metaPending,metaSocialRelay} : {}) });
   } catch (error) {
     const code = error instanceof Error ? error.message.slice(0, 100) : "unknown";
     console.error("reminder_worker_failed", {
