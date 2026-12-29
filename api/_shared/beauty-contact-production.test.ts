@@ -23,7 +23,7 @@ vi.mock("@supabase/supabase-js", () => ({
 vi.mock("./env.js", () => ({
   readEnv: (name: string) => name === "SUPABASE_URL" ? "https://synthetic.supabase.invalid" : name === "SUPABASE_PUBLISHABLE_KEY" ? "synthetic-anon" : undefined,
   requireEnv: (name: string) => ({
-    MASTERS_PUBLIC_CONTACTS_STORE_URL: "https://synthetic-store.invalid/contacts",
+    MASTERS_PUBLIC_CONTACTS_STORE_URL: JSON.stringify({ GET: "https://synthetic-store.invalid/get-contacts", PUT: "https://synthetic-store.invalid/put-contacts" }),
     MASTERS_PUBLIC_CONTACTS_STORE_SECRET: "synthetic-test-secret-with-at-least-32-chars",
   } as Record<string, string>)[name],
 }));
@@ -51,12 +51,13 @@ describe("MASTERS synthetic JWT ownership to HTTPS store boundary", () => {
     const deps = productionBeautyContactDependencies();
     expect((await handleBeautyContactPublication(put(), deps)).status).toBe(200);
     expect(state.requests[0].method).toBe("PUT");
-    expect(state.requests[0].url).toBe(`https://synthetic-store.invalid/contacts/${profileId}`);
+    expect(state.requests[0].url).toBe(`https://synthetic-store.invalid/put-contacts/${profileId}`);
     expect(state.requests[0].authorization).toMatch(/^Bearer synthetic-test-secret/);
     const response = await handleBeautyContactPublication(new Request(url()), deps);
     expect(response.status).toBe(200);
     expect((await response.json()).contacts).toEqual(contacts);
     expect(state.requests[1].method).toBe("GET");
+    expect(state.requests[1].url).toBe(`https://synthetic-store.invalid/get-contacts/${profileId}`);
   });
   it("rejects foreign profile before writing", async () => {
     const response = await handleBeautyContactPublication(put(foreignId), productionBeautyContactDependencies());
@@ -72,6 +73,14 @@ describe("MASTERS synthetic JWT ownership to HTTPS store boundary", () => {
     state.identity = { data: { user: null as never }, error: new Error("invalid_jwt") };
     expect((await handleBeautyContactPublication(put(), productionBeautyContactDependencies())).status).toBe(401);
     expect(state.requests).toHaveLength(0);
+  });
+  it("fails closed when the gateway replies 200 without a valid contact snapshot", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: "unauthorized" }), { status: 200 })));
+    expect((await handleBeautyContactPublication(put(), productionBeautyContactDependencies())).status).toBe(503);
+  });
+  it("fails closed when gateway PUT does not read back the requested contacts", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ contacts: [] }), { status: 200 })));
+    expect((await handleBeautyContactPublication(put(), productionBeautyContactDependencies())).status).toBe(503);
   });
   it("fails closed on owner RPC failure", async () => {
     state.rpcError = true;
