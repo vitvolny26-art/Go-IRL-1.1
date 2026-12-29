@@ -170,6 +170,10 @@
       "destination": "/api/admin/session?probe=instagram-publisher-readiness"
     },
     {
+      "source": "/api/masters-contacts",
+      "destination": "/api/admin/session?probe=masters-contacts"
+    },
+    {
       "source": "/api/master-intake",
       "destination": "/api/admin/session?probe=master-intake-v2"
     },
