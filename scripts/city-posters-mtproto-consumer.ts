@@ -1,4 +1,4 @@
-import { buildFallbackQueueUrl, canReconcile, deletionEvidence, deletionReconcileBody, exactTargetCasUrl, isDueFallbackTarget, isExactReconcileReceipt, type FallbackTarget } from "./city-posters-mtproto-consumer-core.ts";
+import { buildFallbackQueueUrl, canReconcile, deletionEvidence, deletionReconcileBody, exactTargetCasUrl, isDueFallbackTarget, isExactReconcileReceipt, exactMessagePresent, fallbackDisposition, isExactDispositionReceipt, isDeleteForbidden, type FallbackReviewReason, type FallbackTarget } from "./city-posters-mtproto-consumer-core.ts";
 import { MemoryStorage } from "jsr:@mtcute/core@0.32.2";
 import { TelegramClient } from "jsr:@mtcute/deno@0.32.2";
 import { resolveCityTelegramChatId, resolveCityTelegramUsername } from "../api/_shared/telegram-city-publication-core.ts";
@@ -14,35 +14,71 @@ const response=await fetch(url,{headers});if(!response.ok)throw new Error(`del00
 const rows=await response.json() as Row[];
 if(!Array.isArray(rows)||rows.length>limit)throw new Error("del000_invalid_queue_response");
 const telegram=new TelegramClient({apiId:integer("TELEGRAM_API_ID"),apiHash:env("TELEGRAM_API_HASH"),storage:new MemoryStorage(),disableUpdates:true});
-let deleted=0,initiallyAbsent=0,present=0,ambiguous=0,failed=0;
+let deleted=0,initiallyAbsent=0,present=0,ambiguous=0,failed=0,review=0,blocked403=0,deferred=0,conflicts=0;
+async function disposition(row:Row,reason:FallbackReviewReason|"retryable"){
+ const now=new Date().toISOString();
+ const body=fallbackDisposition(row,now,reason);
+ const pr=await fetch(exactTargetCasUrl(base,row),{method:"PATCH",headers:{...headers,Prefer:"return=representation"},body:JSON.stringify(body)});
+ if(!pr.ok){failed++;return}
+ const receipt=await pr.json() as unknown;
+ if(!isExactDispositionReceipt(row,receipt,body)){conflicts++;return}
+ if(body.delete_state==="needs_review")review++;else deferred++;
+}
 try{
  await telegram.start({botToken:env("TELEGRAM_BOT_TOKEN")});
  for(const row of rows){
   if(!isDueFallbackTarget(row,new Date().toISOString())){ambiguous++;continue}
-  const expected=resolveCityTelegramChatId(row.city_id),username=resolveCityTelegramUsername(row.city_id);
-  if(!expected||!username||row.telegram_chat_id!==expected){ambiguous++;continue}
+  let reason:FallbackReviewReason|"retryable"|null=null;
+  let stage:"identity"|"read"|"preflight"|"delete"|"readback"|"reconcile"="identity";
   try{
-   const chat=await telegram.getChat(username);if(chat.id!==expected){ambiguous++;continue}
-   const before=(await telegram.getMessages(chat.id,[row.telegram_message_id]))[0]??null;
-   if (!before) { initiallyAbsent++; ambiguous++; continue; }
-   present++;
-   // Recheck the exact open snapshot before attempting external deletion.
-   const patch=exactTargetCasUrl(base,row);
-   const preflight=await fetch(patch,{headers});
-   if(!preflight.ok)throw new Error(`del000_ledger_preflight_failed:${preflight.status}`);
-   const current=await preflight.json() as Row[];
-   if(!Array.isArray(current)||current.length!==1||!isDueFallbackTarget(current[0],new Date().toISOString())||
-      exactTargetCasUrl(base,current[0]).href!==patch.href)throw new Error("del000_ledger_preflight_cas_miss");
-   await telegram.deleteMessagesById(chat.id,[row.telegram_message_id]);
-   const after=(await telegram.getMessages(chat.id,[row.telegram_message_id]))[0]??null;
-   const evidence=deletionEvidence(true,after!==null,true);
-   if(!canReconcile(evidence)){failed++;continue}
-   const now=new Date().toISOString();const pr=await fetch(patch,{method:"PATCH",headers:{...headers,Prefer:"return=representation"},body:JSON.stringify(deletionReconcileBody(now))});
-   if(!pr.ok)throw new Error(`del000_ledger_reconcile_failed:${pr.status}`);
-   const reconciled=await pr.json() as unknown;if(!isExactReconcileReceipt(row,reconciled,now))throw new Error("del000_ledger_cas_miss");
-   deleted++;
-  }catch(error){ambiguous++;console.error(`del000_ambiguous event_id=${row.event_id} reason=${error instanceof Error?error.message.slice(0,180):"unknown"}`)}
+   const expected=resolveCityTelegramChatId(row.city_id),username=resolveCityTelegramUsername(row.city_id);
+   if(!expected||!username||row.telegram_chat_id!==expected){reason="identity_mismatch";}
+   else{
+    const chat=await telegram.getChat(username);
+    if(chat.id!==expected){reason="identity_mismatch";}
+    else{
+     stage="read";
+     const before=exactMessagePresent(await telegram.getMessages(chat.id,[row.telegram_message_id]),row.telegram_message_id);
+     if(!before){initiallyAbsent++;reason="initially_absent";}
+     else{
+      present++;
+      // Recheck the entire open snapshot before attempting external deletion.
+      stage="preflight";
+      const patch=exactTargetCasUrl(base,row);
+      const preflight=await fetch(patch,{headers});
+      if(!preflight.ok)throw new Error("del000_ledger_preflight_failed");
+      const current=await preflight.json() as Row[];
+      if(!Array.isArray(current)||current.length!==1||!isDueFallbackTarget(current[0],new Date().toISOString())||
+         exactTargetCasUrl(base,current[0]).href!==patch.href){conflicts++;continue}
+      stage="delete";
+      await telegram.deleteMessagesById(chat.id,[row.telegram_message_id]);
+      stage="readback";
+      const after=exactMessagePresent(await telegram.getMessages(chat.id,[row.telegram_message_id]),row.telegram_message_id);
+      const evidence=deletionEvidence(true,after,true);
+      if(!canReconcile(evidence)){reason="retryable";}
+      else{
+       stage="reconcile";
+       const now=new Date().toISOString();
+       const pr=await fetch(patch,{method:"PATCH",headers:{...headers,Prefer:"return=representation"},body:JSON.stringify(deletionReconcileBody(now))});
+       if(!pr.ok){failed++;continue}
+       const reconciled=await pr.json() as unknown;
+       if(!isExactReconcileReceipt(row,reconciled,now)){conflicts++;continue}
+       deleted++;
+      }
+     }
+    }
+   }
+  }catch(error){
+   if(stage==="delete"&&isDeleteForbidden(error)){blocked403++;reason="delete_forbidden";}
+   else if(stage==="reconcile"){failed++;continue}
+   else{reason="retryable";}
+  }
+  if(reason!==null){
+   // Never log provider error strings, credentials or message contents.
+   try{await disposition(row,reason)}catch{failed++}
+  }
  }
 }finally{await telegram.destroy()}
-console.log(JSON.stringify({ok:ambiguous===0&&failed===0,limit,checked:rows.length,deleted,initiallyAbsent,present,ambiguous,failed}));
-if(ambiguous>0||failed>0) Deno.exitCode=1;
+const ok=ambiguous===0&&failed===0&&review===0&&deferred===0&&conflicts===0;
+console.log(JSON.stringify({ok,limit,checked:rows.length,deleted,initiallyAbsent,present,ambiguous,failed,review,blocked403,deferred,conflicts}));
+if(!ok) Deno.exitCode=1;

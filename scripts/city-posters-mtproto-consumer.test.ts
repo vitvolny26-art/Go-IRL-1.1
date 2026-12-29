@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { it } from "vitest";
-import { buildFallbackQueueUrl, canReconcile, deletionEvidence, deletionReconcileBody, exactTargetCasUrl, isDueFallbackTarget, isExactReconcileReceipt, type FallbackTarget } from "./city-posters-mtproto-consumer-core.ts";
+import { buildFallbackQueueUrl, canReconcile, deletionEvidence, deletionReconcileBody, exactTargetCasUrl, isDueFallbackTarget, isExactReconcileReceipt, exactMessagePresent, fallbackDisposition, isExactDispositionReceipt, isDeleteForbidden, MAX_FALLBACK_ATTEMPTS, type FallbackTarget } from "./city-posters-mtproto-consumer-core.ts";
 
 const now = "2026-12-29T18:00:00.000Z";
 const target: FallbackTarget = {
@@ -80,4 +80,52 @@ it("reconcile requires exact one-row terminal receipt, CAS miss is not success",
   assert.equal(isExactReconcileReceipt(target,[],now),false);
   assert.equal(isExactReconcileReceipt(target,[receipt,receipt],now),false);
   for (const row of [{...receipt,telegram_chat_id:-1001},{...receipt,telegram_message_id:95},{...receipt,delete_state:"fallback_pending"},{...receipt,mtproto_required:true},{...receipt,publication_fingerprint:"different"},{...receipt,deleted_at:null}]) assert.equal(isExactReconcileReceipt(target,[row],now),false);
+});
+
+it("only exact one-element explicit null is absent; malformed or wrong IDs fail closed", () => {
+  assert.equal(exactMessagePresent([null],94),false);
+  assert.equal(exactMessagePresent([{id:94}],94),true);
+  for(const response of [[],[undefined],[{id:95}],[null,null],null,{},[{id:"94"}]]) assert.throws(()=>exactMessagePresent(response,94));
+});
+
+it("recognizes only the structured Telegram 403 for deletion forbidden", () => {
+  const err=Object.assign(new Error("provider details"),{code:403,text:"MESSAGE_DELETE_FORBIDDEN"});
+  assert.equal(isDeleteForbidden(err),true);
+  for(const other of [new Error("403 MESSAGE_DELETE_FORBIDDEN"),Object.assign(new Error(),{code:400,text:"MESSAGE_DELETE_FORBIDDEN"}),Object.assign(new Error(),{code:403,text:"CHANNEL_PRIVATE"}),null]) assert.equal(isDeleteForbidden(other),false);
+});
+
+it("absent and forbidden move to review without marking deletion; no queue or legacy Edge retry", () => {
+  for(const reason of ["initially_absent","delete_forbidden","identity_mismatch"] as const){
+    const body=fallbackDisposition(target,now,reason);
+    assert.equal(body.delete_state,"needs_review");
+    assert.equal(body.deleted_at,null);
+    assert.equal(body.mtproto_required,false);
+    assert.equal(body.next_delete_at,null);
+    assert.equal(body.last_error,"terminal_telegram_delete:mtproto_"+reason);
+    assert.equal(body.delete_attempts,5);
+    assert.equal(isDueFallbackTarget({...target,...body},now),false);
+    assert.equal(isExactDispositionReceipt(target,[{...target,...body}],body),true);
+  }
+});
+
+it("transient retry has capped backoff then stops at review, never deleted", () => {
+  const first=fallbackDisposition({...target,delete_attempts:0},now,"retryable");
+  assert.equal(first.next_delete_at,"2026-12-29T18:15:00.000Z");
+  assert.equal(first.delete_state,"fallback_pending");
+  assert.equal(first.mtproto_required,true);
+  assert.equal(first.deleted_at,null);
+  assert.equal(isDueFallbackTarget({...target,...first},now),false);
+  assert.equal(isDueFallbackTarget({...target,...first},first.next_delete_at!),true);
+  const last=fallbackDisposition({...target,delete_attempts:MAX_FALLBACK_ATTEMPTS-1},now,"retryable");
+  assert.equal(last.delete_state,"needs_review");
+  assert.equal(last.last_error,"terminal_telegram_delete:mtproto_retry_exhausted");
+  assert.equal(last.deleted_at,null);
+});
+
+it("review CAS receipt rejects stale, duplicate, contradictory, and false-deleted records", () => {
+  const body=fallbackDisposition(target,now,"delete_forbidden");
+  const receipt={...target,...body};
+  for(const response of [[],[receipt,receipt],[{...receipt,telegram_message_id:95}],[{...receipt,publication_fingerprint:"changed"}],[{...receipt,expires_at:now}],[{...receipt,updated_at:target.updated_at}],[{...receipt,deleted_at:now}],[{...receipt,mtproto_required:true}],[{...receipt,delete_attempts:4}],[{...receipt,last_error:"bad"}]]) assert.equal(isExactDispositionReceipt(target,response,body),false);
+  assert.equal(isExactDispositionReceipt(target,[{...receipt,updated_at:"2026-12-29T18:00:00+00:00"}],body),true);
+  assert.throws(()=>fallbackDisposition({...target,expires_at:"2026-12-30T00:00:00.000Z"},now,"delete_forbidden"));
 });
