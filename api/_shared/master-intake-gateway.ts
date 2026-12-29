@@ -1,4 +1,5 @@
 import { readEnv } from "./env.js";
+import { normalizeMasterProfile, type MasterIntakeProfile } from "./master-intake-canonical.cjs";
 
 // MASTER001 M03: one existing function, dedicated probe, closed by default.
 // No Webflow-native submissions. Full intake transits only to the authorized Zoho relay.
@@ -8,8 +9,8 @@ const MAX = 16_384;
 const requestId = /^GOIRL-[0-9A-F]{8}-[0-9A-F]{4}-4[0-9A-F]{3}-[89AB][0-9A-F]{3}-[0-9A-F]{12}$/;
 const professions = new Set(["hairdresser","barber","nails","massage","other"]);
 const languages = new Set(["cs","en","uk","ru","pl","sk"]);
-const keys = new Set(["request_id","profession","other_profession","name","email","phone","city","services","language","consent_recorded","policy_version","challenge"]);
-type Intake = {request_id:string;profession:string;other_profession:string;name:string;email:string;phone:string;city:string;services:string;language:string;consent_recorded:true;policy_version:string};
+const keys = new Set(["request_id","profession","other_profession","name","email","phone","city","services","contact_channels","public_email","profile_details","availability","booking_mode","language","consent_recorded","policy_version","challenge"]);
+type Intake = MasterIntakeProfile & {request_id:string;profession:string;other_profession:string;name:string;email:string;city:string;language:string;consent_recorded:true;policy_version:string};
 type Config = { enabled:boolean; policyVersion:string; challengeSecret:string; relaySecret:string; relayUrl:string; edgeRateLimitVerified:boolean };
 type Dependencies = { config:Config; fetcher:typeof fetch };
 const json = (status:number,body:unknown, cors=false) => new Response(JSON.stringify(body),{status,headers:{
@@ -34,10 +35,10 @@ function normalize(raw:unknown,policyVersion:string):{intake:Intake;challenge:st
   const x=raw as Record<string,unknown>;
   if(Object.keys(x).some(k=>!keys.has(k)))return null;
   if(typeof x.request_id!=="string"||!requestId.test(x.request_id)||typeof x.profession!=="string"||!professions.has(x.profession)||typeof x.language!=="string"||!languages.has(x.language)||x.consent_recorded!==true||x.policy_version!==policyVersion)return null;
-  const name=text(x.name,2,150),email=text(x.email,3,254)?.toLowerCase(),phone=text(x.phone,5,50),city=text(x.city,2,100),services=text(x.services,0,1500),challenge=text(x.challenge,1,2048);
+  const name=text(x.name,2,150),email=text(x.email,3,254)?.toLowerCase(),city=text(x.city,2,100),challenge=text(x.challenge,1,2048),profile=normalizeMasterProfile(x);
   const other=x.profession==="other"?text(x.other_profession,2,100):x.other_profession==null||x.other_profession===""?"":null;
-  if(!name||!email||!/^\S+@[^\s@]+\.[^\s@]+$/.test(email)||email.split("@").length!==2||!phone||!/^[+\d ().-]+$/.test(phone)||phone.replace(/\D/g,"").length<7||!city||services===null||other===null||!challenge)return null;
-  return {intake:{request_id:x.request_id,profession:x.profession,other_profession:other,name,email,phone,city,services,language:x.language,consent_recorded:true,policy_version:policyVersion},challenge};
+  if(!name||!email||!/^\S+@[^\s@]+\.[^\s@]+$/.test(email)||email.split("@").length!==2||!city||!profile||other===null||!challenge)return null;
+  return {intake:{request_id:x.request_id,profession:x.profession,other_profession:other,name,email,city,...profile,language:x.language,consent_recorded:true,policy_version:policyVersion},challenge};
 }
 async function readBounded(request:Request):Promise<unknown>{
   const declared=request.headers.get("content-length");
