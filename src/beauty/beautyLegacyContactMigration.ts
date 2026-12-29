@@ -11,13 +11,5 @@ export function withLegacyContacts(draft: BeautyMasterContacts, contact: string,
   if (!result.instagram.value && beautyContactLink("instagram", { value: instagram, visible: true })) {
     result.instagram = { value: instagram, visible: true };
   }
-  // Old combined contact: "+420...; Viber, WhatsApp, Telegram +380..."
-  const hasAllLabels = ["viber", "whatsapp", "telegram"].every(name => new RegExp(name, "i").test(contact));
-  const sharedNumber = numbers.length > 1 ? numbers[numbers.length - 1] : null;
-  if (hasAllLabels && sharedNumber && beautyContactLink("viber", { value: sharedNumber, visible: true })) {
-    for (const channel of ["viber", "whatsapp", "telegram"] as const) {
-      if (!result[channel].value) result[channel] = { value: sharedNumber, visible: true };
-    }
-  }
   return result;
 }
