@@ -57,6 +57,8 @@ const bytesToBase64Url = (bytes: Uint8Array) => {
 
 export const isBeautyWorkspaceOwnerTransferToken = (value: string) => /^[A-Za-z0-9_-]{43}$/.test(value.trim());
 
+export const isMaster001OwnerRequestId = (value: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value.trim());
+
 export const createBeautyWorkspaceOwnerTransferToken = () => {
   const bytes = new Uint8Array(32);
   crypto.getRandomValues(bytes);
@@ -108,7 +110,8 @@ async function requestCandidateTransferAction(
   token: string,
   action: "claim" | "status",
 ): Promise<CandidatePayload> {
-  if (!isBeautyWorkspaceOwnerTransferToken(token)) throw new Error("beauty_owner_transfer_invalid");
+  const requestId = isMaster001OwnerRequestId(token) ? token : null;
+  if (!requestId && !isBeautyWorkspaceOwnerTransferToken(token)) throw new Error("beauty_owner_transfer_invalid");
   if (!supabaseUrl || !publishableKey) throw new Error("beauty_owner_transfer_env_missing");
 
   const currentSession = getCurrentAuthSession();
@@ -126,9 +129,9 @@ async function requestCandidateTransferAction(
         apikey: publishableKey,
         Authorization: `Bearer ${accessToken}`,
         "Content-Type": "application/json",
-        "x-beauty-transfer-token": token,
+        ...(!requestId ? { "x-beauty-transfer-token": token } : {}),
       },
-      body: JSON.stringify({ action }),
+      body: JSON.stringify({ action, ...(requestId ? { requestId } : {}) }),
     });
   } catch {
     throw new Error("beauty_owner_transfer_unavailable");
