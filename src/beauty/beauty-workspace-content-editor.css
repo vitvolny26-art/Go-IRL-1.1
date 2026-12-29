@@ -57,3 +57,18 @@
 }
 
 .beauty-workspace-field-hint{color:rgba(255,255,255,.54);font-size:.76rem;line-height:1.35}.beauty-shell[data-service-specialization="barber"] .beauty-workspace-content-editor{border-color:rgba(216,183,109,.42);background:linear-gradient(145deg,rgba(32,34,35,.97),rgba(13,14,15,.99))}
+
+/* Messenger fields use a compact two-column layout; visibility toggles must not
+   inherit the full-width text-input rules from the profile editor. */
+.beauty-contact-channel { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px 14px; padding: 10px 0; }
+.beauty-contact-channel > label:first-child { grid-column: 1 / -1; font-weight: 600; }
+.beauty-contact-channel > label:nth-of-type(2) { display: flex; flex-direction: row; align-items: center; gap: 8px; white-space: nowrap; padding-bottom: 12px; }
+.beauty-contact-channel input[type="checkbox"] { width: 18px; height: 18px; min-width: 18px; margin: 0; padding: 0; accent-color: #e5c45e; }
+.beauty-contact-channel small[role="alert"] { grid-column: 1 / -1; color: #ffb2b2; }
+.beauty-public-contact-buttons { display: flex; gap: 9px; flex-wrap: wrap; margin: 16px 0; }
+.beauty-public-contact-buttons a { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 8px 13px; border: 1px solid rgba(222,183,74,.4); border-radius: 12px; color: #f3d87b; background: rgba(222,183,74,.08); text-decoration: none; }
+.beauty-public-contact-buttons a:focus-visible { outline: 2px solid #e5c45e; outline-offset: 3px; }
+@media (max-width: 440px) {
+  .beauty-contact-channel { grid-template-columns: minmax(0, 1fr); }
+  .beauty-contact-channel > label:nth-of-type(2) { padding-bottom: 0; }
+}
