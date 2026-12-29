@@ -20,3 +20,32 @@ test('no applicant name/email/phone/contact channels in response',()=>{const raw
 test('wrong provider identity, no consent or malformed content fail closed',()=>{for(const changed of [{...lead,id:'1064249000000731111'},{...lead,External_Request_ID:'wrong'},{...lead,Description:JSON.stringify({...details,consent_recorded:false})},{...lead,Description:'{}'}])assert.equal(mapVerifiedLead({statusCode:200,body:{data:[changed]}},receipt,normalizeMasterProfile).httpStatus,502);assert.equal(mapVerifiedLead({statusCode:429},receipt,normalizeMasterProfile).httpStatus,502);});
 test('no secret, POST, CRM write, storage or publish in review operations',()=>{const version='12585b78-9919-43f0-b483-8470c52c2259';const fixture={id:'9HaP8c7n6hcKJUIP',versionId:version,activeVersionId:version,active:true,nodes:Array(8).fill({}),connections:{'Require Superadmin':{main:[[{node:'Read Beauty Master Requests'}]]}}};const ops=buildSelectorOperations(fixture);const newNodes=ops.filter(op=>op.type==='addNode');assert.equal(newNodes.filter(op=>op.node.type==='n8n-nodes-base.httpRequest').length,1);assert.equal(newNodes.find(op=>op.node.type==='n8n-nodes-base.httpRequest').node.parameters.method,'GET');assert.ok(newNodes.filter(op=>op.node.type==='n8n-nodes-base.dataTable').every(op=>op.node.parameters.operation==='get'));assert.ok(ops.find(op=>op.type==='setWorkflowSettings').settings.saveDataSuccessExecution==='none');assert.ok(ops.some(op=>op.type==='addConnection'&&op.source==='Require Superadmin'&&op.target==='M06 List requested?'));assert.throws(()=>buildSelectorOperations({...fixture,versionId:'changed'}),/VERSION_DRIFT/);});
 test('notification patch refuses unrelated lifecycle draft; preserves direct Zoho fallback',()=>{const node={name:'Telegram — new verified master application',parameters:{inlineKeyboard:{rows:[{row:{buttons:[{additionalFields:{url:'https://t.me/GOirl_bot?startapp=m1-admin'}}]}},{row:{buttons:[{additionalFields:{url:'https://crm.zoho.eu/original'}}]}}]}}};const w={id:'0YxPaDfo1xhWP7vd',active:true,versionId:'a',activeVersionId:'a',nodes:[node]};const op=lifecycleLinkOperation(w);assert.match(op.parameters.inlineKeyboard.rows[0].row.buttons[0].additionalFields.url,/m1-review-/);assert.equal(op.parameters.inlineKeyboard.rows[1].row.buttons[0].additionalFields.url,'https://crm.zoho.eu/original');assert.throws(()=>lifecycleLinkOperation({...w,versionId:'draft'}),/RECONCILIATION/);});
+
+test('chain actual receipt node into Zoho mapping: never emit found or extra technical fields',()=>{
+  const marked=run(exactCode,[row],{'M06 Validate request ID':{requestId:ID}})[0].json;
+  assert.equal(marked.found,'yes');
+  const output=run(reviewCode,[response],{'M06 Resolve unique receipt':{...marked,internal_only:'not-public'}})[0].json;
+  assert.equal(output.httpStatus,200);
+  assert.equal(output.body.review.requestId,ID);
+  assert.ok(!Object.hasOwn(output.body.review,'found'));
+  assert.ok(!Object.hasOwn(output.body.review,'internal_only'));
+});
+test('M07 matches exact private email only when requested, never returning an email',()=>{
+  const candidate=lead.Email;
+  const exact=run(reviewCode,[response],{'M06 Resolve unique receipt':{...receipt,found:'yes'},'Master Requests Webhook':{body:{candidateEmail:candidate.toUpperCase()}}})[0].json;
+  assert.equal(exact.body.candidateMatch,true);
+  assert.ok(!JSON.stringify(exact).includes(candidate));
+  assert.equal(mapVerifiedLead(response,receipt,normalizeMasterProfile,'wrong@example.com').body.candidateMatch,false);
+  assert.ok(!Object.hasOwn(mapVerifiedLead(response,receipt,normalizeMasterProfile).body,'candidateMatch'));
+});
+test('M07 updates only exact Zoho read and map nodes after live M06 revision',()=>{
+  const {buildM07SelectorOperations}=require('./master001-m06-review.cjs');
+  const version='d4412270-6c6b-4c4a-b63c-8a853848a082';
+  const w={id:'9HaP8c7n6hcKJUIP',active:true,versionId:version,activeVersionId:version,nodes:[
+    {name:'M06 Read Zoho Lead only',parameters:{method:'GET'}},
+    {name:'M06 Map review without contact data',parameters:{jsCode:'review:{requestId:receipt.requestId'}},...Array(17).fill({})
+  ]};
+  const ops=buildM07SelectorOperations(w);assert.equal(ops.length,2);
+  assert.ok(ops.every(o=>o.type==='updateNodeParameters'));
+  assert.throws(()=>buildM07SelectorOperations({...w,versionId:'changed'}),/VERSION_DRIFT/);
+});

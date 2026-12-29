@@ -23,7 +23,7 @@ function verifiedGroups(rows) {
   }
   return result;
 }
-function mapVerifiedLead(response,receipt,normalize) {
+function mapVerifiedLead(response,receipt,normalize,expectedEmail) {
   const invalid=()=>({httpStatus:502,body:{error:'crm_review_unverified'}});
   if(!receipt||response?.statusCode!==200||!Array.isArray(response.body?.data)||response.body.data.length!==1)return invalid();
   const lead=response.body.data[0];
@@ -40,7 +40,8 @@ function mapVerifiedLead(response,receipt,normalize) {
   if(!normalized)return invalid();
   // Only transient profile review fields. Applicant identity, email, phone and messenger contacts stay in Zoho.
   const {profile_details,services,availability,booking_mode}=normalized;
-  return {httpStatus:200,body:{contract:'master001-crm-review-v1',review:{...receipt,profession:lead.Designation,otherProfession:lead.Designation==='other'?details.other_profession.trim():'',city:lead.City.trim(),language:details.language,policyVersion:details.policy_version,profile:profile_details,services,availability,bookingMode:booking_mode}}};
+  const candidateMatch=expectedEmail===undefined?{}:{candidateMatch:typeof expectedEmail==='string'&&typeof lead.Email==='string'&&expectedEmail.trim().toLowerCase()===lead.Email.trim().toLowerCase()&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(expectedEmail.trim())};
+  return {httpStatus:200,body:{contract:'master001-crm-review-v1',...candidateMatch,review:{requestId:receipt.requestId,zohoLeadId:receipt.zohoLeadId,checkedAt:receipt.checkedAt,status:receipt.status,profession:lead.Designation,otherProfession:lead.Designation==='other'?details.other_profession.trim():'',city:lead.City.trim(),language:details.language,policyVersion:details.policy_version,profile:profile_details,services,availability,bookingMode:booking_mode}}};
 }
 const link=(source,target,sourceIndex=0)=>({type:'addConnection',source,target,sourceIndex});
 const remove=(source,target)=>({type:'removeConnection',source,target});
@@ -52,7 +53,7 @@ const bodyMode="={{ $('Master Requests Webhook').first().json.body?.mode || '' }
 const listCode="const groups="+verifiedGroups.toString()+";\nconst requests=groups($input.all().map(i=>i.json)).sort((a,b)=>b.checkedAt.localeCompare(a.checkedAt)).slice(0,100).map(({requestId,checkedAt,status})=>({requestId,checkedAt,status}));\nreturn [{json:{httpStatus:200,body:{contract:'master001-crm-review-v1',requests}}}];";
 const exactCode="const groups="+verifiedGroups.toString()+";\nconst id=$('M06 Validate request ID').first().json.requestId;\nconst matches=groups($input.all().map(i=>i.json)).filter(r=>r.requestId===id);\nreturn [{json:matches.length===1?{...matches[0],found:'yes'}:{found:'no',httpStatus:404,body:{error:'crm_review_not_found'}}}];";
 const validateCode="const requestId=$('Master Requests Webhook').first().json.body?.requestId;\nif(typeof requestId!=='string'||!"+REQUEST.toString()+".test(requestId))throw Error('INVALID_REQUEST_ID');\nreturn [{json:{requestId}}];";
-const reviewCode="const normalize="+normalizeMasterProfile.toString()+";\nconst map="+mapVerifiedLead.toString()+";\nreturn [{json:map($input.first().json,$('M06 Resolve unique receipt').first().json,normalize)}];";
+const reviewCode="const normalize="+normalizeMasterProfile.toString()+";\nconst map="+mapVerifiedLead.toString()+";\nreturn [{json:map($input.first().json,$('M06 Resolve unique receipt').first().json,normalize,$('Master Requests Webhook').first().json?.body?.candidateEmail)}];";
 function buildSelectorOperations(workflow) {
   if(workflow?.id!=='9HaP8c7n6hcKJUIP'||workflow.versionId!==SELECTOR_VERSION||workflow.activeVersionId!==SELECTOR_VERSION||!workflow.active||
      workflow.nodes?.length!==8||workflow.connections?.['Require Superadmin']?.main?.[0]?.[0]?.node!=='Read Beauty Master Requests')throw Error('SELECTOR_VERSION_DRIFT');
@@ -66,7 +67,7 @@ function buildSelectorOperations(workflow) {
     add('M06 Find exact receipt','n8n-nodes-base.dataTable',1.1,{...table,filters:{conditions:[{keyName:'request_id',condition:'eq',keyValue:'={{ $json.requestId }}'}]},returnAll:false,limit:20},[760,-120]),
     code('M06 Resolve unique receipt',exactCode,[1000,-120]),
     condition('M06 Receipt matched?','={{ $json.found }}','yes',[1240,-120]),
-    add('M06 Read Zoho Lead only','n8n-nodes-base.httpRequest',4.2,{method:'GET',url:"={{ 'https://www.zohoapis.eu/crm/v2/Leads/'+$json.zohoLeadId }}",authentication:'predefinedCredentialType',nodeCredentialType:'zohoOAuth2Api',sendQuery:true,specifyQuery:'keypair',queryParameters:{parameters:[{name:'fields',value:'id,External_Request_ID,Company,Designation,City,Phone,Description'}]},options:{response:{response:{fullResponse:true,neverError:true,responseFormat:'json'}},timeout:12000}},[1480,-220]),
+    add('M06 Read Zoho Lead only','n8n-nodes-base.httpRequest',4.2,{method:'GET',url:"={{ 'https://www.zohoapis.eu/crm/v2/Leads/'+$json.zohoLeadId }}",authentication:'predefinedCredentialType',nodeCredentialType:'zohoOAuth2Api',sendQuery:true,specifyQuery:'keypair',queryParameters:{parameters:[{name:'fields',value:"={{ 'id,External_Request_ID,Company,Designation,City,Phone,Description'+(typeof $('Master Requests Webhook').first().json.body?.candidateEmail==='string'?',Email':'') }}"}]},options:{response:{response:{fullResponse:true,neverError:true,responseFormat:'json'}},timeout:12000}},[1480,-220]),
     code('M06 Map review without contact data',reviewCode,[1720,-220]),
     add('M06 Respond private review','n8n-nodes-base.respondToWebhook',1.5,{respondWith:'json',responseBody:'={{ $json.body }}',options:{responseCode:'={{ $json.httpStatus }}',responseHeaders:{entries:[{name:'Cache-Control',value:'private, no-store'},{name:'X-Content-Type-Options',value:'nosniff'}]}}},[1970,-100]),
     {type:'setNodeSettings',nodeName:'M06 Recent technical receipts',settings:{alwaysOutputData:true,onError:'continueErrorOutput'}},
@@ -77,6 +78,13 @@ function buildSelectorOperations(workflow) {
     ...['M06 Recent technical receipts','M06 Find exact receipt','M06 Read Zoho Lead only'].map(n=>link(n,'Respond Upstream Failure',1)),
     {type:'setWorkflowSettings',settings:{saveManualExecutions:false,saveDataErrorExecution:'none',saveDataSuccessExecution:'none',saveExecutionProgress:false}},
   ];
+}
+function buildM07SelectorOperations(workflow){
+  if(workflow?.id!=='9HaP8c7n6hcKJUIP'||!workflow.active||workflow.versionId!=='d4412270-6c6b-4c4a-b63c-8a853848a082'||workflow.activeVersionId!==workflow.versionId||workflow.nodes?.length!==19)throw Error('M07_SELECTOR_VERSION_DRIFT');
+  const read=workflow.nodes.find(n=>n.name==='M06 Read Zoho Lead only'),map=workflow.nodes.find(n=>n.name==='M06 Map review without contact data');
+  if(!read||!map||read.parameters.method!=='GET'||!map.parameters.jsCode.includes('review:{requestId:receipt.requestId'))throw Error('M07_SELECTOR_CONTRACT_DRIFT');
+  return [{type:'updateNodeParameters',nodeName:read.name,parameters:{queryParameters:{parameters:[{name:'fields',value:"={{ 'id,External_Request_ID,Company,Designation,City,Phone,Description'+(typeof $('Master Requests Webhook').first().json.body?.candidateEmail==='string'?',Email':'') }}"}]}}},
+    {type:'updateNodeParameters',nodeName:map.name,parameters:{jsCode:reviewCode}}];
 }
 function lifecycleLinkOperation(workflow,verifiedRestoredVersion){
   if(workflow?.id!=='0YxPaDfo1xhWP7vd'||!workflow.active||
@@ -93,4 +101,4 @@ function lifecycleLinkOperation(workflow,verifiedRestoredVersion){
   inlineKeyboard.rows[0].row.buttons[0].additionalFields.url="={{ 'https://t.me/GOirl_bot?startapp=m1-review-'+$json.request_id }}";
   return {type:'updateNodeParameters',nodeName:node.name,parameters:{inlineKeyboard}};
 }
-module.exports={verifiedGroups,mapVerifiedLead,buildSelectorOperations,lifecycleLinkOperation,listCode,exactCode,validateCode,reviewCode};
+module.exports={verifiedGroups,mapVerifiedLead,buildSelectorOperations,buildM07SelectorOperations,lifecycleLinkOperation,listCode,exactCode,validateCode,reviewCode};

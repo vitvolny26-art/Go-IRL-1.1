@@ -21,3 +21,7 @@
 .master001-request-id {overflow-wrap:anywhere;font-size:.85em;}
 @media (max-width:480px){.master001-crm-field{grid-template-columns:1fr;gap:.1rem;}}
 .master001-legacy-requests > summary {cursor:pointer;padding:12px 18px;font-size:.95em;}
+
+.master001-crm-draft {border-top:1px solid var(--border-color,#d1d5db);margin-top:1rem;padding-top:.7rem;min-width:0;}
+.master001-crm-recipient {display:grid;gap:.45rem;margin-top:.7rem;}
+.master001-crm-recipient input,.master001-crm-recipient select {width:100%;min-width:0;box-sizing:border-box;}

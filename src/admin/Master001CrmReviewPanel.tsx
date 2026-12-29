@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Master001CrmDraftPanel } from "./Master001CrmDraftPanel";
 import { listMaster001CrmReviews, readMaster001CrmReview } from "./master001CrmReviewClient";
 import { requestedMaster001CrmReviewId, type Master001CrmReceipt, type Master001CrmReview } from "./master001CrmReviewContract";
 
@@ -71,7 +72,8 @@ export function Master001CrmReviewPanel(){
       <ul className="master001-crm-services">{review.services.map((service,index)=><li key={index}><strong>{service.name}</strong><span>{service.price_kind==="from"?"от ":""}{service.price_czk} Kč · {service.duration_minutes} мин{service.buffer_minutes?" + "+service.buffer_minutes+" мин перерыв":""}</span></li>)}</ul>
       {review.profile.portrait_url||review.profile.portfolio_urls.length?<p>Портрет: {review.profile.portrait_url?"есть":"нет"} · Работ: {review.profile.portfolio_urls.length}. Источники доступны в Zoho.</p>:null}
       <p>Согласие на обработку данных: версия {review.policyVersion}. Это не согласие на публикацию.</p>
-      <p>Контакты остаются в Zoho. Кабинет ещё не создан; публикации нет.</p>
+      <p>Контакты остаются в Zoho. Публикации этой заявкой не запускаются.</p>
+      <Master001CrmDraftPanel key={review.requestId} review={review} />
       <a href={"https://crm.zoho.eu/crm/org20122393296/tab/Leads/"+review.zohoLeadId} target="_blank" rel="noopener noreferrer">Открыть исходную заявку в Zoho</a>
     </article>:null}
   </section>;
