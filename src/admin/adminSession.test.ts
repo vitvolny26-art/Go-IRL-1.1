@@ -17,6 +17,16 @@ describe("admin session routing", () => {
     expect(resolveAdminRoute("/join/activity-id")).toBeNull();
   });
 
+  it("does not fall back to an old browser admin after current authentication fails", async () => {
+    const fetcher = vi.fn();
+    await expect(verifyCurrentAdminSession(fetcher as typeof fetch, {
+      initialize: async () => null,
+      current: () => ({ accessToken: "old-admin", source: "trusted-provider" }),
+      refresh: vi.fn(),
+    })).resolves.toBe(false);
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
   it("sends only the bearer token and fails closed", async () => {
     const allowed = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
       expect(init).toEqual({ method: "POST", headers: { authorization: "Bearer signed-session" } });
