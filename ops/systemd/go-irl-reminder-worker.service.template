@@ -1,0 +1,18 @@
+[Unit]
+Description=GO IRL reminder + event notification worker (VPS)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=goirl-reminder-worker
+WorkingDirectory=/opt/go-irl/reminder-worker/current
+Environment=NODE_ENV=production
+EnvironmentFile=/etc/go-irl/reminder-worker.env
+ExecStart=/usr/bin/node /opt/go-irl/reminder-worker/current/.reminder-worker-dist/scripts/reminder-worker.js
+TimeoutStartSec=240
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+UMask=0077

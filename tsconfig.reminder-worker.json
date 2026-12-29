@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.app.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "noEmit": false,
+    "rootDir": ".",
+    "outDir": ".reminder-worker-dist",
+    "declaration": false,
+    "sourceMap": false
+  },
+  "include": ["scripts/reminder-worker.ts"]
+}

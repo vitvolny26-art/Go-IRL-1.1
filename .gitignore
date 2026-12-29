@@ -19,3 +19,4 @@ GO_IRL_NOTEBOOKLM_*.txt
 supabase/.temp/
 
 .worker-dist/
+.reminder-worker-dist/

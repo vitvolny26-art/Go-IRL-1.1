@@ -23,7 +23,9 @@
     "verify:web-pwa": "VITE_GO_IRL_LEGACY_DEMO_AUTH=true vite build && node scripts/verify-web-pwa.mjs",
     "test:kino001d-orchestration": "node scripts/validate-kino001d-orchestration.cjs && node --test scripts/validate-kino001d-orchestration.node-test.cjs",
     "test:kino001d-execution-boundary": "node scripts/validate-kino001d-execution-boundary.cjs && node --test scripts/validate-kino001d-execution-boundary.node-test.cjs",
-    "test:kino001d-read-only-execution": "vitest run scripts/kino001d-read-only-execution.test.ts"
+    "test:kino001d-read-only-execution": "vitest run scripts/kino001d-read-only-execution.test.ts",
+    "build:reminder-worker": "tsc -p tsconfig.reminder-worker.json",
+    "worker:reminder": "node .reminder-worker-dist/scripts/reminder-worker.js"
   },
   "dependencies": {
     "@mdi/js": "^7.4.47",
