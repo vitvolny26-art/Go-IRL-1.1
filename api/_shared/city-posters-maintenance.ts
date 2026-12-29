@@ -64,15 +64,27 @@ export async function handleCityPostersMaintenance(request: Request) {
     : {};
   const limit = Number.isInteger(body.limit) ? Math.max(1, Math.min(Number(body.limit), 200)) : 100;
 
-  const response = await fetch(`${requireEnv("SUPABASE_URL")}/functions/v1/telegramEventSupergroup`, {
-    method: "POST",
-    headers: {
-      apikey: serviceRoleKey,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ action: "maintain_city_poster_publications", limit, dry_run: body.dry_run === true }),
-  });
-  const payload = await response.text();
+  const endpoint = `${requireEnv("SUPABASE_URL")}/functions/v1/telegramEventSupergroup`;
+  let response: Response;
+  try {
+    response = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        apikey: serviceRoleKey,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ action: "maintain_city_poster_publications", limit, dry_run: body.dry_run === true }),
+    });
+  } catch {
+    // Never expose transport exception messages, URLs or credentials.
+    return json(502, { error: "supabase_transport_failed", stage: "telegram_maintenance_fetch" });
+  }
+  let payload: string;
+  try {
+    payload = await response.text();
+  } catch {
+    return json(502, { error: "supabase_transport_failed", stage: "telegram_maintenance_read" });
+  }
   let metaExpiry: unknown = { disabled: true };
   if (body.dry_run !== true && readEnv("META_PILOT_EXPIRY_ENABLED") === "true") {
     try { metaExpiry = await runProductionMetaExpiry(); }
