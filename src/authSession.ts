@@ -253,8 +253,22 @@ async function verifyTelegramTrustedSession(
   }
 }
 
+// Unverified initData is used only to invalidate a cached identity, never to grant access.
+export function telegramCacheMatches(session: TrustedAuthSession | null, initData: string) {
+  if (!session || session.source !== "trusted-telegram") return false;
+  try {
+    const user = JSON.parse(new URLSearchParams(initData).get("user") || "null") as { id?: number } | null;
+    return Number.isSafeInteger(user?.id) && user?.id === session.user.telegramId;
+  } catch { return false; }
+}
+
 async function performTrustedAuth(): Promise<AppAuthIdentity | null> {
   const initData = getTelegramInitData();
+  const isWebAuthCallback = typeof window !== "undefined" && window.location.pathname === webAuthCallbackPath;
+  if (initData && !isWebAuthCallback && trustedSession && !telegramCacheMatches(trustedSession, initData)) {
+    clearTrustedSession();
+    trustedAuthRecovery.reset();
+  }
   const telegramSession = trustedSession?.source === "trusted-telegram" ? trustedSession : null;
   const liveStartParam = getTelegramWebApp()?.initDataUnsafe?.start_param;
   const liveRoleInvitationFingerprint = initData
@@ -267,8 +281,6 @@ async function performTrustedAuth(): Promise<AppAuthIdentity | null> {
   let trustedSessionIsFresh = Boolean(
     trustedSession && trustedSession.expiresAt > Math.floor(Date.now() / 1000) + 60,
   );
-  const isWebAuthCallback = typeof window !== "undefined" && window.location.pathname === webAuthCallbackPath;
-
   if (isWebAuthCallback) {
     const recoverTelegramAccessToken = !trustedSessionIsFresh && initData
       ? async () => {
@@ -361,7 +373,9 @@ export function refreshTrustedAuth() {
 }
 
 export const getTrustedAccessToken = async () => {
-  if (trustedSession && trustedSession.expiresAt > Math.floor(Date.now() / 1000) + 60) {
+  const initData = getTelegramInitData();
+  if (trustedSession && trustedSession.expiresAt > Math.floor(Date.now() / 1000) + 60
+      && (!initData || telegramCacheMatches(trustedSession, initData))) {
     return trustedSession.accessToken;
   }
 

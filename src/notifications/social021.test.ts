@@ -10,7 +10,7 @@ describe('SOCIAL021 exact receipt delivery',()=>{
   const d=new EventNotificationDispatcher({telegramBotToken:'synthetic',graphVersion:'v23.0',fetchImpl:send});
   expect(await d.send(base)).toEqual({status:'sent',providerMessageId:'7'});
   const request=JSON.parse(String((send.mock.calls[0][1] as RequestInit).body));
-  expect(request).toMatchObject({chat_id:'10002',text:'Согласие получено',reply_markup:{inline_keyboard:[[{url:'https://go-irl.fun/admin'}]]}});
+  expect(request).toMatchObject({chat_id:'10002',text:'Согласие получено',reply_markup:{inline_keyboard:[[{url:'https://t.me/GOirl_bot?startapp=m1-admin'}]]}});
  });
  it('never sends promotion receipts through Meta',async()=>{
   const send=vi.fn();const d=new EventNotificationDispatcher({telegramBotToken:'synthetic',graphVersion:'v23.0',fetchImpl:send});

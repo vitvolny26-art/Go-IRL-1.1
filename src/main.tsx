@@ -21,6 +21,7 @@ import { ParticipantIdentityPortal } from "./components/ParticipantIdentityPorta
 import { FirstOnboardingGate } from "./onboarding/FirstOnboardingGate";
 import { installBrowserLogoutSync, isLoggedOutBrowserGuest, getCurrentStartParam, trustedAuthSessionChangedEvent } from "./authSession";
 import { DevPanel, shouldShowAdminDevPanel } from "./components/DevPanel";
+import { masterTelegramPathForStart } from "./notifications/masterTelegramRoute";
 import { resolveAdminRoute } from "./admin/adminSession";
 import { isProfilePath } from "./profile/profileRoute";
 import { useAppStore } from "./store";
@@ -375,6 +376,11 @@ const PublicMasterPage = lazy(() => import("./services/PublicMasterPage").then((
 const ServicesCatalogView = lazy(() => import("./services/ServicesClientViews").then((module) => ({ default: module.ServicesCatalogView })));
 const ServicesExperiencePortals = lazy(() => import("./services/ServicesExperiencePortals").then((module) => ({ default: module.ServicesExperiencePortals })));
 const queryClient = new QueryClient();
+// Resolve private Telegram navigation before any admin/cabinet route is selected.
+if (window.location.pathname === "/" && window.Telegram?.WebApp?.initData) {
+  const privatePath = masterTelegramPathForStart(window.Telegram.WebApp.initDataUnsafe?.start_param, true);
+  if (privatePath) window.history.replaceState(null, "", privatePath);
+}
 const adminRoute = resolveAdminRoute(window.location.pathname);
 const beautyPath = window.location.pathname.replace(/\/+$/, "");
 const beautyRoute = beautyPath === "/beauty" || beautyPath === "/beauty/workspace";

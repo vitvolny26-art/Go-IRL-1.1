@@ -46,9 +46,10 @@ export const verifyCurrentAdminSession = async (
   auth: AdminSessionAuthDependencies = productionAuthDependencies,
 ) => {
   const identity = await auth.initialize();
-  const session = identity && "source" in identity && identity.source === "trusted-telegram"
+  // Never fall back to an old browser account if current Telegram authentication failed.
+  const session = identity && (identity.source === "trusted-telegram" || identity.source === "trusted-provider")
     ? identity
-    : auth.current();
+    : null;
   if (!session?.accessToken) return false;
 
   const initialResponse = await requestAdminSessionResponse(session.accessToken, fetcher);

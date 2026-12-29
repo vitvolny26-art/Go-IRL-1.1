@@ -3,6 +3,7 @@ import { loadTrustedTelegramEventCard } from "../../api/_shared/telegram-share-e
 import { createTelegramShareCardToken } from "../../api/_shared/telegram-share-card-token.js";
 import { buildTelegramActivityInviteUrl } from "../invitationLink.js";
 import { providerTemplateLanguageCode } from "../userLanguage.js";
+import { buildMasterTelegramUrl } from "./masterTelegramRoute.js";
 import { buildEventNotificationText } from "./message-builder.js";
 import { buildOrganizerJoinAlertText } from "./organizer-join-alert.js";
 import { buildEventNotificationTelegramReplyMarkup } from "./telegram-reply-markup.js";
@@ -116,7 +117,12 @@ export class EventNotificationDispatcher {
     let url: string; let token: string; let body: unknown; let telegramTextFallbackBody: unknown | null = null;
     if (delivery.provider === "telegram") {
       const eventId = messageDelivery.payload.eventId || messageDelivery.activityId || "";
-      const telegramOpenUrl = eventId ? buildTelegramActivityInviteUrl(eventId, this.options.telegramBotUsername || "GOirl_bot", this.options.telegramAppName || "") || messageDelivery.openUrl : messageDelivery.openUrl;
+      const bot = this.options.telegramBotUsername || "GOirl_bot", app = this.options.telegramAppName || "";
+      const masterNotice = messageDelivery.kind === "services.master001_owner_confirmation" || messageDelivery.kind === "services.promotion_consent_requested" || messageDelivery.kind === "services.promotion_consent_decided";
+      // Promotion notifications sometimes carry activity_id as a consent/profile ID, never an Activity route.
+      const telegramOpenUrl = masterNotice
+        ? buildMasterTelegramUrl(messageDelivery.payload.openPath, bot, app) || messageDelivery.openUrl
+        : eventId ? buildTelegramActivityInviteUrl(eventId, bot, app) || messageDelivery.openUrl : messageDelivery.openUrl;
       const replyMarkup = buildEventNotificationTelegramReplyMarkup(messageDelivery, telegramOpenUrl);
       const shareCardUrl = await this.activityShareCard(messageDelivery);
       const telegramDeliveryText = messageDelivery.kind === "social.favorite_organizer_event_created"
