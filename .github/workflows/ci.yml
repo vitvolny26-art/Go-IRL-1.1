@@ -31,6 +31,17 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Setup Deno for DEL000
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.7
+
+      - name: DEL000 MTProto unit tests
+        run: deno test scripts/city-posters-mtproto-consumer.test.ts
+
+      - name: DEL000 MTProto typecheck
+        run: deno check --node-modules-dir=auto scripts/city-posters-mtproto-consumer.ts
+
       - name: Repository check
         run: pnpm run repo:check
 
