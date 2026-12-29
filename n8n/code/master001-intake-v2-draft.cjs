@@ -36,7 +36,7 @@ function buildDraftOperations(workflow){
  const w=workflow.nodes?.map(n=>n.name).sort().join('|');if(w!==['Normalize lead','Telegram — notify owner','Webhook','Zoho CRM — create lead'].sort().join('|'))throw Error('WORKFLOW_GRAPH_DRIFT');
  return [
   {type:'setNodeDisabled',nodeName:'Webhook',disabled:true},
-  {type:'updateNodeParameters',nodeName:'Webhook',parameters:{authentication:'headerAuth',responseMode:'responseNode',options:{}}},
+  {type:'updateNodeParameters',nodeName:'Webhook',parameters:{authentication:'headerAuth',responseMode:'responseNode',options:{noResponseBody:false}}},
   {type:'updateNodeParameters',nodeName:'Normalize lead',parameters:{jsCode:NORMALIZE}},
   {type:'setNodeDisabled',nodeName:'Zoho CRM — create lead',disabled:true},
   {type:'setNodeDisabled',nodeName:'Telegram — notify owner',disabled:true},
