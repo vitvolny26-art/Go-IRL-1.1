@@ -1,0 +1,13 @@
+'use strict';
+const {test}=require('node:test');const assert=require('node:assert/strict');
+const {buildDraftOperations,NORMALIZE,CLASSIFY,VERIFY}=require('./master001-intake-v2-draft.cjs');
+const version='4175a2af-d840-405f-ac5b-95f5c3614606';
+const w={id:'NHGQChuqhjGZD0ND',versionId:version,activeVersionId:version,active:true,nodes:['Normalize lead','Telegram — notify owner','Webhook','Zoho CRM — create lead'].map(name=>({name}))};
+const ID='GOIRL-11111111-2222-4333-8444-555555555555',leadId='1064249000000999999';
+const req={request_id:ID,profession:'hairdresser',other_profession:'',name:'Synthetic Fixture',email:'qa@example.invalid',phone:'+420 000 000 001',city:'Test City',services:'Synthetic service',language:'cs',consent_recorded:true,policy_version:'TEST'};
+const run=(code,json,lookup={})=>new Function('$input','$',code)({first:()=>({json})},name=>({first:()=>({json:lookup[name]})}))[0].json;
+const norm=()=>run(NORMALIZE,{body:req});
+test('version-bound workflow draft disables public trigger and legacy side effects',()=>{const ops=buildDraftOperations(w);assert(ops.some(o=>o.type==='setNodeDisabled'&&o.nodeName==='Webhook'&&o.disabled));assert(ops.some(o=>o.type==='setNodeDisabled'&&o.nodeName==='Telegram — notify owner'&&o.disabled));assert.throws(()=>buildDraftOperations({...w,versionId:'new'}));assert(!ops.some(o=>o.type==='setNodeCredential'));});
+test('only canonical intake accepted',()=>{assert.equal(norm().lead.External_Request_ID,ID);assert.throws(()=>run(NORMALIZE,{body:{...req,consent_recorded:false}}));assert.throws(()=>run(NORMALIZE,{body:{...req,secret:'untrusted'}}));});
+test('create and unique duplicate same ID',()=>{for(const r of [{code:'SUCCESS',status:'success',details:{id:leadId}},{code:'DUPLICATE_DATA',details:{api_name:'External_Request_ID',duplicate_record:{id:leadId}}},{code:'DUPLICATE_DATA',details:{api_name:'External_Request_ID',id:leadId}}])assert.equal(run(CLASSIFY,{body:{data:[r]}},{'Normalize lead':norm()}).zoho_lead_id,leadId);assert.throws(()=>run(CLASSIFY,{body:{data:[{code:'DUPLICATE_DATA',details:{api_name:'Email',duplicate_record:{id:leadId}}}]}},{'Normalize lead':norm()}));});
+test('readback exact and output contains only technical',()=>{const n=norm(),found={...n.lead,id:leadId};const look={'Normalize lead':n,'Verify Zoho create or duplicate':{request_id:ID,zoho_lead_id:leadId}};const out=run(VERIFY,{body:{data:[found]}},look);assert.equal(out.http_status,200);assert.equal(out.receipt.receipt_verified,true);assert(!JSON.stringify(out).includes(req.email));assert.equal(run(VERIFY,{body:{data:[{...found,Email:'different@example.invalid'}]}},look).http_status,409);assert.equal(run(VERIFY,{body:{data:[{...found,id:'wrong'}]}},look).http_status,503);});
