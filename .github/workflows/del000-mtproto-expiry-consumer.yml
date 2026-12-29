@@ -44,3 +44,48 @@ jobs:
           : "${TELEGRAM_API_ID:?}"; : "${TELEGRAM_API_HASH:?}"; : "${TELEGRAM_BOT_TOKEN:?}"
       - name: Run bounded MTProto consumer
         run: deno run -A --unstable-ffi --node-modules-dir=auto scripts/city-posters-mtproto-consumer.ts
+
+  # DRAFT ONLY: configure protected environment and test gates before adding this job.
+  # Reuse the original hourly schedule; no new workflow and no schedule changes.
+  admin-fallback:
+    needs: consume
+    if: >-
+      always() && github.ref == 'refs/heads/main' &&
+      (vars.DEL000_ADMIN_MODE == 'observe' || vars.DEL000_ADMIN_MODE == 'delete') &&
+      (needs.consume.result == 'success' || needs.consume.result == 'failure')
+    runs-on: ubuntu-latest
+    environment: del000-admin
+    timeout-minutes: 5
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      DEL000_ADMIN_PROJECT: production
+      DEL000_ADMIN_MODE: ${{ vars.DEL000_ADMIN_MODE }}
+      DEL000_ADMIN_CITIES: ${{ vars.DEL000_ADMIN_CITIES }}
+      DEL000_ADMIN_ACTIVATED_AFTER: ${{ vars.DEL000_ADMIN_ACTIVATED_AFTER }}
+      DEL000_ADMIN_USER_ID: ${{ secrets.DEL000_ADMIN_USER_ID }}
+      DEL000_PUBLISHER_BOT_ID: ${{ secrets.DEL000_PUBLISHER_BOT_ID }}
+      TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
+      TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+      DEL000_ADMIN_SESSION: ${{ secrets.DEL000_ADMIN_SESSION }}
+      DEL000_ADMIN_PUBLIC_API_KEY: ${{ secrets.DEL000_ADMIN_PUBLIC_API_KEY }}
+      DEL000_ADMIN_WORKER_UID: ${{ secrets.DEL000_ADMIN_WORKER_UID }}
+      DEL000_ADMIN_LEDGER_EMAIL: ${{ secrets.DEL000_ADMIN_LEDGER_EMAIL }}
+      DEL000_ADMIN_LEDGER_PASSWORD: ${{ secrets.DEL000_ADMIN_LEDGER_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.7
+      - name: Check exact main and typecheck
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          deno check --node-modules-dir=auto scripts/admin-fallback-worker.ts
+      - name: Run guarded admin fallback
+        run: >-
+          deno run --allow-net --allow-read --allow-ffi --unstable-ffi
+          --allow-env=SUPABASE_URL,DEL000_ADMIN_PROJECT,DEL000_ADMIN_MODE,DEL000_ADMIN_CITIES,DEL000_ADMIN_ACTIVATED_AFTER,DEL000_ADMIN_USER_ID,DEL000_PUBLISHER_BOT_ID,TELEGRAM_API_ID,TELEGRAM_API_HASH,DEL000_ADMIN_SESSION,DEL000_ADMIN_PUBLIC_API_KEY,DEL000_ADMIN_WORKER_UID,DEL000_ADMIN_LEDGER_EMAIL,DEL000_ADMIN_LEDGER_PASSWORD
+          --node-modules-dir=auto scripts/admin-fallback-worker.ts

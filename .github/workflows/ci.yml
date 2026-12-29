@@ -39,6 +39,14 @@ jobs:
       - name: DEL000 MTProto typecheck
         run: deno check --node-modules-dir=auto scripts/city-posters-mtproto-consumer.ts
 
+      - name: DEL000 Admin fallback typecheck (native JSR, no credentials)
+        run: deno check --node-modules-dir=auto scripts/admin-fallback-worker.ts
+
+      - name: DEL000 Admin fallback isolated security tests (no network permissions)
+        run: |
+          node --test scripts/admin-fallback.node-test.mjs scripts/admin-fallback-normalize.node-test.mjs
+          deno test --node-modules-dir=auto --allow-read scripts/admin-fallback-connection.deno-test.ts scripts/admin-fallback-shapes.deno-test.ts
+
       - name: Repository check
         run: pnpm run repo:check
 
