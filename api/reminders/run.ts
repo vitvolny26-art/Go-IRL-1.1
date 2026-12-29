@@ -164,6 +164,10 @@ export async function handleReminderRun(request: Request) {
     catch { return json(503, { error: "preview_reminder_disabled" }); }
   }
   const mode = new URL(request.url).searchParams.get("mode");
+  if (mode === "master001-crm-handoff") {
+    const {handleMaster001CrmHandoffWorker}=await import("../_shared/master001-crm-handoff-worker.js");
+    return handleMaster001CrmHandoffWorker(request);
+  }
   // SOCIAL021: notification-only lane. Never fall through to reminders, Meta or Stories.
   if (mode === "promotion-consent-notify") {
     if (!isReminderWorkerAuthorized(request)) return json(401, { error: "unauthorized" });
