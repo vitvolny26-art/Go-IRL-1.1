@@ -1,5 +1,6 @@
 import { getCurrentAuthSession, initializeTrustedAuth, refreshTrustedAuth } from "../authSession";
 
+export type VerifiedAdminRole = "admin" | "superadmin";
 export type AdminRoute = "login" | "panel" | "denied" | null;
 type FetchLike = typeof fetch;
 type AuthIdentityLike = { accessToken?: string; source?: string } | null;
@@ -41,7 +42,7 @@ const requestAdminSessionResponse = async (accessToken: string, fetcher: FetchLi
 export const requestAdminSession = async (accessToken: string, fetcher: FetchLike = fetch) =>
   Boolean((await requestAdminSessionResponse(accessToken, fetcher))?.ok);
 
-export const verifyCurrentAdminSession = async (
+const verifyCurrentAdminResponse = async (
   fetcher: FetchLike = fetch,
   auth: AdminSessionAuthDependencies = productionAuthDependencies,
 ) => {
@@ -50,14 +51,33 @@ export const verifyCurrentAdminSession = async (
   const session = identity && (identity.source === "trusted-telegram" || identity.source === "trusted-provider")
     ? identity
     : null;
-  if (!session?.accessToken) return false;
+  if (!session?.accessToken) return null;
 
   const initialResponse = await requestAdminSessionResponse(session.accessToken, fetcher);
-  if (initialResponse?.ok) return true;
-  if (initialResponse?.status !== 401 && initialResponse?.status !== 403) return false;
+  if (initialResponse?.ok) return initialResponse;
+  if (initialResponse?.status !== 401 && initialResponse?.status !== 403) return null;
 
   const refreshed = await auth.refresh();
   return refreshed?.source === "trusted-telegram" && refreshed.accessToken
-    ? requestAdminSession(refreshed.accessToken, fetcher)
-    : false;
+    ? requestAdminSessionResponse(refreshed.accessToken, fetcher)
+    : null;
+};
+
+export const verifyCurrentAdminSession = async (
+  fetcher: FetchLike = fetch,
+  auth: AdminSessionAuthDependencies = productionAuthDependencies,
+) => Boolean((await verifyCurrentAdminResponse(fetcher, auth))?.ok);
+
+// Use the role returned by the authorized server response, never a browser role hint.
+export const verifyCurrentAdminRole = async (
+  fetcher: FetchLike = fetch,
+  auth: AdminSessionAuthDependencies = productionAuthDependencies,
+): Promise<VerifiedAdminRole | null> => {
+  const response = await verifyCurrentAdminResponse(fetcher, auth);
+  if (!response?.ok) return null;
+  try {
+    const data = await response.json() as { authorized?: unknown; user?: { role?: unknown } };
+    const role = data.user?.role;
+    return data.authorized === true && (role === "admin" || role === "superadmin") ? role : null;
+  } catch { return null; }
 };

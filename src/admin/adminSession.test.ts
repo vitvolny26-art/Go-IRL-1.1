@@ -4,6 +4,7 @@ import {
   requestAdminSession,
   resolveAdminRoute,
   verifyCurrentAdminSession,
+  verifyCurrentAdminRole,
 } from "./adminSession";
 
 describe("admin session routing", () => {
@@ -92,5 +93,30 @@ describe("admin session routing", () => {
 
     expect(refresh).toHaveBeenCalledTimes(1);
     expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("verified admin role display", () => {
+  const current = { accessToken: "signed-session", source: "trusted-telegram" };
+  const auth = { current: () => current, initialize: async () => current, refresh: vi.fn() };
+  it.each(["admin", "superadmin"] as const)("returns only the server-verified %s role", async role => {
+    const fetcher = vi.fn(async () => Response.json({ authorized: true, user: { role } }));
+    await expect(verifyCurrentAdminRole(fetcher as typeof fetch, auth)).resolves.toBe(role);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+  it.each([
+    { authorized: true, user: { role: "professional" } },
+    { authorized: false, user: { role: "superadmin" } },
+    { user: { role: "superadmin" } },
+    { authorized: true },
+  ])("rejects malformed or unauthorized role payload %j", async body => {
+    await expect(verifyCurrentAdminRole(vi.fn(async () => Response.json(body)) as typeof fetch, auth)).resolves.toBeNull();
+  });
+  it("uses only the successful fresh session role after a 403", async () => {
+    const fetcher = vi.fn().mockResolvedValueOnce(new Response(null, { status: 403 }))
+      .mockResolvedValueOnce(Response.json({ authorized: true, user: { role: "superadmin" } }));
+    const refresh = vi.fn(async () => ({ accessToken: "new-session", source: "trusted-telegram" }));
+    await expect(verifyCurrentAdminRole(fetcher as typeof fetch, { ...auth, refresh })).resolves.toBe("superadmin");
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 });
