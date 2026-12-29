@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { spawn, type ChildProcess } from "node:child_process";
 import { createServer } from "node:net";
@@ -7,19 +8,22 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { handleBeautyContactPublication } from "./beauty-contact-publication";
 
+const jwtSecret = "synthetic-contact-jwt-signing-secret";
+const mint = () => {
+  const now = Math.floor(Date.now()/1000);
+  const header = Buffer.from(JSON.stringify({alg:"HS256",typ:"JWT"})).toString("base64url");
+  const claims = Buffer.from(JSON.stringify({iss:"go-irl-supabase-edge",aud:"authenticated",role:"authenticated",sub:"d1510c43-9ca4-4c12-96bd-cfdf99f594d5",go_irl_user_key:"google:synthetic-owner",iat:now-1,exp:now+300})).toString("base64url");
+  return header+"."+claims+"."+createHmac("sha256",jwtSecret).update(header+"."+claims).digest("base64url");
+};
 const profileId = "d1510c43-9ca4-4c12-96bd-cfdf99f594d5";
 const foreignId = "a1510c43-9ca4-4c12-96bd-cfdf99f594d5";
 const secret = "synthetic-store-secret-at-least-thirty-two";
 const contacts = [{ channel: "telegram", href: "https://t.me/synthetic_master" }];
-const state = vi.hoisted(() => ({ profileId: "d1510c43-9ca4-4c12-96bd-cfdf99f594d5", invalidJwt: false, rpcFailure: false }));
+const state = vi.hoisted(() => ({ profileId: "d1510c43-9ca4-4c12-96bd-cfdf99f594d5", rpcFailure: false }));
 vi.mock("@supabase/supabase-js", () => ({
-  createClient: (_url: string, _key: string, options?: { global?: { headers?: { authorization?: string } } }) => ({
-    auth: { getUser: async (token: string) => ({
-      data: { user: token === "synthetic-owner-jwt" && !state.invalidJwt ? { id: "synthetic-owner" } : null },
-      error: token === "synthetic-owner-jwt" && !state.invalidJwt ? null : new Error("invalid_jwt"),
-    }) },
+  createClient: (_url: string, _key: string, options?: { accessToken?: () => Promise<string>; global?: { headers?: { authorization?: string } } }) => ({
     rpc: async (name: string) => {
-      if (name !== "get_my_beauty_profile_v3" || options?.global?.headers?.authorization !== "Bearer synthetic-owner-jwt")
+      if (name !== "get_my_beauty_profile_v3" || !options?.accessToken || options.global?.headers?.authorization !== "Bearer " + await options.accessToken())
         return { data: null, error: new Error("wrong_owner_scope") };
       return state.rpcFailure ? { data: null, error: new Error("rpc_failure") } : { data: { profile_id: state.profileId }, error: null };
     },
@@ -28,13 +32,14 @@ vi.mock("@supabase/supabase-js", () => ({
 vi.mock("./env.js", () => ({
   readEnv: (name: string) => name === "SUPABASE_URL" ? "https://synthetic.supabase.invalid" : name === "SUPABASE_PUBLISHABLE_KEY" ? "synthetic-anon" : undefined,
   requireEnv: (name: string) => ({
+    GO_IRL_JWT_SECRET: "synthetic-contact-jwt-signing-secret",
     MASTERS_PUBLIC_CONTACTS_STORE_URL: "https://synthetic-store.invalid/contacts",
     MASTERS_PUBLIC_CONTACTS_STORE_SECRET: "synthetic-store-secret-at-least-thirty-two",
   } as Record<string, string>)[name],
 }));
 import { productionBeautyContactDependencies } from "./beauty-contact-production";
 const endpoint = (id = profileId) => `https://synthetic-app.invalid/api/masters-contacts?profileId=${id}`;
-const put = (id = profileId, token = "synthetic-owner-jwt") => new Request(endpoint(id), {
+const put = (id = profileId, token = mint()) => new Request(endpoint(id), {
   method: "PUT", headers: { authorization: `Bearer ${token}` }, body: JSON.stringify(contacts),
 });
 let server: ChildProcess;
@@ -99,9 +104,7 @@ describe("MASTERS unified synthetic JWT RPC API to real loopback SQLite HTTP", (
   });
   it("invalid JWT and failed RPC do not modify real SQLite", async () => {
     const deps = productionBeautyContactDependencies();
-    state.invalidJwt = true;
-    expect((await handleBeautyContactPublication(put(), deps)).status).toBe(401);
-    state.invalidJwt = false;
+    expect((await handleBeautyContactPublication(put(profileId, "invalid-jwt"), deps)).status).toBe(401);
     state.rpcFailure = true;
     expect((await handleBeautyContactPublication(put(), deps)).status).toBe(503);
     state.rpcFailure = false;
