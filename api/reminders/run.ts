@@ -153,6 +153,12 @@ async function maybeAlertOperator(
 }
 
 export async function handleReminderRun(request: Request) {
+  // SOCIAL022 delivery: keep the exact Meta expiry contract behind the existing worker function.
+  const url = new URL(request.url);
+  if (url.pathname === "/api/meta/expiry-run" || url.searchParams.get("mode") === "meta-expiry-run-v1") {
+    const { handleMetaExpiryRun } = await import("../_shared/meta-expiry-run.js");
+    return handleMetaExpiryRun(request);
+  }
   if (process.env.VERCEL_ENV === "preview") {
     try { assertPreviewExternalActionAllowed("reminder_worker"); }
     catch { return json(503, { error: "preview_reminder_disabled" }); }

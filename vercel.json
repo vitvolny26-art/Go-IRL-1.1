@@ -182,6 +182,10 @@
       "destination": "/api/admin/session?probe=offers"
     },
     {
+      "source": "/api/meta/expiry-run",
+      "destination": "/api/reminders/run?mode=meta-expiry-run-v1"
+    },
+    {
       "source": "/api/city-posters/maintenance",
       "destination": "/api/reminders/run?mode=city-posters-maintenance"
     },
