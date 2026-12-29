@@ -9,6 +9,7 @@ import {
   isBeautyWorkspaceOwnerTransferToken,
   isMaster001OwnerRequestId,
 } from "./beautyWorkspaceOwnerTransfer";
+import { getHandoffFeedOffer, HandoffFeedConsent, type HandoffFeedOffer } from "./Master001RetainedFeed";
 import "./beauty-setup.css";
 
 type ViewState = "checking" | "google_required" | "ready" | "claiming" | "pending" | "approved" | "rejected" | "expired" | "conflict" | "unavailable";
@@ -38,6 +39,7 @@ export function BeautyWorkspaceOwnerTransferClaimPage() {
   const token = requestId && !manualToken && isMaster001OwnerRequestId(requestId) ? requestId : !requestId && isBeautyWorkspaceOwnerTransferToken(manualToken) ? manualToken : "";
   const [state, setState] = useState<ViewState>("checking");
   const [accepted, setAccepted] = useState(false);
+  const [feedOffer, setFeedOffer] = useState<HandoffFeedOffer | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -75,7 +77,11 @@ export function BeautyWorkspaceOwnerTransferClaimPage() {
         setState("google_required");
         return;
       }
-      if (!accepted) { setState("ready"); return; }
+      if (!accepted) {
+        try { const offer = await getHandoffFeedOffer(token); if (!active) return; setFeedOffer(offer); setState("ready"); }
+        catch (error) { if (active) setState(errorState(error)); }
+        return;
+      }
       setState("claiming");
       try {
         const result = await claimBeautyWorkspaceOwnerTransfer(token);
@@ -104,7 +110,8 @@ export function BeautyWorkspaceOwnerTransferClaimPage() {
   return <main className="beauty-shell"><section className="beauty-card" aria-live="polite">
     <h1>{text.title}</h1>
     <div className="beauty-note"><span>{text[state]}</span></div>
-    {state === "ready" ? <button className="beauty-home-button" type="button" onClick={() => setAccepted(true)}>{text.acceptAction}</button> : null}
+    {state === "ready" && feedOffer?.required ? <HandoffFeedConsent offer={feedOffer} language={language} onAccepted={() => setFeedOffer({...feedOffer,accepted:true})}/> : null}
+    {state === "ready" ? <button className="beauty-home-button" type="button" disabled={!feedOffer || (feedOffer.required && !feedOffer.accepted)} onClick={() => setAccepted(true)}>{text.acceptAction}</button> : null}
     {state === "google_required" ? <button className="beauty-home-button" type="button" onClick={() => void startGoogle()}>{text.googleAction}</button> : null}
     {state === "rejected" || state === "expired" || state === "conflict" || state === "unavailable" ? <a className="beauty-home-button" href="/services">{text.back}</a> : null}
   </section></main>;
