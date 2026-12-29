@@ -27,9 +27,9 @@ export function BeautyContactChannelsEditor({ contacts, onChange, onPublish, pub
         <div key={channel} className="beauty-contact-channel">
           <label htmlFor={`beauty-contact-${channel}`}>{labels[channel]}</label>
           <input id={`beauty-contact-${channel}`} value={contacts[channel].value} placeholder={hints[channel]}
-            autoComplete="off" maxLength={256} onChange={event => update(channel, { value: event.target.value })} />
+            autoComplete="off" maxLength={256} disabled={disabled || publishing} onChange={event => update(channel, { value: event.target.value })} />
           <label>
-            <input type="checkbox" checked={contacts[channel].visible}
+            <input type="checkbox" checked={contacts[channel].visible} disabled={disabled || publishing}
               onChange={event => update(channel, { visible: event.target.checked })} />
             Показывать клиентам
           </label>

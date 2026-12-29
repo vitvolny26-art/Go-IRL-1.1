@@ -1,20 +1,27 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getTrustedAccessToken, isBrowserMockMode, trustedAuthSessionChangedEvent } from "../authSession";
 import { captureBeautyWorkspaceScope, assertBeautyWorkspaceScope } from "./beautyWorkspaceAccountSession";
 import { beautyWorkspaceSupabase } from "./beautyWorkspaceSupabase";
 import { BeautyContactChannelsEditor } from "./BeautyContactChannelsEditor";
-import { beautyContactPublication, loadBeautyContactDraft, saveBeautyContactDraft } from "./beautyContactDraftStorage";
+import {
+  beautyContactDraftKey, beautyContactPublication, beautyContactsFromPublished,
+  loadBeautyContactDraft, saveBeautyContactDraft,
+} from "./beautyContactDraftStorage";
 import { emptyBeautyMasterContacts, type BeautyMasterContacts } from "./beautyMasterContacts";
-
 import { withLegacyContacts } from "./beautyLegacyContactMigration";
 
-/** All professions use the same editor. Missing identity must show a reason, never silently hide fields. */
+/** Universal editor: only this owner's scoped local draft or this master's public snapshot can populate it. */
 export function BeautyWorkspaceContactsPanel({ legacyContact, legacyInstagram }: { legacyContact: string; legacyInstagram: string }) {
   const [context, setContext] = useState<{ profileId: string; scopeKey: string } | null>(null);
   const [contacts, setContacts] = useState<BeautyMasterContacts>(emptyBeautyMasterContacts);
   const [publishing, setPublishing] = useState(false);
   const [status, setStatus] = useState("Проверяем профиль для сохранения контактов…");
   const [sessionRevision, setSessionRevision] = useState(0);
+  const legacy = useRef({ contact: legacyContact, instagram: legacyInstagram });
+
+  // Editing existing phone/Instagram fields must not reload or discard unsaved messenger edits.
+  useEffect(() => { legacy.current = { contact: legacyContact, instagram: legacyInstagram }; },
+    [legacyContact, legacyInstagram]);
 
   useEffect(() => {
     const changed = () => setSessionRevision(value => value + 1);
@@ -24,18 +31,19 @@ export function BeautyWorkspaceContactsPanel({ legacyContact, legacyInstagram }:
 
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
     setContext(null);
+    setContacts(emptyBeautyMasterContacts());
     if (isBrowserMockMode()) {
-      setContacts(withLegacyContacts(emptyBeautyMasterContacts(), legacyContact, legacyInstagram));
       setStatus("Демонстрационный режим: для публикации нужен вход владельца.");
-      return;
+      return () => controller.abort();
     }
     let scope: ReturnType<typeof captureBeautyWorkspaceScope>;
     try {
       scope = captureBeautyWorkspaceScope();
     } catch {
       setStatus("Не удалось определить владельца. Войдите в кабинет заново.");
-      return;
+      return () => controller.abort();
     }
     setStatus("Загружаем контакты мастера…");
     void (async () => {
@@ -50,16 +58,35 @@ export function BeautyWorkspaceContactsPanel({ legacyContact, legacyInstagram }:
           setStatus("Не найден профиль текущего владельца. Контакты не опубликованы.");
           return;
         }
-        const draft = loadBeautyContactDraft(window.localStorage, scope.key, profileId);
-        setContacts(withLegacyContacts(draft, legacyContact, legacyInstagram));
+
+        // Always read the current public state before allowing replacement, so a
+        // new device cannot accidentally revoke channels published on another device.
+        const response = await fetch(`/api/masters-contacts?profileId=${encodeURIComponent(profileId)}`, {
+          signal: controller.signal, cache: "no-store",
+        });
+        if (!response.ok) throw new Error("published_contacts_unavailable");
+        const payload: unknown = await response.json();
+        if (!payload || typeof payload !== "object" || !("contacts" in payload))
+          throw new Error("invalid_published_contacts");
+        assertBeautyWorkspaceScope(scope);
+        if (!active) return;
+        const stored = beautyContactsFromPublished((payload as { contacts: unknown }).contacts);
+        const key = beautyContactDraftKey(scope.key, profileId);
+        const localDraft = window.localStorage.getItem(key);
+        const next = localDraft === null
+          ? stored
+          : loadBeautyContactDraft(window.localStorage, scope.key, profileId);
+        const { contact, instagram } = legacy.current;
+        setContacts(withLegacyContacts(next, contact, instagram));
         setContext({ profileId, scopeKey: scope.key });
         setStatus("");
       } catch {
-        if (active) setStatus("Не удалось загрузить профиль. Выйдите и войдите в кабинет снова.");
+        if (active && !controller.signal.aborted)
+          setStatus("Контакты не загружены. Сохранение отключено во избежание потери опубликованных ссылок.");
       }
     })();
-    return () => { active = false; };
-  }, [sessionRevision, legacyContact, legacyInstagram]);
+    return () => { active = false; controller.abort(); };
+  }, [sessionRevision]);
 
   const publish = async () => {
     if (!context) return;
@@ -72,7 +99,8 @@ export function BeautyWorkspaceContactsPanel({ legacyContact, legacyInstagram }:
       assertBeautyWorkspaceScope(scope);
       if (!token) throw new Error("missing_session");
       const response = await fetch(`/api/masters-contacts?profileId=${encodeURIComponent(context.profileId)}`, {
-        method: "PUT", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+        method: "PUT",
+        headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
         body: JSON.stringify(beautyContactPublication(contacts)),
       });
       assertBeautyWorkspaceScope(scope);

@@ -1,4 +1,5 @@
 import { BEAUTY_CONTACT_CHANNELS, beautyContactLink, emptyBeautyMasterContacts, type BeautyMasterContacts } from "./beautyMasterContacts";
+import { sanitizePublishedBeautyContacts } from "./beautyPublishedContacts";
 
 /**
  * Device-only drafts. Storage keys are scoped to the authenticated account and
@@ -48,3 +49,22 @@ export const beautyContactPublication = (contacts: BeautyMasterContacts) =>
     const href = beautyContactLink(channel, entry);
     return href ? [{ channel, href }] : [];
   });
+
+
+/** Rehydrate only explicitly published public links. Never copy a different master's private draft. */
+export function beautyContactsFromPublished(value: unknown): BeautyMasterContacts {
+  const result = emptyBeautyMasterContacts();
+  for (const { channel, href } of sanitizePublishedBeautyContacts(value)) {
+    let entry: string;
+    switch (channel) {
+      case "phone": entry = href.slice("tel:".length); break;
+      case "viber": entry = decodeURIComponent(href.slice("viber://chat?number=".length)); break;
+      case "whatsapp": entry = "+" + href.slice("https://wa.me/".length); break;
+      case "telegram": entry = href.slice("https://t.me/".length); break;
+      case "instagram": entry = href; break;
+      case "messenger": entry = href; break;
+    }
+    result[channel] = { value: entry, visible: true };
+  }
+  return result;
+}
