@@ -61,19 +61,20 @@ describe("AFISHI008 universal promotion expiry lifecycle", () => {
     expect(maintenanceAuth).not.toContain("SUPABASE_JWT_SECRET");
   });
 
-  it("treats non-deletable stale Telegram messages as terminal without claiming physical deletion", () => {
+  it("routes terminal Telegram failures into MTProto without claiming physical deletion", () => {
     expect(telegramPublication).toContain('telegramDeleteTerminalPrefix="terminal_telegram_delete:"');
     expect(telegramPublication).toContain("isTelegramDeleteTerminal");
     expect(telegramPublication).toContain("to delete not found");
-    expect(telegramPublication).toContain('last_error.not.like.${telegramDeleteTerminalPrefix}%');
-    expect(telegramPublication).toContain("terminal++");
-    expect(telegramPublication).toContain('last_error:`${telegramDeleteTerminalPrefix}${message}`');
-    expect(telegramPublication).toContain("return{checked:(due.data||[]).length,deleted,terminal,failed}");
-    const terminalBlock = telegramPublication.slice(
-      telegramPublication.indexOf("if(isTelegramDeleteTerminal(e))"),
-      telegramPublication.indexOf("failed++;", telegramPublication.indexOf("if(isTelegramDeleteTerminal(e))")),
-    );
+    const expiry = telegramPublication.slice(telegramPublication.indexOf("export async function maintainExpiredCityPosterPublications"), telegramPublication.indexOf("export async function publishDueCityPosterEvents"));
+    expect(expiry).toContain('eq("delete_state","pending")');
+    expect(expiry).not.toContain("last_error.not.like");
+    expect(expiry).toContain("legacyTerminal");
+    const terminalBlock = expiry.slice(expiry.indexOf("if(legacyTerminal||"), expiry.indexOf("const claim:ExpiryQueueRow"));
+    expect(terminalBlock).toContain('delete_state:"fallback_pending",mtproto_required:true');
     expect(terminalBlock).not.toContain("deleted_at:");
+    expect(terminalBlock).not.toContain("telegramApi(");
+    expect(expiry).toContain('delete_state:useFallback?"fallback_pending":"pending"');
+    expect(expiry).toContain("mtproto_required:useFallback");
   });
 
   it("supports a read-only expiry probe without Telegram or ledger mutations", () => {
@@ -81,7 +82,7 @@ describe("AFISHI008 universal promotion expiry lifecycle", () => {
     expect(maintenance).toContain("dry_run: body.dry_run === true");
     expect(telegramPublication).toContain("dryRun?:boolean");
     expect(telegramPublication).toContain("if(dryRun)return{checked:");
-    expect(telegramPublication).toContain("if(!dryRun){const stale=");
+    expect(telegramPublication).toMatch(/if\(!dryRun\)\{\s*const stale=/);
     expect(telegramPublication).toContain("dryRun:true");
     expect(telegramEdge).toContain("body.dry_run === true");
     expect(telegramEdge).toContain("published: 0, reused: 0, skipped: 0, failed: 0, dryRun: true");

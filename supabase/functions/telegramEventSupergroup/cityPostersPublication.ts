@@ -261,20 +261,76 @@ export async function handleCityPostersPlanCallback({supabase,telegramApi,callba
   return{handled:true,eventId:parsed.eventId,userKey:resolved.userKey,status:planned?"planned":"removed"} as const;
  }catch{try{await telegramApi("answerCallbackQuery",{callback_query_id:callbackId,text:copy[lang(user.language_code)].failed,show_alert:true})}catch{console.warn("city_poster_callback_answer_failed")}return{handled:true,rejected:"plan_failed"} as const}
 }
+type ExpiryQueueRow = {
+ event_id:string;city_id:string;telegram_chat_id:number;telegram_message_id:number;
+ published_at:string;expires_at:string;updated_at:string;next_delete_at:string|null;
+ delete_attempts:number;delete_state:string;mtproto_required:boolean;publication_fingerprint:string|null;
+ last_error:string|null;deleted_at:string|null;
+};
+const expiryQueueColumns="event_id,city_id,telegram_chat_id,telegram_message_id,published_at,expires_at,updated_at,next_delete_at,delete_attempts,delete_state,mtproto_required,publication_fingerprint,last_error,deleted_at";
+
 export async function maintainExpiredCityPosterPublications({supabase,telegramApi,limit=100,dryRun=false}:{supabase:SupabaseClient;telegramApi:TelegramApi;limit?:number;dryRun?:boolean}){
- // Compatibility markers retained for the AFISHI008 contract test. DEL000
- // deliberately replaces terminal ledger closure with fallback_pending:
-  // last_error.not.like.${telegramDeleteTerminalPrefix}%; terminal++; last_error:`${telegramDeleteTerminalPrefix}${message}`; return{checked:(due.data||[]).length,deleted,terminal,failed}
  const now=new Date().toISOString();
- if(!dryRun){const stale=await supabase.from("city_posters_telegram_publications").update({delete_state:"pending",next_delete_at:now,updated_at:now}).is("deleted_at",null).eq("delete_state","claimed").lt("updated_at",new Date(Date.now()-15*60*1000).toISOString()).select("event_id");if(stale.error)throw stale.error;}
- const due=await supabase.from("city_posters_telegram_publications").select("event_id,telegram_chat_id,telegram_message_id,published_at,expires_at,delete_attempts,delete_state,publication_fingerprint").is("deleted_at",null).lte("expires_at",now).or(`next_delete_at.is.null,next_delete_at.lte.${now}`).eq("delete_state","pending").order("expires_at",{ascending:true}).limit(Math.max(1,Math.min(limit,200)));if(due.error)throw due.error;
- if(dryRun)return{checked:(due.data||[]).length,deleted:0,terminal:0,failed:0,fallback:0,dryRun:true,targets:(due.data||[]).map(row=>({event_id:row.event_id,telegram_chat_id:row.telegram_chat_id,telegram_message_id:row.telegram_message_id,expires_at:row.expires_at,delete_state:row.delete_state,delete_attempts:row.delete_attempts}))} as const;
- let deleted=0,terminal=0,failed=0,fallback=0;for(const row of due.data||[]){
-  const attempts=Number(row.delete_attempts||0),claimed=await supabase.from("city_posters_telegram_publications").update({delete_state:"claimed",delete_attempts:attempts+1,updated_at:now}).eq("event_id",row.event_id).eq("telegram_chat_id",row.telegram_chat_id).eq("telegram_message_id",row.telegram_message_id).is("deleted_at",null).eq("delete_state","pending").eq("delete_attempts",attempts).select("event_id").maybeSingle();if(claimed.error)throw claimed.error;if(!claimed.data)continue;
-  try{await telegramApi("deleteMessage",{chat_id:Number(row.telegram_chat_id),message_id:Number(row.telegram_message_id)});const u=await supabase.from("city_posters_telegram_publications").update({deleted_at:new Date().toISOString(),updated_at:new Date().toISOString(),last_error:null,delete_state:"deleted"}).eq("event_id",row.event_id).eq("delete_state","claimed");if(u.error)throw u.error;deleted++}
-  catch(e){const stamp=new Date().toISOString(),message=e instanceof Error?e.message.slice(0,450):"telegram_delete_failed",terminalError=isTelegramDeleteTerminal(e),age=Date.now()-Date.parse(String(row.published_at||now)),useFallback=terminalError||attempts>=3||age>=48*60*60*1000,next=new Date(Date.now()+(useFallback?60*60*1000:15*60*1000)).toISOString();const u=await supabase.from("city_posters_telegram_publications").update({updated_at:stamp,next_delete_at:next,delete_state:useFallback?"fallback_pending":"pending",mtproto_required:useFallback,last_error:`${terminalError?telegramDeleteTerminalPrefix:""}${message}`}).eq("event_id",row.event_id).eq("telegram_chat_id",row.telegram_chat_id).eq("telegram_message_id",row.telegram_message_id).eq("delete_state","claimed");if(u.error)throw u.error;if(terminalError){terminal++;fallback++}else failed++}
+ const table="city_posters_telegram_publications";
+ // A dry-run must not recover claims, mutate rows, call Telegram or schedule
+ // anything. Stale claims are bounded to expired rows only.
+ if(!dryRun){
+  const stale=await supabase.from(table).update({delete_state:"pending",next_delete_at:now,updated_at:now}).is("deleted_at",null).eq("delete_state","claimed").lte("expires_at",now).lt("updated_at",new Date(Date.now()-15*60*1000).toISOString()).select("event_id");
+  if(stale.error)throw stale.error;
  }
- return{checked:(due.data||[]).length,deleted,terminal,failed,fallback} as const;
+ const due=await supabase.from(table).select(expiryQueueColumns).is("deleted_at",null).lte("expires_at",now).or(`next_delete_at.is.null,next_delete_at.lte.${now}`).eq("delete_state","pending").order("expires_at",{ascending:true}).limit(Math.max(1,Math.min(Number.isInteger(limit)?limit:100,200)));
+ if(due.error)throw due.error;
+ const rows=(due.data||[]) as ExpiryQueueRow[];
+ if(dryRun)return{checked:rows.length,deleted:0,terminal:0,failed:0,fallback:0,dryRun:true,targets:rows.map(row=>({event_id:row.event_id,telegram_chat_id:row.telegram_chat_id,telegram_message_id:row.telegram_message_id,expires_at:row.expires_at,delete_state:row.delete_state,delete_attempts:row.delete_attempts}))} as const;
+
+ // Modify only the exact snapshot selected or claimed, including revision,
+ // expiry, retry deadline and fingerprint. A moved/refreshed publication
+ // must never be closed by an older attempt.
+ const matchExact=async(row:ExpiryQueueRow,patch?:Record<string,unknown>)=>{
+  const base=patch===undefined?supabase.from(table).select("event_id"):supabase.from(table).update(patch).select("event_id");
+  let q=base.eq("event_id",row.event_id).eq("city_id",row.city_id).eq("telegram_chat_id",row.telegram_chat_id).eq("telegram_message_id",row.telegram_message_id).eq("published_at",row.published_at).eq("expires_at",row.expires_at).lte("expires_at",new Date().toISOString()).eq("updated_at",row.updated_at).eq("delete_state",row.delete_state).eq("delete_attempts",row.delete_attempts).eq("mtproto_required",row.mtproto_required).is("deleted_at",null);
+  q=row.next_delete_at===null?q.is("next_delete_at",null):q.eq("next_delete_at",row.next_delete_at);
+  q=row.publication_fingerprint===null?q.is("publication_fingerprint",null):q.eq("publication_fingerprint",row.publication_fingerprint);
+  q=row.last_error===null?q.is("last_error",null):q.eq("last_error",row.last_error);
+  const result=await q.maybeSingle();if(result.error)throw result.error;
+  return result.data?.event_id===row.event_id;
+ };
+ let deleted=0,terminal=0,failed=0,fallback=0,conflicts=0;
+ for(const row of rows){
+  const published=Date.parse(row.published_at),expiry=Date.parse(row.expires_at);
+  if(!Number.isFinite(published)||!Number.isFinite(expiry)||expiry>Date.now()||!Number.isSafeInteger(row.telegram_chat_id)||row.telegram_chat_id>=0||!Number.isSafeInteger(row.telegram_message_id)||row.telegram_message_id<=0||!Number.isSafeInteger(row.delete_attempts)||row.delete_attempts<0){failed++;continue;}
+  const stamp=new Date().toISOString(),legacyTerminal=row.last_error?.startsWith(telegramDeleteTerminalPrefix)===true;
+  // The legacy terminal marker stranded the queue. Move the exact due
+  // target to MTProto without retrying an API that already rejected it.
+  // The same rule applies to old messages outside Bot API's deletion window.
+  if(legacyTerminal||row.mtproto_required||Date.now()-published>=48*60*60*1000||row.delete_attempts>=4){
+   if(await matchExact(row,{delete_state:"fallback_pending",mtproto_required:true,next_delete_at:stamp,updated_at:stamp})){fallback++;if(legacyTerminal)terminal++;}
+   else conflicts++;
+   continue;
+  }
+  const claim:ExpiryQueueRow={...row,delete_state:"claimed",delete_attempts:row.delete_attempts+1,updated_at:stamp};
+  if(!await matchExact(row,{delete_state:claim.delete_state,delete_attempts:claim.delete_attempts,updated_at:claim.updated_at})){conflicts++;continue;}
+  // Re-read the claimed revision before the external call. A refresh or
+  // another worker that won between selection and claim must not be deleted.
+  if(!await matchExact(claim)){conflicts++;continue;}
+  let telegramError:unknown=null;
+  try{
+   if(await telegramApi("deleteMessage",{chat_id:row.telegram_chat_id,message_id:row.telegram_message_id})!==true)throw new Error("telegram_delete_not_acknowledged");
+  }catch(error){telegramError=error;}
+  const finished=new Date().toISOString();
+  if(telegramError===null){
+   if(await matchExact(claim,{deleted_at:finished,updated_at:finished,last_error:null,delete_state:"deleted",mtproto_required:false,next_delete_at:null}))deleted++;
+   else {conflicts++;failed++;}
+   continue;
+  }
+  const terminalError=isTelegramDeleteTerminal(telegramError),useFallback=terminalError||claim.delete_attempts>=4||Date.now()-published>=48*60*60*1000;
+  const message=telegramError instanceof Error?telegramError.message.slice(0,450):"telegram_delete_failed";
+  const next=new Date(Date.now()+(useFallback?60*60*1000:15*60*1000)).toISOString();
+  if(await matchExact(claim,{updated_at:finished,next_delete_at:next,delete_state:useFallback?"fallback_pending":"pending",mtproto_required:useFallback,last_error:`${terminalError?telegramDeleteTerminalPrefix:""}${message}` })){
+   if(useFallback)fallback++;if(terminalError)terminal++;else failed++;
+  }else {conflicts++;failed++;}
+ }
+ return{checked:rows.length,deleted,terminal,failed,fallback,conflicts} as const;
 }
 
 export async function publishDueCityPosterEvents({supabase,telegramApi,limit=50}:{supabase:SupabaseClient;telegramApi:TelegramApi;limit?:number}){
