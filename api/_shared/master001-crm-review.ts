@@ -1,4 +1,4 @@
-import { isMaster001CrmReceipt, isMaster001CrmRequestId, isMaster001CrmReview } from "../../src/admin/master001CrmReviewContract.js";
+import { isMaster001CrmReceipt, isMaster001CrmRequestId, isMaster001CrmReview, type Master001CrmReview } from "../../src/admin/master001CrmReviewContract.js";
 import { normalizeMasterProfile } from "./master-intake-canonical.cjs";
 
 const endpoint="https://n8n.go-irl.fun/webhook/grooming018-beauty-master-requests";
@@ -6,6 +6,20 @@ const json=(status:number,body:unknown)=>new Response(JSON.stringify(body),{stat
   "Content-Type":"application/json; charset=utf-8","Cache-Control":"private, no-store","Vary":"Authorization","X-Content-Type-Options":"nosniff",
 }});
 export const master001CrmActions = new Set(["master001_crm_list","master001_crm_read"]);
+// Private server-only match. The applicant's email is never returned to the browser.
+export async function fetchMaster001CrmReview(requestId:string,authorization:string,fetcher:typeof fetch=fetch,candidateEmail?:string):Promise<{review:Master001CrmReview;candidateMatch?:boolean}>{
+  if(!isMaster001CrmRequestId(requestId)||!/^Bearer [^\s]+$/.test(authorization))throw Error("crm_review_unavailable");
+  const response=await fetcher(endpoint,{method:"POST",redirect:"error",headers:{authorization,"Content-Type":"application/json",accept:"application/json"},body:JSON.stringify({mode:"owner_crm_read",requestId,...(candidateEmail?{candidateEmail}:{})}),signal:AbortSignal.timeout(20000)});
+  if(!response.ok)throw Error("crm_review_unavailable");
+  const payload=await response.json() as {contract?:unknown;review?:unknown;candidateMatch?:unknown};
+  if(payload.contract!=="master001-crm-review-v1"||!isMaster001CrmReview(payload.review)||payload.review.requestId!==requestId)throw Error("crm_review_unavailable");
+  const review=payload.review;
+  const normalized=normalizeMasterProfile({profile_details:review.profile,services:review.services,
+      availability:review.availability,booking_mode:review.bookingMode,public_email:true});
+  if(!normalized||candidateEmail&&typeof payload.candidateMatch!=="boolean")throw Error("crm_review_unavailable");
+  return {review,...(candidateEmail?{candidateMatch:payload.candidateMatch===true}:{})};
+}
+
 export async function handleMaster001CrmReview(
   body:Record<string,unknown>, role:string, authorization:string, fetcher:typeof fetch=fetch,
 ):Promise<Response>{

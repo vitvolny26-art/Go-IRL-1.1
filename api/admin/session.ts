@@ -175,6 +175,11 @@ export async function handleAdminSession(request: Request) {
         return json(503, { error: "registered_user_count_unavailable" });
       }
     }
+    if (action === "master001_crm_draft_status" || action === "master001_crm_prepare_draft" || action === "master001_crm_provision_draft") {
+      if (result.role !== "superadmin" || !body) return json(403, { error: "access_denied" });
+      const { handleMaster001CrmDraft } = await import("../_shared/master001-crm-draft.js");
+      return handleMaster001CrmDraft(body,result,request.headers.get("authorization") || "");
+    }
     if (action === "master001_crm_list" || action === "master001_crm_read") {
       if (result.role !== "superadmin" || !body) return json(403, { error: "access_denied" });
       const { handleMaster001CrmReview } = await import("../_shared/master001-crm-review.js");
