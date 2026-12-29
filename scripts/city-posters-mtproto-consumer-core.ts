@@ -79,6 +79,8 @@ export function isExactReconcileReceipt(row: FallbackTarget, receipt: unknown, n
   return r.event_id === row.event_id && r.city_id === row.city_id &&
     r.telegram_chat_id === row.telegram_chat_id && r.telegram_message_id === row.telegram_message_id &&
     r.publication_fingerprint === row.publication_fingerprint &&
+    validDate(r.expires_at) && Date.parse(r.expires_at) === Date.parse(row.expires_at) &&
+    validDate(r.updated_at) && Date.parse(r.updated_at) === Date.parse(now) && r.delete_attempts === row.delete_attempts &&
     validDate(r.deleted_at) && Date.parse(r.deleted_at) === Date.parse(now) &&
     r.delete_state === "deleted" && r.mtproto_required === false && r.next_delete_at === null && r.last_error === null;
 }
@@ -93,4 +95,52 @@ export function deletionEvidence(beforePresent: boolean, afterPresent: boolean, 
 
 export function canReconcile(evidence: DeletionEvidence): boolean {
   return evidence === "confirmed_deleted";
+}
+
+// Keep review/retry records out of both the new Edge queue and the live legacy
+// Edge's terminal-prefix filter until the approved Edge cutover.
+const mtprotoTerminalPrefix = "terminal_telegram_delete:mtproto_";
+export type FallbackReviewReason = "initially_absent" | "delete_forbidden" | "identity_mismatch" | "retry_exhausted";
+export const MAX_FALLBACK_ATTEMPTS = 8;
+
+export function isDeleteForbidden(error: unknown): boolean {
+  // mtcute may resolve a different RpcError constructor in Deno.
+  if (!(error instanceof Error)) return false;
+  const rpc = error as Error & {code?: unknown; text?: unknown};
+  return rpc.code === 403 && rpc.text === "MESSAGE_DELETE_FORBIDDEN";
+}
+
+export function exactMessagePresent(value: unknown, messageId: number): boolean {
+  if (!Array.isArray(value) || value.length !== 1) throw new Error("del000_invalid_message_readback");
+  const message = value[0];
+  if (message === null) return false;
+  if (typeof message !== "object" || !message || message.id !== messageId) throw new Error("del000_message_identity_mismatch");
+  return true;
+}
+
+export function fallbackDisposition(row: FallbackTarget, now: string, reason: FallbackReviewReason | "retryable") {
+  if (!isDueFallbackTarget(row, now)) throw new Error("del000_invalid_disposition_target");
+  const attempts = row.delete_attempts + 1;
+  const reviewReason = reason !== "retryable" ? reason : attempts >= MAX_FALLBACK_ATTEMPTS ? "retry_exhausted" : null;
+  return {
+    updated_at: now,
+    deleted_at: null,
+    delete_state: reviewReason ? "needs_review" : "fallback_pending",
+    mtproto_required: !reviewReason,
+    next_delete_at: reviewReason ? null : new Date(Date.parse(now) + Math.min(360, 15 * 2 ** Math.min(attempts - 1, 5)) * 60_000).toISOString(),
+    delete_attempts: attempts,
+    last_error: mtprotoTerminalPrefix + (reviewReason ? reviewReason : "retry_deferred"),
+  } as const;
+}
+
+export function isExactDispositionReceipt(row: FallbackTarget, receipt: unknown, body: ReturnType<typeof fallbackDisposition>): boolean {
+  if (!Array.isArray(receipt) || receipt.length !== 1 || !receipt[0] || typeof receipt[0] !== "object") return false;
+  const r = receipt[0];
+  const sameTime = (a: unknown, b: unknown) => a === null && b === null || validDate(a) && validDate(b) && Date.parse(a) === Date.parse(b);
+  return r.event_id === row.event_id && r.city_id === row.city_id &&
+    r.telegram_chat_id === row.telegram_chat_id && r.telegram_message_id === row.telegram_message_id &&
+    r.publication_fingerprint === row.publication_fingerprint && sameTime(r.expires_at,row.expires_at) &&
+    sameTime(r.updated_at, body.updated_at) && r.deleted_at === null &&
+    r.delete_state === body.delete_state && r.mtproto_required === body.mtproto_required &&
+    sameTime(r.next_delete_at,body.next_delete_at) && r.delete_attempts === body.delete_attempts && r.last_error === body.last_error;
 }

@@ -19,7 +19,9 @@ concurrency:
 jobs:
   probe:
     name: Read-only MTProto probe
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    environment: production
     timeout-minutes: 10
     env:
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -29,15 +31,15 @@ jobs:
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       DEL000_PROBE_LIMIT: ${{ inputs.limit }}
     steps:
-      - name: Checkout exact main
+      - name: Checkout exact workflow commit
         uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.sha }}
 
       - name: Setup Deno
         uses: denoland/setup-deno@v2
         with:
-          deno-version: v2.x
+          deno-version: v2.9.7
 
       - name: Run read-only probe
         run: |
@@ -47,4 +49,4 @@ jobs:
           test -n "${TELEGRAM_API_ID}"
           test -n "${TELEGRAM_API_HASH}"
           test -n "${TELEGRAM_BOT_TOKEN}"
-          deno run --allow-net --allow-env scripts/city-posters-mtproto-probe.ts
+          deno run -A --unstable-ffi --node-modules-dir=auto scripts/city-posters-mtproto-probe.ts

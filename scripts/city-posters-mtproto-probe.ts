@@ -1,3 +1,4 @@
+import { exactMessagePresent } from "./city-posters-mtproto-consumer-core.ts";
 import { MemoryStorage } from "jsr:@mtcute/core@0.32.2";
 import { TelegramClient } from "jsr:@mtcute/deno@0.32.2";
 import { resolveCityTelegramChatId, resolveCityTelegramUsername } from "../api/_shared/telegram-city-publication-core.ts";
@@ -32,17 +33,21 @@ const telegram = new TelegramClient({
   disableUpdates: true,
 });
 
+const limit = integer("DEL000_PROBE_LIMIT");
+if (limit > 100) throw new Error("del000_probe_limit_exceeded");
 const headers = { apikey: serviceRoleKey, Authorization: `Bearer ${serviceRoleKey}` };
 const url = new URL(`${supabaseUrl}/rest/v1/city_posters_telegram_publications`);
 url.searchParams.set("select", "event_id,city_id,telegram_chat_id,telegram_message_id,expires_at,deleted_at,last_error");
 url.searchParams.set("expires_at", `lte.${new Date().toISOString()}`);
 url.searchParams.set("deleted_at", "is.null");
 url.searchParams.set("last_error", "like.terminal_*");
-url.searchParams.set("order", "expires_at.asc");
+url.searchParams.set("order", "expires_at.asc,event_id.asc");
+url.searchParams.set("limit", String(limit));
 
 const response = await fetch(url, { headers });
 if (!response.ok) throw new Error(`del000_probe_ledger_lookup_failed:${response.status}`);
 const rows = await response.json() as Publication[];
+if (!Array.isArray(rows) || rows.length > limit) throw new Error("del000_probe_invalid_response");
 
 const result: Array<Record<string, unknown>> = [];
 try {
@@ -61,10 +66,10 @@ try {
         result.push({ ...base, state: "ambiguous", reason: "resolved_chat_identity_mismatch" });
         continue;
       }
-      const message = (await telegram.getMessages(chat.id, [row.telegram_message_id]))[0] ?? null;
+      const message = exactMessagePresent(await telegram.getMessages(chat.id, [row.telegram_message_id]),row.telegram_message_id);
       result.push({ ...base, state: message ? "present" : "absent", evidence: "mtproto_getMessages", read_only: true });
-    } catch (error) {
-      result.push({ ...base, state: "ambiguous", reason: error instanceof Error ? error.message.slice(0, 180) : "mtproto_read_failed" });
+    } catch {
+      result.push({ ...base, state: "ambiguous", reason: "mtproto_read_failed" });
     }
   }
 } finally {
