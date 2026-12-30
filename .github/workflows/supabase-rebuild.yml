@@ -1,0 +1,43 @@
+name: Supabase rebuild
+
+on:
+  pull_request:
+    paths:
+      - "supabase/baseline/**"
+      - "supabase/migrations/**"
+      - "scripts/supabase-rebuild/**"
+      - ".github/workflows/supabase-rebuild.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: postgres
+      PGDATABASE: goirl_rebuild
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Create empty database
+        run: createdb goirl_rebuild
+
+      - name: Rebuild and check the schema
+        run: scripts/supabase-rebuild/rebuild.sh
