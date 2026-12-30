@@ -105,7 +105,8 @@ describe("AFISHI015 Festivals UX parity", () => {
     expect(catalog).toContain('className="city-posters-event-detail"');
     expect(catalog).toContain('className="city-posters-event-detail-close"');
     expect(catalog).toContain('<X />');
-    expect(catalog).toContain("window.history.back()");
+    expect(catalog).toContain("if (onCloseDetail) onCloseDetail();");
+    expect(page).toContain("onCloseDetail={handleBack}");
     expect(catalog).toContain('className="city-posters-event-detail-scroll"');
     expect(catalog).toContain('className="city-posters-event-detail-actions"');
     expect(styles).toContain(".city-posters-event-list--detail{position:fixed;inset:0;z-index:50;width:100dvw;height:100dvh;margin:0;overflow:hidden;}");

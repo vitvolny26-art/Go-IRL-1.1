@@ -1622,3 +1622,40 @@ button, input, textarea, select { letter-spacing: 0; }
   text-overflow: ellipsis !important;
   white-space: nowrap !important;
 }
+
+
+/* One semantic Home target, including the image and its localized caption. */
+.app-header .header-brand.header-brand--home {
+  width: 92px !important;
+  min-width: 92px !important;
+  max-width: 92px !important;
+  height: 84px !important;
+  min-height: 84px !important;
+  max-height: 84px !important;
+  flex: 0 0 92px !important;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  overflow: visible !important;
+}
+.app-header .header-brand.header-brand--home img {
+  flex: 0 0 auto;
+  width: 58px !important;
+  min-width: 58px !important;
+  max-width: 58px !important;
+  height: 58px !important;
+  min-height: 58px !important;
+  max-height: 58px !important;
+  object-fit: contain !important;
+}
+.header-brand-home-label {
+  display: block;
+  max-width: 100%;
+  color: var(--text);
+  font-size: 11px;
+  line-height: 1.15;
+  font-weight: 750;
+  text-align: center;
+  white-space: normal;
+}
+.header-brand--home:focus-visible { outline: 2px solid var(--lime); outline-offset: -2px; }

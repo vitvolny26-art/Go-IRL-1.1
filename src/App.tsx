@@ -99,6 +99,8 @@ import {
   buildTelegramShareUrl,
   parseInvitationStartParam,
 } from "./invitationLink";
+import { navigationCopy } from "./navigationCopy";
+import { closeOfferDetail } from "./offers/offerNavigation";
 import { isOffersDomainPath, isServicesDomainPath, shouldShowInternalHeader } from "./appDomainRoutes";
 import { EventWeatherStrip } from "./components/EventWeatherStrip";
 import { isOutdoorGenericActivity } from "./eventWeather";
@@ -363,18 +365,37 @@ function App() {
   };
 }, []);
 
+  const returnToLauncher = () => {
+    setFocusedInviteActivityId(null);
+    setSelected(null);
+    setSelectedMembersOpen(false);
+    setSelectedChatRequest(0);
+    store.setView("home");
+    requestLaunchSurface();
+    if (window.location.pathname !== "/" || window.location.search || window.location.hash) window.history.pushState(null, "", "/");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  };
+  const handleInternalBack = () => {
+    if (selected) {
+      setSelected(null);
+      setSelectedMembersOpen(false);
+      setSelectedChatRequest(0);
+      setCompletion("");
+      setCompletionActivityId(null);
+      return;
+    }
+    const offerBack = closeOfferDetail(window.history, window.location.href);
+    if (offerBack === "replaced") window.dispatchEvent(new PopStateEvent("popstate"));
+    if (offerBack) return;
+    returnToLauncher();
+  };
+
   useEffect(() => {
-    if (selected || store.view !== "home") {
-      return showBackButton(() => {
-        if (selected) {
-          setSelected(null);
-          setSelectedChatRequest(0);
-        }
-        else store.setView("home");
-      });
+    if (shouldShowInternalHeader({ pathname: window.location.pathname, selected: Boolean(selected), view: store.view })) {
+      return showBackButton(handleInternalBack);
     }
     return undefined;
-  }, [selected, store.view, store]);
+  });
 
   useEffect(() => {
     if (invitationHandled.current) return;
@@ -626,31 +647,15 @@ function App() {
         leadingControl={showInternalHeader ? (
           <button
             className="header-icon-button city-posters-header-back"
-            onClick={() => {
-              setFocusedInviteActivityId(null);
-              setSelected(null);
-              setSelectedMembersOpen(false);
-              setSelectedChatRequest(0);
-              store.setView("home");
-              window.history.pushState(null, "", "/");
-              window.dispatchEvent(new PopStateEvent("popstate"));
-            }}
+            onClick={handleInternalBack}
             type="button"
-            aria-label="Back"
-            title="Back"
+            aria-label={navigationCopy[getStoredUiLanguage(store.language)].back}
+            title={navigationCopy[getStoredUiLanguage(store.language)].back}
           >
             <ArrowLeft />
           </button>
         ) : undefined}
-        onBrandClick={() => {
-          setFocusedInviteActivityId(null);
-          setSelected(null);
-          setSelectedMembersOpen(false);
-          setSelectedChatRequest(0);
-          store.setView("home");
-          window.history.pushState(null, "", "/");
-          window.dispatchEvent(new PopStateEvent("popstate"));
-        }}
+        onBrandClick={returnToLauncher}
         onCityChange={(cityId) => {
           setFocusedInviteActivityId(null);
           store.setSelectedCity(cityId);

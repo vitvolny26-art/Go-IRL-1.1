@@ -126,6 +126,9 @@ export function CityPostersEventCatalog({
   variant = "catalog",
   focusedSlug,
   onResolvedCity,
+  onResolvedCategory,
+  onOpenDetail,
+  onCloseDetail,
 }: {
   cityId: string;
   category?: CityPostersEventCategory;
@@ -136,6 +139,9 @@ export function CityPostersEventCatalog({
   variant?: "catalog" | "for-you";
   focusedSlug?: string | null;
   onResolvedCity?: (cityId: string) => void;
+  onResolvedCategory?: (vertical: CityPostersEventRow["vertical"]) => void;
+  onOpenDetail?: (slug: string) => void;
+  onCloseDetail?: () => void;
 }) {
   const t = copy[language];
   const exact = useQuery({
@@ -155,7 +161,8 @@ export function CityPostersEventCatalog({
   useEffect(() => {
     const resolvedCity = exact.data?.city_id;
     if (eventSlug && resolvedCity) onResolvedCity?.(resolvedCity);
-  }, [eventSlug, exact.data?.city_id, onResolvedCity]);
+    if (eventSlug && exact.data?.vertical) onResolvedCategory?.(exact.data.vertical);
+  }, [eventSlug, exact.data?.city_id, exact.data?.vertical, onResolvedCity, onResolvedCategory]);
 
   const result = eventSlug ? exact : catalog;
   const rows = eventSlug ? (exact.data ? [exact.data] : []) : (catalog.data || []);
@@ -185,6 +192,7 @@ export function CityPostersEventCatalog({
     {rows.map((row) => {
       const rowCityId = row.city_id || cityId;
       const detailsHref = `/city-posters?detail=${encodeURIComponent(row.canonical_slug)}`;
+      const openDetail = () => onOpenDetail ? onOpenDetail(row.canonical_slug) : window.location.assign(detailsHref);
       const planned = plan.isSuccess && plan.variables === row.canonical_slug;
       const cityLabel = getCity(rowCityId).name.cs;
       const descriptionLocationMatch = row.description.match(/📍\s*([^,\n]+),\s*([^\n]+)/);
@@ -203,8 +211,8 @@ export function CityPostersEventCatalog({
           ? resolveCityPostersSportFallbackArtwork(row, "catalog")
           : detailArtwork;
         const closeDetail = () => {
-          if (window.history.length > 1) window.history.back();
-          else window.location.href = "/city-posters";
+          if (onCloseDetail) onCloseDetail();
+          else window.location.replace("/city-posters");
         };
         return <article className="city-posters-event-detail" key={row.occurrence_id}>
           <img className="city-posters-event-detail-artwork" src={detailArtwork} alt="" onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = detailArtworkFallback; }} />
@@ -282,7 +290,7 @@ export function CityPostersEventCatalog({
               onTelegramShare={() => sharePreparedTelegramCityPostersEvent(row.canonical_slug, language)}
             />
           </div>
-          <button className="sport-card-main glass-event-card-main" type="button" onClick={() => { window.location.href = detailsHref; }}>
+          <button className="sport-card-main glass-event-card-main" type="button" onClick={openDetail}>
             <h3 className={isSportEvent ? "city-posters-sport-match-title" : undefined}>{row.title}</h3>
             <p>{row.venue_name || getCity(rowCityId).name[language]}</p>
           </button>
@@ -292,7 +300,7 @@ export function CityPostersEventCatalog({
             <EventCardMetaItem icon={<MapPin />} caption="" value={cardLocationLabel} ariaLabel={language === "ru" ? `Открыть карту: ${locationLabel}` : `Open map: ${locationLabel}`} onClick={() => openCityPostersMap(locationLabel, cityLabel)} />
           </div>
           <div className="activity-card-footer compact-sport-actions">
-            <EventDetailsAction label={t.details} onClick={() => { window.location.href = detailsHref; }} />
+            <EventDetailsAction label={t.details} onClick={openDetail} />
             <button className="card-join" type="button" disabled={plan.isPending} onClick={() => plan.mutate(row.canonical_slug)}>
               {planned ? t.planned : t.plan}
             </button>
@@ -312,7 +320,7 @@ export function CityPostersEventCatalog({
           <div className="city-posters-event-actions">
             {eventSlug
               ? row.occurrence_url ? <a href={row.occurrence_url} target="_blank" rel="noopener noreferrer"><ExternalLink /><span>{t.source}</span></a> : null
-              : <a href={detailsHref}><span>{t.details}</span></a>}
+              : <a href={detailsHref} onClick={(event) => { if (onOpenDetail && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); openDetail(); } }}><span>{t.details}</span></a>}
             <button type="button" disabled={plan.isPending} onClick={() => plan.mutate(row.canonical_slug)}>
               {planned ? t.planned : t.plan}
             </button>

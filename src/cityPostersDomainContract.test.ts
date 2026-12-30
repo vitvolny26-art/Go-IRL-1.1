@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 
 const appEntry = readFileSync(resolve(process.cwd(), "src/app-entry.ts"), "utf8");
 const cityPage = readFileSync(resolve(process.cwd(), "src/city-posters/CityPostersPage.tsx"), "utf8");
+const cityNavigation = readFileSync(resolve(process.cwd(), "src/city-posters/cityPostersNavigation.ts"), "utf8");
 const cityCss = readFileSync(resolve(process.cwd(), "src/city-posters/city-posters.css"), "utf8");
 const launchPage = readFileSync(resolve(process.cwd(), "src/LaunchPage.tsx"), "utf8");
 const servicesPortal = readFileSync(resolve(process.cwd(), "src/beauty/ServicesBottomNavigationPortal.tsx"), "utf8");
@@ -55,7 +56,7 @@ describe("City Posters Services/Beauty shell contract", () => {
   it("uses one Services bottom navigation without a duplicate category tab strip", () => {
     expect(cityPage).not.toContain("ProductDomainTabs");
     expect(servicesPortal).not.toContain("ProductDomainTabs");
-    expect(cityPage).toContain('type CityPostersPrimaryView = "home" | "for-you" | "catalog" | "planned"');
+    expect(cityNavigation).toContain('type CityPostersPrimaryView = "home" | "for-you" | "catalog" | "planned"');
     expect(cityPage).toContain('className="bottom-nav"');
     expect(cityPage).not.toContain("city-posters-bottom-nav");
     expect(cityPage).not.toContain("city-posters-category-tabs");

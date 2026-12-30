@@ -260,6 +260,7 @@ function BeautyMasterWorkspaceContent({ scope }: { scope: BeautyWorkspaceScope }
           <ArrowLeft />
         </button>
       )}
+      brandHome={false}
       onBrandClick={() => window.location.assign("/services")}
       onCityChange={useAppStore.getState().setSelectedCity}
       onLanguageChange={setLanguage}

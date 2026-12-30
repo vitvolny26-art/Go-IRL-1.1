@@ -1,5 +1,5 @@
 import { createPortal } from "react-dom";
-import { useMemo, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useMemo, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CalendarCheck,
@@ -16,6 +16,7 @@ import {
   Star,
   X,
 } from "lucide-react";
+import { showBackButton } from "../../telegram";
 import { getCurrentUserKey } from "../../authSession";
 import { cinemaSocialMovieLink } from "./cinemaSocialLink";
 import { useAppStore } from "../../store";
@@ -541,6 +542,12 @@ function CatalogMovieCard({
   const [detailsOpen, setDetailsOpen] = useState(openDetailsInitially);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [scheduleOpen, setScheduleOpen] = useState(false);
+  useEffect(() => {
+    if (scheduleOpen) return showBackButton(() => setScheduleOpen(false), { priority: 10 });
+    if (calendarOpen) return showBackButton(() => setCalendarOpen(false), { priority: 10 });
+    if (detailsOpen) return showBackButton(() => setDetailsOpen(false), { priority: 10 });
+    return undefined;
+  }, [calendarOpen, detailsOpen, scheduleOpen]);
   const weekRows = rowsForSelectedWeek(group, selectedDate || dates[0] || "");
   const row = weekRows[0] || group.rows[0];
   const t = copy[language];
@@ -613,6 +620,12 @@ function ForYouMovieCard({
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [scheduleOpen, setScheduleOpen] = useState(false);
+  useEffect(() => {
+    if (scheduleOpen) return showBackButton(() => setScheduleOpen(false), { priority: 10 });
+    if (calendarOpen) return showBackButton(() => setCalendarOpen(false), { priority: 10 });
+    if (detailsOpen) return showBackButton(() => setDetailsOpen(false), { priority: 10 });
+    return undefined;
+  }, [calendarOpen, detailsOpen, scheduleOpen]);
   const [venuesOpen, setVenuesOpen] = useState(false);
   const weekRows = rowsForSelectedWeek(group, selectedDate || dates[0] || "");
   const row = weekRows[0] || group.rows[0];
