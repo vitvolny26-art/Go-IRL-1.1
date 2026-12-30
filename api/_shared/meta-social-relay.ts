@@ -196,6 +196,10 @@ export function summarizeFastRelay(rows:ApprovedRelayRow[],target:FastRelayTarge
  return {fast:true as const,...target,state,published,retryAfterSeconds};
 }
 
+// The relay is scheduled every 15 minutes; published master posts are rechecked
+// only by the first run of each hour. Publication still checks its own source.
+export const isMasterReconcileRun=(now=new Date())=>now.getUTCMinutes()<15;
+
 export async function runProductionMetaSocialRelay(target?:FastRelayTarget){
  if(target&&!parseFastRelayTarget(target))throw Error("meta_relay_fast_scope_invalid");
  if(readEnv("VERCEL_ENV")!=="production"||readEnv("META_PILOT_EXPIRY_ENABLED")!=="true")return {disabled:true};
@@ -279,10 +283,12 @@ export async function runProductionMetaSocialRelay(target?:FastRelayTarget){
 
  // Revocation/source changes of an explicitly opted-in master campaign may make existing feeds due.
  // Only scheduled invocation reconciles campaign scope; fast exact target returns above.
- const masterReconcile=await db.rpc("int009_social_008_reconcile_master");
- if(masterReconcile.error&&!(["42883","PGRST202"].includes(masterReconcile.error.code)))throw Error("meta_relay_master_reconcile_failed");
- const preparedReconcile=await db.rpc("int009_social_017_reconcile_prepared");
- if(preparedReconcile.error&&!(["42883","PGRST202"].includes(preparedReconcile.error.code)))throw Error("meta_relay_prepared_reconcile_failed");
+ if(isMasterReconcileRun()){
+  const masterReconcile=await db.rpc("int009_social_008_reconcile_master");
+  if(masterReconcile.error&&!(["42883","PGRST202"].includes(masterReconcile.error.code)))throw Error("meta_relay_master_reconcile_failed");
+  const preparedReconcile=await db.rpc("int009_social_017_reconcile_prepared");
+  if(preparedReconcile.error&&!(["42883","PGRST202"].includes(preparedReconcile.error.code)))throw Error("meta_relay_prepared_reconcile_failed");
+ }
  // Generic approved activity revisions share the same ledger and runtime. Legacy
  // processing above is deliberately unchanged. No manifest = no new Graph POST.
  const due=await table().select("event_id,revision").not("approval_manifest","is",null)

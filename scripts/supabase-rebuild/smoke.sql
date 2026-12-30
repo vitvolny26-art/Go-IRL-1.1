@@ -15,6 +15,15 @@ begin
     raise exception 'users_can_change_account_status';
   end if;
 
+  if not has_function_privilege('service_role', 'public.master001_retained_feed_is_current(uuid, text)', 'execute') then
+    raise exception 'master_reconcile_not_executable';
+  end if;
+
+  if has_table_privilege('anon', 'public.communication_routes', 'select')
+    or has_table_privilege('anon', 'public.activity_external_telegram_chats', 'insert') then
+    raise exception 'guests_have_unneeded_table_privileges';
+  end if;
+
   insert into public.app_users (auth_provider, provider_user_id, user_key)
   select 'google', 'smoke-' || n, 'user:smoke-' || n from generate_series(1, 3) n;
   insert into public.activities (
