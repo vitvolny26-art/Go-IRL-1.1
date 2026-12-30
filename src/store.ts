@@ -761,6 +761,10 @@ export const useAppStore = create<AppState>((set, get) => {
         user_key: userKey,
         display_name: displayName,
         status });
+      if (error?.message === "event_full") {
+        await reload();
+        return "full";
+      }
       if (error) throw error;
       await reload();
       return status;
