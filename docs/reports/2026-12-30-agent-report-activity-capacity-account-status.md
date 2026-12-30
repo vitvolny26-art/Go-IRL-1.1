@@ -31,23 +31,26 @@ Enforce activity capacity in the database and stop a blocked account from reacti
 - Migration `20261230170000_activity_capacity_and_account_status_guard.sql`: capacity trigger with an activity row lock, and column-level update rights on `app_users`.
 - The client shows a database `event_full` rejection as a full event.
 - Contract test for both rules.
+- Applied to the production database on 2026-12-30 with owner approval, recorded as version `20261230151841`.
 
 ## Checks
 
 - Local PostgreSQL 16 with a partial schema replay: 40 parallel joins for 3 places gave 3 members; upsert, promotion from waiting and self-reactivation were also checked. PASS
+- Production preflight: both gaps confirmed, no conflicting triggers, no overbooked activities. PASS
+- Production check after applying, in a rolled-back transaction: third join for 2 places rejected with `event_full`, own `status` update denied, `language_code` update allowed. PASS
 - `pnpm run lint`, `build`, `test`, `typecheck`: BLOCKED — package registry unavailable in the agent workspace
 - `node scripts/repo-check.cjs`: PASS
 
 ## Risks
 
-- The repository migrations do not fully reproduce production. Compare the live trigger, policies and grants before applying.
+- The repository migrations do not fully reproduce production.
 - Activities that are already overbooked keep their members and accept no new ones until a place is free.
 - A blocked account can still sign in and read.
 
 ## Not touched
 
-- Production database, `main`, edge functions, n8n, secrets.
+- The TEST database, edge functions, n8n, secrets.
 
 ## Next step
 
-Run a read-only preflight on production, then apply the migration.
+Restore the missing schema history in the repository from the production migration records.
