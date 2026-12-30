@@ -42,6 +42,7 @@ import { getCurrentAuthIdentity, canSignOutFromGoIrlWeb, signOutGoIrlOnThisSite,
 import { cities, getCity } from "./config/cities";
 import { getStoredUiLanguage, getTranslation, localeByLanguage, uiLanguageChangedEvent, type UiLanguage } from "./i18n";
 import { requestLaunchSurface } from "./launchNavigation";
+import { rememberDomainTab, popDomainTab } from "./domainBackStack";
 import { formatEventTime } from "./eventTime";
 import {
   applyDiscoverFilters,
@@ -281,6 +282,15 @@ function App() {
     setNotice(msg);
     toastTimer.current = window.setTimeout(() => setNotice(""), 2200);
   };
+  const tabHistory = useRef<AppView[]>([]);
+  const restoringTab = useRef(false);
+  // All tab transitions (including category buttons, swipes, and internal forms)
+  // go through the store. Record them centrally, rather than only bottom-nav clicks.
+  useEffect(() => useAppStore.subscribe((next, previous) => {
+    if (!restoringTab.current && next.view !== previous.view) {
+      tabHistory.current = rememberDomainTab(tabHistory.current, previous.view, next.view);
+    }
+  }), []);
   const invitationHandled = useRef(false);
   const tabSwipeStart = useRef<{ x: number; y: number } | null>(null);
   const t = getTranslation(store.language);
@@ -371,6 +381,7 @@ function App() {
     setSelectedMembersOpen(false);
     setSelectedChatRequest(0);
     store.setView("home");
+    tabHistory.current = [];
     requestLaunchSurface();
     if (window.location.pathname !== "/" || window.location.search || window.location.hash) window.history.pushState(null, "", "/");
     window.dispatchEvent(new PopStateEvent("popstate"));
@@ -387,6 +398,16 @@ function App() {
     const offerBack = closeOfferDetail(window.history, window.location.href);
     if (offerBack === "replaced") window.dispatchEvent(new PopStateEvent("popstate"));
     if (offerBack) return;
+    const { previous, stack } = popDomainTab(tabHistory.current, store.view);
+    tabHistory.current = stack;
+    if (previous) {
+      setEditingActivity(null);
+      setEditingSeriesScope(null);
+      setCopyingActivity(null);
+      restoringTab.current = true;
+      try { store.setView(previous); } finally { restoringTab.current = false; }
+      return;
+    }
     returnToLauncher();
   };
 

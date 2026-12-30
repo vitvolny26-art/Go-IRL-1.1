@@ -1,3 +1,4 @@
+import { savePublicOfflineCards } from "./offlinePublicSnapshot";
 import { supabase } from "./supabase";
 import type { Language } from "./types";
 
@@ -63,7 +64,7 @@ export const loadPublicActivityPreviews = async (
   });
   if (result.error) throw result.error;
 
-  return ((result.data || []) as PublicActivityPreviewRow[]).slice(0, 4).map((row) => ({
+  const previews = ((result.data || []) as PublicActivityPreviewRow[]).slice(0, 4).map((row) => ({
     id: row.id,
     title: localizedTitle(row, language),
     date: row.event_date,
@@ -71,6 +72,8 @@ export const loadPublicActivityPreviews = async (
     address: row.address,
     price: Number(row.price) || 0,
   }));
+  if (!dependencies.client) savePublicOfflineCards("activities", cityId, language, "preview", previews.map(row => ({ title: row.title, date: row.date + " " + row.time, location: row.address, until: row.date })));
+  return previews;
 };
 
 export const loadPublicActivityCatalogRows = async (

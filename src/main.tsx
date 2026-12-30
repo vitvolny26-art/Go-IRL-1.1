@@ -455,6 +455,7 @@ function MainSurface() {
   }, []);
 
   const openApp = (path: "/activities" | "/services") => {
+    if (navigator.onLine === false) { window.location.assign(path); return; }
     window.history.pushState(null, "", path);
     previousPath.current = normalizeAppPath(path);
     useAppStore.setState({ view: defaultDomainEntryView(path) ?? "home", selectedCategory: null });

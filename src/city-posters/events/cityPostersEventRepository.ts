@@ -1,3 +1,4 @@
+import { savePublicOfflineCards } from "../../offlinePublicSnapshot";
 import { cities } from "../../config/cities";
 import { supabase } from "../../supabase";
 import type { Language } from "../../types";
@@ -69,9 +70,11 @@ async function loadVertical({
     p_limit: 100,
   });
   if (error) throw new Error(`city_posters_event_catalog_failed:${error.code || "unknown"}`);
-  return (Array.isArray(data) ? data : []).map((row) => ({
+  const rows = (Array.isArray(data) ? data : []).map((row) => ({
     ...(row as CityPostersEventRow), hero_media_url: normalizeCityPostersMediaUrl((row as CityPostersEventRow).hero_media_url),
   }));
+  if (!query && timeFilter === "upcoming") savePublicOfflineCards("city-posters", cityId, language, vertical, rows.filter(row => !isCityPostersOffer(row)).map(row => ({ title: row.title, description: row.description, date: row.starts_at, location: row.venue_name || row.venue_address || "", until: row.ends_at || row.starts_at })));
+  return rows;
 }
 
 type EventCatalogOptions = {

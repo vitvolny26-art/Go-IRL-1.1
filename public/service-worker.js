@@ -4,6 +4,7 @@ const offlineCache = "go-irl-offline-v7";
 const assetCache = "go-irl-assets-v1";
 const maxCachedAssets = 200;
 const offlineUrl = "/offline.html";
+// Read-only offline viewer uses its separately projected public summaries; never cache API responses.
 const appShellUrls = [offlineUrl];
 const artworkPath = /^\/services\/(?:cards-3x4|sheets-9x16|share-6x5|icons|portfolio-3x4|category-backgrounds)\/[a-z0-9_-]+\.(?:webp|png|jpe?g|avif|svg)$/i;
 

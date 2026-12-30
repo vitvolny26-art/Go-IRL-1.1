@@ -239,8 +239,12 @@ try {
     serverClosed = true;
     const offlineUrl = `${origin}/web002-offline-${Date.now()}`;
     await page.call("Page.navigate", { url: offlineUrl });
-    await waitFor(page.call, `document.body?.innerText?.includes('Нет соединения') === true`, "offline fallback", 100);
-    assert((await evaluate(page.call, "document.title")).includes("нет соединения"), "offline fallback title mismatch");
+    await waitFor(page.call, "document.querySelector('#notice')?.textContent?.length > 0 && document.querySelectorAll('.tile').length === 4", "offline viewer", 100);
+    assert((await evaluate(page.call, "document.title")).includes("GO IRL"), "offline viewer title mismatch");
+    await evaluate(page.call, "document.querySelectorAll('.tile')[1].click()");
+    await waitFor(page.call, "!document.querySelector('.tile') && !document.querySelector('#back').hidden", "offline section", 100);
+    await evaluate(page.call, "document.querySelector('#back').click()");
+    await waitFor(page.call, "document.querySelectorAll('.tile').length === 4", "offline back", 100);
     console.log("offline_fallback=green");
     console.log("GO_IRL_WEB002_A2_BROWSER_PWA_GREEN");
   } finally {

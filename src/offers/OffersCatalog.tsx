@@ -1,3 +1,4 @@
+import { savePublicOfflineCards } from "../offlinePublicSnapshot";
 import { useEffect, useState, type FormEvent } from "react";
 import { Plus, X } from "lucide-react";
 import { getTrustedAccessToken } from "../authSession";
@@ -51,7 +52,11 @@ export function OffersCatalog({ language, cityId, legacyOffers = [] }: { languag
       const response = await fetch(offerReadUrl, { signal });
       const data = await response.json() as { offers?: PublicOffer[]; error?: string };
       if (!response.ok) throw new Error(data.error || "offers_unavailable");
-      if (!signal?.aborted) setOffers(Array.isArray(data.offers) ? data.offers : []);
+      if (!signal?.aborted) {
+        const next = Array.isArray(data.offers) ? data.offers : [];
+        setOffers(next);
+        if (!requestedSlug) savePublicOfflineCards("offers", listCity, language, "catalog", next.map(row => ({ title: row.title, description: row.description, date: row.startsAt, until: row.endsAt || "" })));
+      }
     } catch {
       if (!signal?.aborted) { setOffers([]); setLoadError("offers_unavailable"); }
     } finally {

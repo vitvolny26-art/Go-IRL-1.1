@@ -1,26 +1,52 @@
 <!doctype html>
 <html lang="ru">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#0a0b0d" />
-    <title>GO IRL — нет соединения</title>
-    <style>
-      :root { color-scheme: dark; font-family: Inter, system-ui, sans-serif; background: #050607; color: #f7f8f9; }
-      body { min-height: 100vh; margin: 0; display: grid; place-items: center; padding: 24px; box-sizing: border-box; }
-      main { width: min(100%, 420px); text-align: center; }
-      .logo { width: 112px; height: 112px; margin: 0 auto; display: grid; place-items: center; border: 1px solid #476015; border-radius: 24px; background: #10150a; color: #c9ff3d; font-size: 24px; font-weight: 900; }
-      h1 { margin: 24px 0 8px; font-size: 28px; }
-      p { margin: 0 0 24px; color: #aeb4bf; line-height: 1.5; }
-      a { display: block; padding: 15px 20px; border-radius: 16px; background: #c9ff3d; color: #10130a; font-weight: 800; text-decoration: none; }
-    </style>
-  </head>
-  <body>
-    <main>
-      <div class="logo" aria-label="GO IRL">GO IRL</div>
-      <h1>Нет соединения</h1>
-      <p>Подключитесь к интернету и попробуйте открыть GO IRL снова.</p>
-      <a href="/">Повторить</a>
-    </main>
-  </body>
-</html>
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0a0b0d"><title>GO IRL — Offline</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#090a0c;color:#f7f8f9}body{margin:0}main{max-width:740px;margin:auto;padding:18px}header{display:flex;align-items:center;gap:14px;margin-bottom:18px}button{font:inherit;color:inherit;cursor:pointer;border:1px solid #454d3c;border-radius:14px;background:#14181b;padding:13px;text-align:left}#home{color:#c9ff3d;font-weight:900;font-size:20px}#back{font-size:22px;min-width:48px;text-align:center}.notice{color:#c9ff3d;border:1px solid #47532a;padding:12px;border-radius:12px;line-height:1.4}h1{font-size:25px}p{color:#aeb4bf;line-height:1.5}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.tile{min-height:120px;font-size:18px;font-weight:700;border-width:2px}.tile:nth-child(1){border-color:#c9ff3d}.tile:nth-child(2){border-color:#6ad7ef}.tile:nth-child(3){border-color:#dcc36e}.tile:nth-child(4){border-color:#ff69b1}.card{width:100%;margin:8px 0}.card span{display:block;font-size:13px;color:#b9c0bc;margin:6px 0}.retry{display:block;margin-top:18px;color:#c9ff3d}.detail{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#aeb4bf}</style>
+</head><body><main>
+<header><button id="back" type="button" aria-label="Back">←</button><button id="home" type="button" aria-label="Home">GO IRL</button></header>
+<div class="notice" id="notice"></div><h1 id="title"></h1><div id="content"></div><small id="stamp"></small><button class="retry" id="retry" type="button"></button></main>
+<script>
+(() => {
+"use strict";
+const strings={
+ru:["Нет соединения · только просмотр сохранённых публичных материалов","Главная","Активности","Афиша","Сервисы","Акции и бонусы","Нет сохранённых материалов. Откройте раздел при подключении к интернету.","Данные мастеров и запись доступны только после подключения и подтверждения личности.","Обновить после подключения","Последнее сохранение","Назад","На главную"],
+uk:["Немає з’єднання · перегляд збережених публічних матеріалів","Головна","Активності","Афіша","Сервіси","Акції та бонуси","Немає збережених матеріалів. Відкрийте розділ онлайн.","Дані майстрів і запис доступні після підключення та підтвердження особи.","Оновити після підключення","Останнє збереження","Назад","На головну"],
+cs:["Bez připojení · pouze uložený veřejný obsah","Domů","Aktivity","Program města","Služby","Akce a bonusy","Žádný uložený obsah. Otevřete sekci online.","Profily specialistů a objednávky vyžadují připojení a ověření identity.","Obnovit po připojení","Naposledy uloženo","Zpět","Domů"],
+en:["Offline · saved public content only","Home","Activities","City Posters","Services","Deals & bonuses","No saved content. Open this section while connected.","Professional profiles and booking require a connection and verified identity.","Refresh when connected","Last saved","Back","Home"],
+pl:["Offline · zapisane treści publiczne","Strona główna","Aktywności","Program miasta","Usługi","Promocje i bonusy","Brak zapisanych treści. Otwórz sekcję online.","Profile i rezerwacje wymagają połączenia i potwierdzenia tożsamości.","Odśwież po połączeniu","Ostatni zapis","Wstecz","Strona główna"],
+sk:["Offline · uložený verejný obsah","Domov","Aktivity","Program mesta","Služby","Akcie a bonusy","Žiadny uložený obsah. Otvorte sekciu online.","Profily a rezervácie vyžadujú pripojenie a overenie identity.","Obnoviť po pripojení","Naposledy uložené","Späť","Domov"]};
+const get = k => {try{return localStorage.getItem(k)}catch{return null}};
+const lang = Object.hasOwn(strings,get("go-irl-language")) ? get("go-irl-language") : "en";
+const l=strings[lang];document.documentElement.lang=lang;
+const city=get("go-irl-city")||"olomouc", domains=["activities","city-posters","services","offers"];
+const el=id=>document.getElementById(id), content=el("content"), stack=[];
+const start=location.pathname.split("/")[1], initial=domains.includes(start)?start:"";let view=initial, detail=null;
+if(initial)stack.push({view:"",detail:null});
+const set=(n,t)=>{n.textContent=String(t||"")};
+const add=(tag,t,cls)=>{const n=document.createElement(tag);set(n,t);if(cls)n.className=cls;content.append(n);return n};
+const label=d=>d?l[domains.indexOf(d)+2]:l[1];
+const load=domain=>{
+ const out=[];let latest=0;const seen=new Set();const now=Date.now(),prefix="go-irl-offline-public-v1:"+city+":"+lang+":"+domain+":";
+ try{for(const k of Object.keys(localStorage)){if(!k.startsWith(prefix))continue;let x;try{x=JSON.parse(get(k))}catch{continue}
+ if(!x||!Number.isFinite(x.at)||x.at>now||now-x.at>86400000||!Array.isArray(x.cards))continue;
+ latest=Math.max(latest,x.at);for(const row of x.cards){if(typeof row?.title!=="string"||!row.title.trim())continue;
+ if(row.until){const until=Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(row.until)?row.until+"T23:59:59":row.until);if(!Number.isFinite(until)||until<now)continue}
+ const key=[row.title,row.date,row.location].join("|");if(seen.has(key))continue;seen.add(key);out.push(row);}}}catch{/* storage unavailable */}
+ return {out,latest};
+};
+const push=(next,card=null)=>{stack.push({view,detail});view=next;detail=card;render()};
+const back=()=>{const parent=stack.pop();view=parent?.view||"";detail=parent?.detail||null;render()};
+function render(){
+ set(el("notice"),l[0]);set(el("title"),detail?detail.title:label(view));set(el("stamp"),"");content.replaceChildren();
+ el("back").hidden=!view;el("back").setAttribute("aria-label",l[10]);el("home").setAttribute("aria-label",l[11]);
+ if(!view){const grid=add("div","","grid");domains.forEach(d=>{const b=document.createElement("button");b.className="tile";b.textContent=label(d);b.onclick=()=>push(d);grid.append(b)});return}
+ if(view==="services"){add("p",l[7]);return}
+ if(detail){add("p",[detail.date,detail.location].filter(Boolean).join(" · "));add("p",detail.description,"detail");return}
+ const {out,latest}=load(view);if(latest)set(el("stamp"),l[9]+": "+new Date(latest).toLocaleString(lang));if(!out.length){add("p",l[6]);return}
+ for(const row of out){const b=add("button",row.title,"card");const meta=document.createElement("span");set(meta,[row.date,row.location].filter(Boolean).join(" · "));b.append(meta);b.onclick=()=>push(view,row)}
+}
+el("back").onclick=back;el("home").onclick=()=>{stack.length=0;view="";detail=null;render()};set(el("retry"),l[8]);el("retry").onclick=()=>location.assign(view?"/"+view:"/");render();
+})();
+</script></body></html>
