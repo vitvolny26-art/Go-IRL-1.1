@@ -37,6 +37,7 @@ function harness() {
       match: async (req) => entries.get(key(req))?.clone(),
       put: async (req, response) => { entries.set(key(req), response.clone()); },
       delete: async (req) => entries.delete(key(req)),
+      keys: async () => [...entries.keys()].map((url) => ({ url })),
     };
   };
   const caches = {
@@ -173,13 +174,48 @@ test("query strings, Authorization and Range cannot enter public artwork cache",
   }
 });
 
-test("application assets are fetched fresh and never served from legacy cache", async () => {
+test("unhashed application assets are fetched fresh and never served from legacy cache", async () => {
   const h = await boot();
   const req = request("/assets/app.js");
   await (await h.open("other-app")).put(req, new Response("stale"));
   assert.equal(await (await h.dispatch(req)).text(), "fresh");
   h.offline();
   await assert.rejects(h.dispatch(req), /offline/);
+});
+
+const hashed = "/assets/index-go-irl-v0-AbCd1234.js";
+const script = (body = "code") => new Response(body, { headers: { "content-type": "text/javascript" } });
+
+test("hashed build files download once and then open without the network", async () => {
+  const h = await boot();
+  h.setReply(() => Promise.resolve(script()));
+  assert.equal(await (await h.dispatch(request(hashed))).text(), "code");
+  assert.equal(h.network.length, 1);
+  h.offline();
+  assert.equal(await (await h.dispatch(request(hashed))).text(), "code");
+  assert.equal(h.network.length, 1);
+});
+
+test("an HTML fallback or an error is never stored as a build file", async () => {
+  const h = await boot();
+  for (const response of [
+    new Response("<html>", { headers: { "content-type": "text/html; charset=utf-8" } }),
+    new Response("missing", { status: 404, headers: { "content-type": "text/javascript" } }),
+  ]) {
+    h.setReply(() => Promise.resolve(response));
+    await h.dispatch(request(hashed));
+    assert.equal(h.contains(request(hashed)), false);
+  }
+});
+
+test("build file storage stays bounded and drops the oldest files", async () => {
+  const h = await boot();
+  h.setReply(() => Promise.resolve(script()));
+  const name = (n) => `/assets/chunk-go-irl-v0-${String(n).padStart(8, "0")}.js`;
+  for (let n = 0; n < 203; n += 1) await h.dispatch(request(name(n)));
+  assert.equal(h.stores.get("go-irl-assets-v1").size, 200);
+  assert.equal(h.contains(request(name(2))), false);
+  assert.equal(h.contains(request(name(202))), true);
 });
 
 test("non-GET and cross-origin operations remain untouched", async () => {

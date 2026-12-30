@@ -336,10 +336,15 @@ function App() {
   };
   init();
 
+  let refreshedAt = 0;
   const handleVisibility = () => {
     if (document.hidden) {
+      refreshedAt = 0;
       useAppStore.getState().disposeRealtime();
     } else {
+      // Returning to the app fires both "focus" and "visibilitychange".
+      if (Date.now() - refreshedAt < 2000) return;
+      refreshedAt = Date.now();
       void (async () => {
         await initializeTrustedAuth();
         await useAppStore.getState().initialize();
@@ -348,13 +353,11 @@ function App() {
   };
 
   window.addEventListener("focus", handleVisibility);
-  window.addEventListener("blur", handleVisibility);
   document.addEventListener("visibilitychange", handleVisibility);
 
   return () => {
     if (toastTimer.current) window.clearTimeout(toastTimer.current);
     window.removeEventListener("focus", handleVisibility);
-    window.removeEventListener("blur", handleVisibility);
     document.removeEventListener("visibilitychange", handleVisibility);
     useAppStore.getState().disposeRealtime();
   };
