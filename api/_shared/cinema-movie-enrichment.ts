@@ -79,7 +79,7 @@ const normalizedTitle = (value: string | null | undefined) => (value || "")
   .normalize("NFKD")
   .replace(/[\u0300-\u036f]/g, "")
   .toLowerCase()
-  .replace(/[^a-z0-9]+/g, " ")
+  .replace(/[^\p{L}\p{N}]+/gu, " ")
   .trim();
 
 const releaseYear = (value: string | null | undefined) => {
@@ -97,6 +97,10 @@ const jsonObject = (value: unknown) => (
     ? { ...(value as Record<string, unknown>) }
     : {}
 );
+
+// The ingestion worker records its cinema source id as poster_source. Those posters are
+// website thumbnails, so a TMDB original replaces them; curated sources stay protected.
+const cinemaSitePosterSource = /(?:^|_)(?:cinestar|premiere|cinemax|cinemacity|kinometropol|planetakino|multiplex|picturehouse)(?:_|$)/i;
 
 const hasValues = (value: unknown) => Array.isArray(value) && value.length > 0;
 const tmdbToken = () => stringValue(readEnv("TMDB_API_READ_ACCESS_TOKEN"));
@@ -270,7 +274,8 @@ export const buildCinemaMovieEnrichmentUpdate = (
     update.rating_status = "pending";
   }
 
-  const mayOwnPoster = !movie.poster_url || !movie.poster_source || movie.poster_source === "tmdb";
+  const mayOwnPoster = !movie.poster_url || !movie.poster_source || movie.poster_source === "tmdb"
+    || cinemaSitePosterSource.test(movie.poster_source);
   if (posterUrl && mayOwnPoster && (movie.poster_url !== posterUrl || movie.poster_source !== "tmdb")) {
     update.poster_url = posterUrl;
     update.poster_source = "tmdb";

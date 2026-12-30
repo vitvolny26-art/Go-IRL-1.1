@@ -1,5 +1,5 @@
 export const CINEMA_CAPITAL_LOCALIZATION_TARGETS = [
-  { locale: "ru", language: "Russian", capital: "Moscow", country: "RU" },
+  { locale: "ru", language: "Russian", capital: "Kyiv", country: "UA" },
   { locale: "uk", language: "Ukrainian", capital: "Kyiv", country: "UA" },
   { locale: "cs", language: "Czech", capital: "Prague", country: "CZ" },
   { locale: "en", language: "English", capital: "London", country: "GB" },

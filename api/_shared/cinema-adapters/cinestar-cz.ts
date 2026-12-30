@@ -6,6 +6,7 @@ import type {
   CinemaParseResult,
   CinemaSourceConfig,
 } from "../cinema-ingestion-types.js";
+import { mapConcurrent, withCinemaFetchRetry } from "./fetch-support.js";
 
 const userAgent = "GO-IRL-Cinema-Ingestion/2.0 (+schedule archival; contact via GO IRL)";
 const requestTimeoutMs = 20_000;
@@ -35,7 +36,7 @@ const safeUrl = (href: string, base: string) => {
   try { return new URL(decodeEntities(href), base).toString(); } catch { return null; }
 };
 
-const fetchText = async (url: string): Promise<CinemaFetchedPage> => {
+const requestText = async (url: string): Promise<CinemaFetchedPage> => {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), requestTimeoutMs);
   try {
@@ -53,19 +54,7 @@ const fetchText = async (url: string): Promise<CinemaFetchedPage> => {
   }
 };
 
-const mapConcurrent = async <T, R>(values: T[], concurrency: number, fn: (value: T) => Promise<R>) => {
-  const results: Array<PromiseSettledResult<R>> = new Array(values.length);
-  let cursor = 0;
-  const worker = async () => {
-    while (cursor < values.length) {
-      const index = cursor++;
-      try { results[index] = { status: "fulfilled", value: await fn(values[index]) }; }
-      catch (reason) { results[index] = { status: "rejected", reason }; }
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(concurrency, values.length) }, worker));
-  return results;
-};
+const fetchText = (url: string) => withCinemaFetchRetry(() => requestText(url));
 
 const discoverMovieUrls = (html: string, base: string) => {
   const baseUrl = new URL(base);

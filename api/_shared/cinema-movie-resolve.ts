@@ -27,7 +27,7 @@ export const canonicalCinemaMovieMatchKey = (value: string | null | undefined) =
     .replace(/[\u0300-\u036f]/g, "")
     .toLocaleLowerCase("und")
     .replace(removableSuffix, "")
-    .replace(/[^a-z0-9]+/g, " ")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 };
 

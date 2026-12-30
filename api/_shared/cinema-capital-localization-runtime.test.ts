@@ -62,7 +62,7 @@ describe("Kino000M localization runtime", () => {
     expect(items[0].rank).toBe(1);
     expect(items[0].targets).toHaveLength(6);
     expect(items[0].targets.map((target) => target.capital)).toEqual([
-      "Moscow", "Kyiv", "Prague", "London", "Warsaw", "Bratislava",
+      "Kyiv", "Kyiv", "Prague", "London", "Warsaw", "Bratislava",
     ]);
   });
 

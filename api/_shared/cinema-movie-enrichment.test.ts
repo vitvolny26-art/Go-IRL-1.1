@@ -123,6 +123,28 @@ describe("Kino000I canonical movie enrichment contract", () => {
     expect(update.external_ids).toEqual({ source: "abc", tmdb: 438631 });
   });
 
+  it("replaces a cinema-site thumbnail with the TMDB original", () => {
+    for (const poster_source of ["cinestar_cz", "premiere_cinemas_cz", "cs_prague_cinemacity", "uk_kyiv_planetakino"]) {
+      expect(buildCinemaMovieEnrichmentUpdate(movie({
+        poster_url: "https://cinema.example/thumb.jpg",
+        poster_source,
+      }), details())).toMatchObject({
+        poster_url: "https://image.tmdb.org/t/p/original/poster.jpg",
+        poster_source: "tmdb",
+      });
+    }
+  });
+
+  it("matches Cyrillic titles and does not reduce them to their digits", () => {
+    const mavka = movie({ title: "Мавка", original_title: null, release_year: 2023 });
+    expect(selectTmdbMovieCandidate(mavka, [
+      { id: 7, title: "Мавка", release_date: "2023-03-02" },
+    ]).status).toBe("matched");
+    expect(selectTmdbMovieCandidate(movie({ title: "Мавка 2" }), [
+      { id: 8, title: "Дюна 2", release_date: "2021-09-15" },
+    ]).status).toBe("unavailable");
+  });
+
   it("writes deterministic provider fields and provenance when canonical fields are empty", () => {
     const update = buildCinemaMovieEnrichmentUpdate(movie({ release_year: null, duration_minutes: null }), details());
     expect(update).toMatchObject({

@@ -9,7 +9,7 @@ const migration = source("../supabase/migrations/20261004172500_kino000m_capital
 describe("Kino000M capital localization search contract", () => {
   it("binds exactly the six requested language/capital markets", () => {
     for (const pair of [
-      'locale: "ru", language: "Russian", capital: "Moscow"',
+      'locale: "ru", language: "Russian", capital: "Kyiv"',
       'locale: "uk", language: "Ukrainian", capital: "Kyiv"',
       'locale: "cs", language: "Czech", capital: "Prague"',
       'locale: "en", language: "English", capital: "London"',
@@ -49,6 +49,12 @@ describe("Kino000M capital localization search contract", () => {
     expect(migration).not.toContain("publication_authorized");
     expect(runtime).not.toContain("telegram");
     expect(runtime).not.toContain("city_posters_events");
+  });
+
+  it("allows Russian titles sourced in Kyiv without invalidating stored rows", () => {
+    const market = source("../supabase/migrations/20261230160000_kino000m_ru_kyiv_localization_market.sql");
+    expect(market).toContain("('ru','Kyiv','UA')");
+    expect(market).toContain("('ru','Moscow','RU')");
   });
 
   it("keeps search-result storage service-role only", () => {

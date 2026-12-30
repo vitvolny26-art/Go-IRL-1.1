@@ -57,6 +57,16 @@ describe("Kino000G canonical movie resolve contract", () => {
     ]).status).toBe("new");
   });
 
+  it("keeps Cyrillic titles distinct instead of matching on their digits", () => {
+    const input = { title: "Мавка 2", originalTitle: null, releaseYear: 2026, durationMinutes: 100 };
+    expect(selectCanonicalMovieMatch(input, [
+      candidate({ title: "Дюна 2", original_title: null, duration_minutes: 105 }),
+    ]).status).toBe("new");
+    expect(selectCanonicalMovieMatch(input, [
+      candidate({ title: "Мавка 2", original_title: null, duration_minutes: 105 }),
+    ]).status).toBe("matched");
+  });
+
   it("quarantines ambiguity instead of choosing a candidate", () => {
     expect(selectCanonicalMovieMatch({
       title: "Film", originalTitle: null, releaseYear: 2026, durationMinutes: 100,
