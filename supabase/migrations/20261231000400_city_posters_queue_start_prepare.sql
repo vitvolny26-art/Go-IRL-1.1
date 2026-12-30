@@ -1,0 +1,13 @@
+create function public.city_posters_queue_start_prepare(p_queue_key text,p_expected_version integer,p_expected_revision text,p_expected_claim text,p_new_claim text,p_outbox_claim text,p_message_id bigint)
+returns setof public.city_posters_queue language plpgsql security invoker set search_path='' as $$
+declare q public.city_posters_queue; c jsonb; idx integer;
+begin
+select * into q from public.city_posters_queue where queue_key=p_queue_key and state_version=p_expected_version and snapshot_revision=p_expected_revision and claim_id=p_expected_claim for update;
+if not found then return; end if;
+if (p_new_claim ~ '^q[0-9]+r[0-9]+$' and p_new_claim<>q.claim_id and p_new_claim<>q.snapshot_revision and p_new_claim<>p_outbox_claim and p_message_id>0 and q.outbox->>'claim_id'=p_outbox_claim and q.outbox->'message_id'=to_jsonb(p_message_id) and q.outbox->>'status'='delivered' and q.outbox->>'action'='preparation_permission' and q.outbox->>'owner_decision'='prepare' and q.outbox->'prepare_supported'='true'::jsonb and q.outbox->'owner_chat_id'=q.snapshot->'owner_chat_id' and jsonb_typeof(q.snapshot->'owner_chat_id')='number' and q.used_keys ? (q.outbox->>'key') and q.receipt->>'action'='prepare' and q.receipt->'message_id'=to_jsonb(p_message_id) and q.receipt->>'callback_id' ~ '^[0-9]{6,32}$' and q.used_keys ? ('callback:'||(q.receipt->>'callback_id'))) is not true then return; end if;
+select x,(i-1)::integer into c,idx from jsonb_array_elements(q.snapshot->'items') with ordinality a(x,i) where x->>'state' not in ('published_verified','rejected') order by i limit 1;
+if (c->>'state'='preparation_authorized' and c->>'id'=q.outbox->>'card_id' and c->>'revision'=q.outbox->>'revision' and c->>'approved_revision'=c->>'revision' and c->'owner_queue_decision'->>'action'='prepare' and c->'owner_queue_decision'->'message_id'=to_jsonb(p_message_id) and not c ? 'preparation_claim' and case when jsonb_typeof(c->'expires_ms')='number' then (c->>'expires_ms')::numeric>extract(epoch from clock_timestamp())*1000 else false end) is not true then return; end if;
+return query update public.city_posters_queue t set state_version=t.state_version+1,snapshot_revision=p_new_claim,claim_id=p_new_claim,snapshot=jsonb_set(jsonb_set(t.snapshot,array['items',idx::text],c||jsonb_build_object('state','preparing','preparation_claim',p_new_claim)),array['snapshot_revision'],to_jsonb(p_new_claim)),updated_at=now() where t.queue_key=p_queue_key and t.state_version=p_expected_version returning t.*;
+end $$;
+revoke all on function public.city_posters_queue_start_prepare(text,integer,text,text,text,text,bigint) from public,anon,authenticated;
+grant execute on function public.city_posters_queue_start_prepare(text,integer,text,text,text,text,bigint) to service_role;
