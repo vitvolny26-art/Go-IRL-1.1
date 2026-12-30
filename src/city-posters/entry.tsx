@@ -1,4 +1,3 @@
-import { registerPwaServiceWorker } from "../pwaRegistration";
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -20,7 +19,6 @@ applyGoIrlLaunchContext(document.documentElement, resolveGoIrlLaunchContext({
 }));
 document.documentElement.classList.add("go-irl-city-posters");
 
-if (import.meta.env.PROD) registerPwaServiceWorker();
 
 const queryClient = new QueryClient();
 

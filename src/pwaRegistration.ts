@@ -1,40 +1,53 @@
-type LoadTarget = {
-  addEventListener(type: "load", listener: () => void, options: { once: true }): void;
-};
+export type PwaOfflineReadiness = "preparing" | "ready" | "unavailable";
+type WorkerRegistrar = Pick<ServiceWorkerContainer, "register" | "controller" | "addEventListener">;
+type OfflineCacheReader = Pick<CacheStorage, "match">;
+const offlineCacheName = "go-irl-offline-v7";
 
-type WorkerRegistrar = Pick<ServiceWorkerContainer, "register">;
-
-/**
- * Both app entry modules are dynamically imported. The document's load event
- * can already have fired by the time the module is evaluated.
- */
-export function schedulePwaRegistration(
-  documentState: Pick<Document, "readyState">,
-  loadTarget: LoadTarget,
-  serviceWorker?: WorkerRegistrar,
-): void {
-  if (!serviceWorker) return;
-
-  let started = false;
-  const register = async () => {
-    if (started) return;
-    started = true;
+// Register from the common entry immediately. Waiting for all page resources
+// or a lazy route can leave an installed PWA without a usable offline shell.
+export async function startPwaRegistration(
+  serviceWorker: WorkerRegistrar | undefined,
+  cacheStorage: OfflineCacheReader | undefined,
+  publish: (state: PwaOfflineReadiness) => void,
+): Promise<void> {
+  if (!serviceWorker || !cacheStorage) { publish("unavailable"); return; }
+  let revision = 0;
+  const refresh = async (failure = false) => {
+    const current = ++revision;
+    let ready = false;
     try {
-      const registration = await serviceWorker.register("/service-worker.js", { updateViaCache: "none" });
-      await registration.update();
-    } catch {
-      // Offline or restricted clients must still be able to start the app.
-    }
+      ready = Boolean(serviceWorker.controller && (await cacheStorage.match("/offline.html", { cacheName: offlineCacheName }))?.ok);
+    } catch { /* storage not available */ }
+    if (current === revision) publish(ready ? "ready" : failure || serviceWorker.controller ? "unavailable" : "preparing");
   };
-
-  if (documentState.readyState === "complete") {
-    void register();
-  } else {
-    loadTarget.addEventListener("load", () => { void register(); }, { once: true });
+  try {
+    serviceWorker.addEventListener("controllerchange", () => { void refresh(); });
+    const registration = await serviceWorker.register("/service-worker.js", { updateViaCache: "none" });
+    await refresh();
+    await registration.update();
+  } catch {
+    // An update failure must not invalidate an already usable offline shell.
+    await refresh(true);
   }
 }
 
+let state: PwaOfflineReadiness = "preparing";
+let started = false;
+const listeners = new Set<() => void>();
+export const getPwaOfflineReadiness = () => state;
+export const subscribePwaOfflineReadiness = (listener: () => void) => {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+};
+
 export function registerPwaServiceWorker(): void {
-  if (typeof window === "undefined" || typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
-  schedulePwaRegistration(document, window, navigator.serviceWorker);
+  if (started || typeof window === "undefined" || typeof navigator === "undefined") return;
+  started = true;
+  const publish = (next: PwaOfflineReadiness) => {
+    if (next === state) return;
+    state = next;
+    for (const listener of listeners) listener();
+  };
+  try { void startPwaRegistration(navigator.serviceWorker, window.caches, publish); }
+  catch { publish("unavailable"); }
 }

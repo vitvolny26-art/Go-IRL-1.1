@@ -1,4 +1,3 @@
-import { registerPwaServiceWorker } from "./pwaRegistration";
 import { publicMasterRoute } from "./services/masterPublicRoute";
 import { lazy, StrictMode, Suspense, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -401,7 +400,6 @@ runStartupEnhancement("card-participants-dropdown", enableCardParticipantsDropdo
 runStartupEnhancement("sport-event-card-policy", enableSportEventCardPolicy);
 runStartupEnhancement("unified-event-primary-controls", enableUnifiedEventPrimaryControls);
 
-if (import.meta.env.PROD) registerPwaServiceWorker();
 
 const adminSurface = adminRoute === "login"
   ? <AdminLoginPage />

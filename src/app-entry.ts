@@ -1,4 +1,7 @@
 import "./city-posters/city-posters.css";
+import { registerPwaServiceWorker } from "./pwaRegistration";
+
+if (import.meta.env.PROD) registerPwaServiceWorker();
 
 const normalizedPath = window.location.pathname.replace(/\/+$/, "") || "/";
 

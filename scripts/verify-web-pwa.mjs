@@ -11,8 +11,7 @@ import { spawn } from "node:child_process";
 import { rm } from "node:fs/promises";
 
 const distDir = join(process.cwd(), "dist");
-const sourceMain = join(process.cwd(), "src", "main.tsx");
-const sourceCity = join(process.cwd(), "src", "city-posters", "entry.tsx");
+const sourceEntry = join(process.cwd(), "src", "app-entry.ts");
 const sourceRegistration = join(process.cwd(), "src", "pwaRegistration.ts");
 const chromiumPath = process.env.CHROMIUM_PATH || "/home/goirl-runner/.cache/goirl-web002-chromium/bin/chromium";
 const mime = new Map([
@@ -52,9 +51,10 @@ async function startServer() {
   return { server, port: server.address().port };
 }
 
-async function launchChromium() {
+async function launchChromium(existingProfile) {
   assert(await exists(chromiumPath), `Chromium executable missing: ${chromiumPath}`);
-  const profile = await mkdtemp(join(tmpdir(), "goirl-web002-a2-"));
+  const profile = existingProfile || await mkdtemp(join(tmpdir(), "goirl-web002-a2-"));
+  if (existingProfile) await rm(join(profile, "DevToolsActivePort"), { force: true });
   const chrome = spawn(chromiumPath, [
     "--headless=new", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage",
     "--no-first-run", "--no-default-browser-check", "--remote-debugging-address=127.0.0.1", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank",
@@ -149,7 +149,7 @@ try {
 
     const registrationSource = await readFile(sourceRegistration, "utf8");
     assert(registrationSource.includes('register("/service-worker.js", { updateViaCache: "none" })'), "fresh production service-worker registration contract missing");
-    for (const entry of [sourceMain, sourceCity]) {
+    for (const entry of [sourceEntry]) {
       const source = await readFile(entry, "utf8");
       assert(source.includes("if (import.meta.env.PROD) registerPwaServiceWorker();"), `production service-worker startup missing in ${entry}`);
     }
@@ -197,6 +197,8 @@ try {
     const swState = await evaluate(page.call, `(async()=>{ const r=await navigator.serviceWorker.getRegistration(); return {scope:r?.scope, active:r?.active?.state, controlled:!!navigator.serviceWorker.controller}; })()`, true);
     assert(swState.controlled && swState.active === "activated", `service worker not active/controlling: ${JSON.stringify(swState)}`);
     console.log("service_worker_auto_control=green");
+    await waitFor(page.call, "document.querySelector('[data-pwa-readiness]')?.getAttribute('data-pwa-readiness') === 'ready'", "offline status verified on launcher", 120);
+    console.log("offline_readiness=green");
 
     // City Posters has an independent lazy entry. A clean origin prevents the
     // worker from the main entry from masking a broken registration here.
@@ -246,6 +248,24 @@ try {
     await evaluate(page.call, "document.querySelector('#back').click()");
     await waitFor(page.call, "document.querySelectorAll('.tile').length === 4", "offline back", 100);
     console.log("offline_fallback=green");
+    // A cold PWA launch must work after every browser process exits, not just
+    // while the first controlled page remains in memory.
+    const persistedProfile = browser.profile;
+    const exited = new Promise((resolve) => browser.chrome.once("exit", resolve));
+    page.ws.close();
+    browser.chrome.kill("SIGTERM");
+    await Promise.race([exited, sleep(5000)]);
+    assert(browser.chrome.exitCode !== null || browser.chrome.signalCode !== null, "Chromium did not close for cold-start test");
+    browser = await launchChromium(persistedProfile);
+    const coldPage = await newPage(browser.cdpPort, "about:blank");
+    try {
+      await coldPage.call("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+      await coldPage.call("Page.navigate", { url: origin + "/" });
+      await waitFor(coldPage.call, "document.querySelector('#notice')?.textContent?.length > 0 && document.querySelectorAll('.tile').length === 4", "cold offline PWA launcher", 120);
+      await evaluate(coldPage.call, "document.querySelectorAll('.tile')[1].click()");
+      await waitFor(coldPage.call, "!document.querySelector('.tile') && !document.querySelector('#back').hidden", "cold offline section", 100);
+      console.log("offline_cold_start=green");
+    } finally { coldPage.ws.close(); }
     console.log("GO_IRL_WEB002_A2_BROWSER_PWA_GREEN");
   } finally {
     page.ws.close();

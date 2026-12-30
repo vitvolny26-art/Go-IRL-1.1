@@ -1,61 +1,61 @@
 import { describe, expect, it, vi } from "vitest";
-import { schedulePwaRegistration } from "./pwaRegistration";
-
-const flush = () => new Promise<void>((resolve) => queueMicrotask(resolve));
+import { startPwaRegistration } from "./pwaRegistration";
+const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 function fixture() {
   const update = vi.fn().mockResolvedValue(undefined);
   const register = vi.fn().mockResolvedValue({ update });
   const listeners: Array<() => void> = [];
-  const addEventListener = vi.fn((_type: "load", listener: () => void, options: { once: true }) => {
-    expect(options.once).toBe(true);
-    listeners.push(listener);
-  });
-  return { serviceWorker: { register }, loadTarget: { addEventListener }, register, update, listeners, addEventListener };
+  const worker = {
+    register,
+    controller: null as ServiceWorker | null,
+    addEventListener: vi.fn((_type: string, listener: () => void) => { listeners.push(listener); }),
+  };
+  const cache = { match: vi.fn().mockResolvedValue(undefined) };
+  const publish = vi.fn();
+  return { worker, cache, register, update, listeners, publish };
 }
-
-describe("PWA startup registration", () => {
-  it("registers immediately if the lazy entry is loaded after window.load", async () => {
+describe("PWA early startup and readiness", () => {
+  it("registers without waiting for window.load or a lazy route", async () => {
     const f = fixture();
-    schedulePwaRegistration({ readyState: "complete" }, f.loadTarget, f.serviceWorker);
+    const pending = startPwaRegistration(f.worker, f.cache, f.publish);
     expect(f.register).toHaveBeenCalledExactlyOnceWith("/service-worker.js", { updateViaCache: "none" });
-    expect(f.addEventListener).not.toHaveBeenCalled();
-    await flush();
+    await pending;
     expect(f.update).toHaveBeenCalledTimes(1);
+    expect(f.publish).toHaveBeenLastCalledWith("preparing");
   });
-
-  for (const readyState of ["loading", "interactive"] as const) {
-    it(`waits for load once from ${readyState}`, async () => {
-      const f = fixture();
-      schedulePwaRegistration({ readyState }, f.loadTarget, f.serviceWorker);
-      expect(f.register).not.toHaveBeenCalled();
-      expect(f.addEventListener).toHaveBeenCalledExactlyOnceWith("load", expect.any(Function), { once: true });
-      f.listeners[0]();
-      f.listeners[0]();
-      await flush();
-      expect(f.register).toHaveBeenCalledTimes(1);
-      expect(f.update).toHaveBeenCalledTimes(1);
-    });
-  }
-
-  it("does not attempt registration on unsupported clients", () => {
+  it("does not claim ready without both a controlling worker and the offline shell", async () => {
     const f = fixture();
-    schedulePwaRegistration({ readyState: "complete" }, f.loadTarget);
-    expect(f.addEventListener).not.toHaveBeenCalled();
+    await startPwaRegistration(f.worker, f.cache, f.publish);
+    f.worker.controller = {} as ServiceWorker;
+    f.listeners[0]();
+    await flush();
+    expect(f.publish).toHaveBeenLastCalledWith("unavailable");
+    f.cache.match.mockResolvedValue({ ok: true });
+    f.listeners[0]();
+    await flush();
+    expect(f.cache.match).toHaveBeenLastCalledWith("/offline.html", { cacheName: "go-irl-offline-v7" });
+    expect(f.publish).toHaveBeenLastCalledWith("ready");
+  });
+  it("reports unavailable without worker or storage support", async () => {
+    const f = fixture();
+    await startPwaRegistration(undefined, f.cache, f.publish);
+    await startPwaRegistration(f.worker, undefined, f.publish);
+    expect(f.publish).toHaveBeenLastCalledWith("unavailable");
     expect(f.register).not.toHaveBeenCalled();
   });
-
-  it("does not crash the application if registration or update rejects", async () => {
-    const first = fixture();
-    first.register.mockRejectedValue(new Error("registration unavailable"));
-    expect(() => schedulePwaRegistration({ readyState: "complete" }, first.loadTarget, first.serviceWorker)).not.toThrow();
-    await flush();
-    expect(first.update).not.toHaveBeenCalled();
-
-    const second = fixture();
-    second.update.mockRejectedValue(new Error("offline"));
-    expect(() => schedulePwaRegistration({ readyState: "complete" }, second.loadTarget, second.serviceWorker)).not.toThrow();
-    await flush();
-    expect(second.register).toHaveBeenCalledTimes(1);
-    expect(second.update).toHaveBeenCalledTimes(1);
+  it("keeps ready if update fails but the existing shell works", async () => {
+    const f = fixture();
+    f.worker.controller = {} as ServiceWorker;
+    f.cache.match.mockResolvedValue({ ok: true });
+    f.update.mockRejectedValue(new Error("offline"));
+    await startPwaRegistration(f.worker, f.cache, f.publish);
+    expect(f.publish).toHaveBeenLastCalledWith("ready");
+  });
+  it("reports failed registration and storage without crashing", async () => {
+    const f = fixture();
+    f.register.mockRejectedValue(new Error("registration unavailable"));
+    await startPwaRegistration(f.worker, f.cache, f.publish);
+    expect(f.publish).toHaveBeenLastCalledWith("unavailable");
+    expect(f.update).not.toHaveBeenCalled();
   });
 });

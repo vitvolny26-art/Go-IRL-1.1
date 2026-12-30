@@ -2,7 +2,7 @@ const activityCardImage = "/launch/activity-card-user.webp";
 const servicesCardImage = "/launch/services-card-user.webp?v=20260801-3";
 const cityPostersCardImage = "/launch/city-posters-card.webp";
 const offersCardImage = "/launch/offers-card.webp";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { beginFacebookWebAuth, beginGoogleWebAuth } from "./auth/googleWebAuth";
 import { isTrustedAuthReady } from "./authSession";
 import { AppHeader } from "./components/AppHeader";
@@ -13,6 +13,7 @@ import { loadPublicActivityPreviews, type PublicActivityPreview } from "./public
 import { loadProfessionalDirectory, type ServicesProfessional } from "./services/servicesProfessionalDirectory";
 import { isGuestServicesPreview } from "./services/servicesGuestPreview";
 import { getTelegramInitData } from "./telegram";
+import { getPwaOfflineReadiness, subscribePwaOfflineReadiness } from "./pwaRegistration";
 import type { Language } from "./types";
 import "./launch-page.css";
 import "./city-posters/launch-card.css";
@@ -51,8 +52,19 @@ const copy = {
   },
 } satisfies Record<Language, Record<string, string>>;
 
+const offlineCopy = {
+  ru: ["Подготовка офлайн-режима…", "Офлайн-режим готов", "Офлайн-режим недоступен"],
+  uk: ["Підготовка офлайн-режиму…", "Офлайн-режим готовий", "Офлайн-режим недоступний"],
+  cs: ["Příprava offline režimu…", "Offline režim připraven", "Offline režim není dostupný"],
+  en: ["Preparing offline mode…", "Offline mode ready", "Offline mode unavailable"],
+  pl: ["Przygotowywanie trybu offline…", "Tryb offline gotowy", "Tryb offline niedostępny"],
+  sk: ["Príprava offline režimu…", "Offline režim pripravený", "Offline režim nie je dostupný"],
+} satisfies Record<Language, readonly string[]>;
+
 export function LaunchPage({ language, selectedCityId, onLanguageChange, onCityChange, onOpenActivities, onOpenServices }: LaunchPageProps) {
   const t = copy[language];
+  const offlineStatus = useSyncExternalStore(subscribePwaOfflineReadiness, getPwaOfflineReadiness);
+  const showOfflineStatus = import.meta.env.PROD && !getTelegramInitData();
   const [authError, setAuthError] = useState("");
   const [authPending, setAuthPending] = useState(false);
   const authInFlightRef = useRef(false);
@@ -127,6 +139,7 @@ export function LaunchPage({ language, selectedCityId, onLanguageChange, onCityC
         ) : null}
 
         <section className="launch-domain-section" aria-label={t.choose}>
+          {showOfflineStatus && <small className="launch-offline-status" data-pwa-readiness={offlineStatus} role="status">{offlineCopy[language][offlineStatus === "ready" ? 1 : offlineStatus === "unavailable" ? 2 : 0]}</small>}
           <div className="launch-domain-grid">
             <button className="launch-domain-card launch-activities-card" type="button" onClick={() => openDomain(onOpenActivities)}>
               <img src={activityCardImage} alt="" aria-hidden="true" /><span className="launch-card-shade" aria-hidden="true" /><span className="launch-domain-copy"><strong>{t.activities}</strong><small>{t.activitiesInfo}</small></span>
