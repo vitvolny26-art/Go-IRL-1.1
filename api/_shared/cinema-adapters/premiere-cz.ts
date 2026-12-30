@@ -6,6 +6,7 @@ import type {
   CinemaParseResult,
   CinemaSourceConfig,
 } from "../cinema-ingestion-types.js";
+import { mapConcurrent, withCinemaFetchRetry } from "./fetch-support.js";
 
 const userAgent = "GO-IRL-Cinema-Ingestion/2.0 (+schedule archival; contact via GO IRL)";
 const requestTimeoutMs = 20_000;
@@ -74,7 +75,7 @@ const extractPosterUrl = (html: string, base: string) => {
   return null;
 };
 
-const fetchText = async (url: string): Promise<CinemaFetchedPage> => {
+const requestText = async (url: string): Promise<CinemaFetchedPage> => {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), requestTimeoutMs);
   try {
@@ -92,6 +93,8 @@ const fetchText = async (url: string): Promise<CinemaFetchedPage> => {
   }
 };
 
+const fetchText = (url: string) => withCinemaFetchRetry(() => requestText(url));
+
 const extractMovieUrls = (html: string, base: string) => {
   const origin = new URL(base).origin;
   const urls = new Set<string>();
@@ -104,20 +107,6 @@ const extractMovieUrls = (html: string, base: string) => {
     urls.add(`${parsed.origin}${parsed.pathname.endsWith("/") ? parsed.pathname : `${parsed.pathname}/`}`);
   }
   return [...urls].sort();
-};
-
-const mapConcurrent = async <T, R>(values: T[], concurrency: number, fn: (value: T) => Promise<R>) => {
-  const results: Array<PromiseSettledResult<R>> = new Array(values.length);
-  let cursor = 0;
-  const worker = async () => {
-    while (cursor < values.length) {
-      const index = cursor++;
-      try { results[index] = { status: "fulfilled", value: await fn(values[index]) }; }
-      catch (reason) { results[index] = { status: "rejected", reason }; }
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(concurrency, values.length) }, worker));
-  return results;
 };
 
 const localDateInZone = (iso: string, timeZone: string) => {

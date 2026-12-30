@@ -35,7 +35,7 @@ const candidate = (overrides: Partial<CinemaLocalizationSearchCandidate> = {}): 
 describe("Kino000M capital localization search", () => {
   it("defines the six exact locale/capital targets", () => {
     expect(CINEMA_CAPITAL_LOCALIZATION_TARGETS.map(({ locale, capital }) => [locale, capital])).toEqual([
-      ["ru", "Moscow"],
+      ["ru", "Kyiv"],
       ["uk", "Kyiv"],
       ["cs", "Prague"],
       ["en", "London"],
@@ -134,7 +134,7 @@ describe("Kino000M capital localization search", () => {
     });
     expect(row).toMatchObject({
       locale: "ru",
-      capital: "Moscow",
+      capital: "Kyiv",
       status: "ambiguous",
       localized_title: null,
       synopsis: null,

@@ -1,14 +1,16 @@
 import { createHash } from "node:crypto";
 import type { CinemaAdapter, CinemaFetchedPage, CinemaNormalizedScreening, CinemaParseResult, CinemaRawSnapshotPayload, CinemaSourceConfig } from "../cinema-ingestion-types.js";
+import { mapConcurrentOrThrow, withCinemaFetchRetry } from "./fetch-support.js";
 
 const ua = "GO-IRL-Cinema-Ingestion/2.0 (+official Cinema City)";
 const timeoutMs = 20_000;
+const dateConcurrency = 4;
 const decode = (s: string) => s.replace(/&nbsp;/gi," ").replace(/&amp;/gi,"&").replace(/&quot;/gi,'"').replace(/&#39;|&apos;/gi,"'");
 const text = (html: string) => decode(html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi," ").replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi," ").replace(/<img\b[^>]*(?:alt|title)=["']([^"']*)["'][^>]*>/gi," $1 ").replace(/<(?:br|\/p|\/div|\/li|\/h\d|\/button|\/a|\/section|\/article)>/gi,"\n").replace(/<[^>]+>/g," ")).replace(/[ \t]+/g," ").replace(/\n+/g,"\n").trim();
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 const abs = (href: string, base: string) => { try { return new URL(decode(href), base).toString(); } catch { return null; } };
 
-const fetchPage = async (url: string): Promise<CinemaFetchedPage> => {
+const requestPage = async (url: string): Promise<CinemaFetchedPage> => {
   const c = new AbortController(); const timer = setTimeout(() => c.abort(), timeoutMs);
   try {
     const r = await fetch(url,{redirect:"follow",signal:c.signal,headers:{"user-agent":ua,accept:"text/html,application/xhtml+xml"}});
@@ -16,6 +18,7 @@ const fetchPage = async (url: string): Promise<CinemaFetchedPage> => {
     return {url:r.url||url,status:r.status,body};
   } finally { clearTimeout(timer); }
 };
+const fetchPage = (url: string) => withCinemaFetchRetry(() => requestPage(url));
 
 const localDate = (iso: string, tz: string) => {
   const p=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:tz,year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date(iso)).map(x=>[x.type,x.value]));
@@ -115,7 +118,7 @@ const parseCinemaCityRuntime = (html:string, sourceUrl:string) => {
   return {tenant:defaults.tenant,locale:defaults.locale,dasPath,cinema};
 };
 const isCinemaCityApiSource = (url:string) => /(?:cinema-city\.pl|cinemacity\.(?:sk|cz))$/i.test(new URL(url).hostname);
-const fetchJsonPage = async (url:string):Promise<CinemaFetchedPage> => {
+const requestJsonPage = async (url:string):Promise<CinemaFetchedPage> => {
   const c=new AbortController(); const timer=setTimeout(()=>c.abort(),timeoutMs);
   try{
     const r=await fetch(url,{redirect:"follow",signal:c.signal,headers:{"user-agent":ua,accept:"application/json;charset=utf-8"}});
@@ -123,6 +126,7 @@ const fetchJsonPage = async (url:string):Promise<CinemaFetchedPage> => {
     return {url:r.url||url,status:r.status,body};
   } finally { clearTimeout(timer); }
 };
+const fetchJsonPage = (url: string) => withCinemaFetchRetry(() => requestJsonPage(url));
 type QuickbookFilm = {
   id: string | number;
   name?: string;
@@ -199,10 +203,9 @@ export const cinemacityGlobalAdapter:CinemaAdapter={
         } catch {
           dates=[];
         }
-        for(const date of dates){
-          const u=`${base}/film-events/in-cinema/${runtime.cinema}/at-date/${date}?attr=&lang=${encodeURIComponent(runtime.locale)}`;
-          pages.push(await fetchJsonPage(u));
-        }
+        const locale=encodeURIComponent(runtime.locale);
+        pages.push(...await mapConcurrentOrThrow(dates,dateConcurrency,(date)=>
+          fetchJsonPage(`${base}/film-events/in-cinema/${runtime.cinema}/at-date/${date}?attr=&lang=${locale}`)));
         const detailUrls=new Map<string,string>();
         for(const page of pages.filter(p=>/\/film-events\/in-cinema\//.test(p.url))){
           try{

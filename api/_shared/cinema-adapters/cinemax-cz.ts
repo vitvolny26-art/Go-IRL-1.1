@@ -7,9 +7,11 @@ import type {
   CinemaRawSnapshotPayload,
   CinemaSourceConfig,
 } from "../cinema-ingestion-types.js";
+import { mapConcurrentOrThrow, withCinemaFetchRetry } from "./fetch-support.js";
 
 const userAgent = "GO-IRL-Cinema-Ingestion/2.0 (+schedule archival; contact via GO IRL)";
 const requestTimeoutMs = 20_000;
+const dayConcurrency = 4;
 
 const decodeEntities = (value: string) => value
   .replace(/&#(\d+);/g, (_, n: string) => String.fromCodePoint(Number(n)))
@@ -31,7 +33,7 @@ const textFromHtml = (html: string) => decodeEntities(
 
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
 
-const fetchText = async (url: string): Promise<CinemaFetchedPage> => {
+const requestText = async (url: string): Promise<CinemaFetchedPage> => {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), requestTimeoutMs);
   try {
@@ -53,7 +55,7 @@ const fetchText = async (url: string): Promise<CinemaFetchedPage> => {
   }
 };
 
-const fetchForm = async (url: string, body: URLSearchParams): Promise<CinemaFetchedPage> => {
+const requestForm = async (url: string, body: URLSearchParams): Promise<CinemaFetchedPage> => {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), requestTimeoutMs);
   try {
@@ -78,6 +80,9 @@ const fetchForm = async (url: string, body: URLSearchParams): Promise<CinemaFetc
     clearTimeout(timer);
   }
 };
+
+const fetchText = (url: string) => withCinemaFetchRetry(() => requestText(url));
+const fetchForm = (url: string, body: URLSearchParams) => withCinemaFetchRetry(() => requestForm(url, body));
 
 const isCinemaxSk = (url: string) => new URL(url).hostname.toLowerCase().endsWith("cine-max.sk");
 const skDate = (isoDate: string) => {
@@ -350,11 +355,10 @@ export const cinemaxCzAdapter: CinemaAdapter = {
         const cinemaUid = cinemaxSkCinemaUid(page.body, source);
         if (!cinemaUid) throw new Error("cinemax_sk_cinema_uid_missing");
         const pid = String(source.config?.pid ?? "227");
-        const pages: CinemaFetchedPage[] = [];
         const start = localDateInZone(fetchedAt, source.timezone);
         const days = Math.max(1, source.expected_horizon_days);
-        for (let i = 0; i < days; i += 1) {
-          const date = addDays(start, i);
+        const dates = Array.from({ length: days }, (_, offset) => addDays(start, offset));
+        const pages = await mapConcurrentOrThrow(dates, dayConcurrency, async (date): Promise<CinemaFetchedPage> => {
           const body = new URLSearchParams({
             "tx_cinemax_ajax[day]": skDate(date),
             "tx_cinemax_ajax[pid]": pid,
@@ -370,8 +374,8 @@ export const cinemaxCzAdapter: CinemaAdapter = {
             "tx_cinemax_ajax[detskeFilter]": "",
           });
           const ajax = await fetchForm(new URL("/main-ajax", page.url).toString(), body);
-          pages.push({ ...ajax, url: `${ajax.url}?date=${date}&kino=${cinemaUid}` });
-        }
+          return { ...ajax, url: `${ajax.url}?date=${date}&kino=${cinemaUid}` };
+        });
         return { adapter_key: this.key, fetched_at: fetchedAt, root_url: page.url, pages, failures: [] };
       }
       return { adapter_key: this.key, fetched_at: fetchedAt, root_url: source.source_url, pages: [page], failures: [] };

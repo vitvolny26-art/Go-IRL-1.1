@@ -58,6 +58,9 @@ type StagingRow = {
   normalized_payload: Record<string, unknown>;
 };
 
+// Keeps the PostgREST id filter well below common URL length limits.
+const stagingUpdateBatchSize = 100;
+
 const processableJobTypes: CinemaJobType[] = ["FETCH", "PARSE", "RESOLVE", "SYNC", "ENRICH"];
 
 const adminClient = () => createClient(
@@ -720,6 +723,7 @@ const processResolve = async (db: SupabaseClient, job: CinemaIngestionJob) => {
   if (!rows.length || rows.length !== parseRun.records_valid) throw new Error("cinema_staging_count_mismatch");
 
   const cache = new Map<string, { movieId?: string; error?: string }>();
+  const stagingUpdates = new Map<string, { update: Record<string, unknown>; ids: string[] }>();
   let unresolved = 0;
   for (const row of rows) {
     const key = `${row.external_movie_id || ""}|${row.movie_fingerprint || ""}`;
@@ -731,14 +735,27 @@ const processResolve = async (db: SupabaseClient, job: CinemaIngestionJob) => {
     }
     const identitySafe = Boolean(row.external_screening_id || row.screening_fingerprint);
     const safe = Boolean(resolved.movieId && row.starts_at_local && identitySafe);
-    const { error } = await db.from("cinema_screening_staging").update({
+    const update = {
       movie_id: resolved.movieId || null,
       safe_to_write: safe,
       sync_status: safe ? "resolved" : "rejected",
       validation_errors: safe ? [] : [resolved.error || "screening_not_safe_to_write"],
-    }).eq("id", row.id);
-    if (error) throw new Error(`cinema_staging_resolve_update_failed:${error.code}`);
+    };
+    const updateKey = JSON.stringify(update);
+    const group = stagingUpdates.get(updateKey);
+    if (group) group.ids.push(row.id);
+    else stagingUpdates.set(updateKey, { update, ids: [row.id] });
     if (!safe) unresolved += 1;
+  }
+
+  // Screenings of one film share the same outcome, so write them together.
+  for (const { update, ids } of stagingUpdates.values()) {
+    for (let offset = 0; offset < ids.length; offset += stagingUpdateBatchSize) {
+      const { error } = await db.from("cinema_screening_staging")
+        .update(update)
+        .in("id", ids.slice(offset, offset + stagingUpdateBatchSize));
+      if (error) throw new Error(`cinema_staging_resolve_update_failed:${error.code}`);
+    }
   }
 
   if (unresolved > 0) {
