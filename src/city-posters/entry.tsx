@@ -1,3 +1,4 @@
+import { registerPwaServiceWorker } from "../pwaRegistration";
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -19,14 +20,7 @@ applyGoIrlLaunchContext(document.documentElement, resolveGoIrlLaunchContext({
 }));
 document.documentElement.classList.add("go-irl-city-posters");
 
-if (import.meta.env.PROD && "serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    void navigator.serviceWorker
-      .register("/service-worker.js", { updateViaCache: "none" })
-      .then((registration) => registration.update())
-      .catch(() => undefined);
-  });
-}
+if (import.meta.env.PROD) registerPwaServiceWorker();
 
 const queryClient = new QueryClient();
 

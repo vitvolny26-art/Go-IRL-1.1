@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 const source = readFileSync(resolve(process.cwd(), "public/service-worker.js"), "utf8");
 const mainSource = readFileSync(resolve(process.cwd(), "src/main.tsx"), "utf8");
+const registrationSource = readFileSync(resolve(process.cwd(), "src/pwaRegistration.ts"), "utf8");
 const cityPostersEntry = readFileSync(resolve(process.cwd(), "src/city-posters/entry.tsx"), "utf8");
 
 describe("service artwork cache policy", () => {
@@ -15,9 +16,10 @@ describe("service artwork cache policy", () => {
 
   it("forces both application entries to check the service worker without HTTP cache", () => {
     for (const entry of [mainSource, cityPostersEntry]) {
-      expect(entry).toContain('register("/service-worker.js", { updateViaCache: "none" })');
-      expect(entry).toContain(".then((registration) => registration.update())");
+      expect(entry).toContain("if (import.meta.env.PROD) registerPwaServiceWorker();");
     }
+    expect(registrationSource).toContain('register("/service-worker.js", { updateViaCache: "none" })');
+    expect(registrationSource).toContain("await registration.update()");
   });
 
   it("executes the real worker in the isolated cache lifecycle regression suite", () => {
