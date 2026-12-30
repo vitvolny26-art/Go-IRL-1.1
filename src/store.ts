@@ -45,6 +45,7 @@ import { ensureFirstOnboardingComplete } from "./onboarding/firstOnboarding";
 import { localDateKey, reconcileVisualDemoSnapshot } from "./visualDemoState";
 import { publishCityActivity } from "./telegramEventSupergroup";
 import { isActivityFinished } from "./eventInteractionState";
+import { createReloadQueue } from "./reloadQueue";
 
 type JoinResult = "joined" | "pending" | "left" | "full" | "private";
 
@@ -83,20 +84,10 @@ type AttendanceResolutionRow = { activity_id: string; resolution: string | null 
 
 // Historical registrations must be fetched independently of the discovery feed:
 // visibility, feed pagination and expiration are not participation-history filters.
-async function loadParticipantHistory(userKey: string): Promise<ParticipantHistoryEntry[]> {
-  if (!userKey) return [];
+async function loadParticipantHistory(userKey: string, ownMemberships: DbMember[]): Promise<ParticipantHistoryEntry[]> {
+  const memberships = ownMemberships.filter((member) => member.status === "joined");
+  if (!userKey || !memberships.length) return [];
   const pageSize = 200;
-  const memberships: DbMember[] = [];
-  for (let offset = 0; ; offset += pageSize) {
-    const result = await supabase.from("activity_members").select("activity_id,user_key,display_name,status")
-      .eq("user_key", userKey).eq("status", "joined")
-      .order("activity_id").range(offset, offset + pageSize - 1);
-    if (result.error) throw result.error;
-    const page = (result.data || []) as DbMember[];
-    memberships.push(...page);
-    if (page.length < pageSize) break;
-  }
-  if (!memberships.length) return [];
   const ids = [...new Set(memberships.map((member) => member.activity_id))];
   const records: ParticipantHistoryEntry[] = [];
   for (let start = 0; start < ids.length; start += pageSize) {
@@ -161,6 +152,7 @@ type AppState = {
 };
 
 let realtimeChannel: ReturnType<typeof supabase.channel> | null = null;
+let realtimeReloadTimer: ReturnType<typeof setTimeout> | null = null;
 
 // go-irl-visual-demo-mode-v1
 const visualDemoStorageKey = "go-irl-visual-demo-activities-v3";
@@ -575,8 +567,54 @@ async function loadOrganizerHistory(userKey: string): Promise<Activity[]> {
   return finishedRows.map((row) => mapActivity(row, members));
 }
 
+const activityPageSize = 500;
+const activityIdBatchSize = 200;
+// Finished activities leave the feed within hours. A week of margin covers long activities and time zones.
+const feedLookbackDays = 7;
+const staleReloadMs = 15_000;
+const realtimeReloadDelayMs = 500;
+
+const loadPages = async <T,>(
+  loadPage: (from: number, to: number) => PromiseLike<{ data: unknown; error: unknown }>,
+): Promise<T[]> => {
+  const rows: T[] = [];
+  for (let offset = 0; ; offset += activityPageSize) {
+    const result = await loadPage(offset, offset + activityPageSize - 1);
+    if (result.error) throw result.error;
+    const page = (result.data || []) as T[];
+    rows.push(...page);
+    if (page.length < activityPageSize) return rows;
+  }
+};
+
+const loadFeedRows = () => {
+  const earliest = new Date();
+  earliest.setDate(earliest.getDate() - feedLookbackDays);
+  return loadPages<DbActivity>((from, to) => supabase.from("activities").select("*")
+    .gte("event_date", localDateKey(earliest))
+    .order("event_date").order("event_time").order("id").range(from, to));
+};
+
+// Includes past activities: history, chats and join state depend on them.
+const loadOwnMemberships = async (userKey: string) => userKey
+  ? loadPages<DbMember>((from, to) => supabase.from("activity_members")
+    .select("activity_id,user_key,display_name,status")
+    .eq("user_key", userKey).order("activity_id").range(from, to))
+  : [];
+
+const loadActivityMembers = async (activityIds: string[]) => {
+  const members: DbMember[] = [];
+  for (let start = 0; start < activityIds.length; start += activityIdBatchSize) {
+    const ids = activityIds.slice(start, start + activityIdBatchSize);
+    members.push(...await loadPages<DbMember>((from, to) => supabase.from("activity_members")
+      .select("activity_id,user_key,display_name,status")
+      .in("activity_id", ids).order("activity_id").order("user_key").range(from, to)));
+  }
+  return members;
+};
+
 export const useAppStore = create<AppState>((set, get) => {
-  const reload = async () => {
+  const loadState = async () => {
     if (isVisualDemoMode()) {
       syncDemoState(set, readDemoActivities());
       return;
@@ -584,31 +622,30 @@ export const useAppStore = create<AppState>((set, get) => {
 
     if (typeof document !== "undefined" && document.hidden) return;
     const userKey = getUserKey();
-    const [activitiesResult, membersResult, historyResult, participantResult] = await Promise.all([
-      supabase.from("activities").select("*").order("event_date").order("event_time"),
-      supabase.from("activity_members").select("activity_id,user_key,display_name,status"),
+    const ownMembershipsRequest = loadOwnMemberships(userKey);
+    const [feedRows, ownMemberships, historyResult, participantResult] = await Promise.all([
+      loadFeedRows(),
+      ownMembershipsRequest,
       loadOrganizerHistory(userKey).then((history) => ({ history, failed: false })).catch(() => ({ history: [] as Activity[], failed: true })),
-      loadParticipantHistory(userKey).then((history) => ({ history, failed: false })).catch(() => ({ history: [] as ParticipantHistoryEntry[], failed: true })),
+      ownMembershipsRequest.then((memberships) => loadParticipantHistory(userKey, memberships)).then((history) => ({ history, failed: false })).catch(() => ({ history: [] as ParticipantHistoryEntry[], failed: true })),
     ]);
     if (getUserKey() !== userKey) return;
 
-    const error = activitiesResult.error || membersResult.error;
-    if (error) throw error;
-
-    const rows = ((activitiesResult.data || []) as DbActivity[]).filter((row) => !isDeletedActivityRow(row));
-    const members = (membersResult.data || []) as DbMember[];
+    const rows = feedRows.filter((row) => !isDeletedActivityRow(row));
     const externalEntryIntent = typeof window !== "undefined"
       ? resolveActivityEntryIntent(window.location)
       : null;
     const invitedActivityId = getCurrentStartParam()
       || externalEntryIntent?.activityId
       || (typeof window !== "undefined" ? activityIdFromJoinPath(window.location.pathname) : "");
-    const memberActivityIds = new Set(members.filter((member) => member.user_key === userKey).map((member) => member.activity_id));
+    const memberActivityIds = new Set(ownMemberships.filter((member) => member.user_key === userKey).map((member) => member.activity_id));
     const visibleRows = rows.filter(isActivityStillVisible).filter((row) => row.visibility === "public" || row.organizer_key === userKey || row.id === invitedActivityId || memberActivityIds.has(row.id));
-    const visibleMembers = members;
+    const membersRequest = loadActivityMembers(visibleRows.map((row) => row.id));
+    // Awaited below. Keeps a failed count request from leaving this one unhandled.
+    membersRequest.catch(() => undefined);
     const joinedCounts = new Map<string, number>();
-    for (let offset = 0; offset < visibleRows.length; offset += 200) {
-      const ids = visibleRows.slice(offset, offset + 200).map((row) => row.id);
+    for (let offset = 0; offset < visibleRows.length; offset += activityIdBatchSize) {
+      const ids = visibleRows.slice(offset, offset + activityIdBatchSize).map((row) => row.id);
       const result = await supabase.rpc("go_irl_activity_joined_counts", { p_activity_ids: ids });
       if (result.error) throw result.error;
       for (const count of (result.data || []) as { activity_id: string; joined_count: number }[]) {
@@ -616,6 +653,7 @@ export const useAppStore = create<AppState>((set, get) => {
       }
       if (ids.some((id) => !joinedCounts.has(id))) throw new Error("Activity occupancy unavailable");
     }
+    const visibleMembers = await membersRequest;
     if (getUserKey() !== userKey) return;
 
     set({
@@ -624,10 +662,20 @@ export const useAppStore = create<AppState>((set, get) => {
       participantHistory: participantResult.history,
       participantHistoryError: participantResult.failed,
       activities: visibleRows.map((row) => mapActivity(row, visibleMembers, joinedCounts.get(row.id))),
-      joinedIds: members.filter((member) => member.user_key === userKey && member.status === "joined").map((member) => member.activity_id),
-      waitingIds: members.filter((member) => member.user_key === userKey && member.status === "waiting").map((member) => member.activity_id),
-      pendingIds: members.filter((member) => member.user_key === userKey && member.status === "pending").map((member) => member.activity_id),
+      joinedIds: ownMemberships.filter((member) => member.status === "joined").map((member) => member.activity_id),
+      waitingIds: ownMemberships.filter((member) => member.status === "waiting").map((member) => member.activity_id),
+      pendingIds: ownMemberships.filter((member) => member.status === "pending").map((member) => member.activity_id),
       syncError: null });
+  };
+
+  const reload = createReloadQueue(loadState, staleReloadMs);
+  const reloadAfterRealtimeEvent = () => {
+    if (realtimeReloadTimer) clearTimeout(realtimeReloadTimer);
+    realtimeReloadTimer = setTimeout(() => {
+      realtimeReloadTimer = null;
+      if (typeof document !== "undefined" && document.hidden) return;
+      reload().catch((error) => console.error(error));
+    }, realtimeReloadDelayMs);
   };
 
   return {
@@ -660,12 +708,8 @@ export const useAppStore = create<AppState>((set, get) => {
         if (!isVisualDemoMode() && !realtimeChannel && !(typeof document !== "undefined" && document.hidden)) {
           realtimeChannel = supabase
             .channel("go-irl-live")
-            .on("postgres_changes", { event: "*", schema: "public", table: "activities" }, () => {
-              if (!(typeof document !== "undefined" && document.hidden)) void reload();
-            })
-            .on("postgres_changes", { event: "*", schema: "public", table: "activity_members" }, () => {
-              if (!(typeof document !== "undefined" && document.hidden)) void reload();
-            })
+            .on("postgres_changes", { event: "*", schema: "public", table: "activities" }, reloadAfterRealtimeEvent)
+            .on("postgres_changes", { event: "*", schema: "public", table: "activity_members" }, reloadAfterRealtimeEvent)
             .subscribe();
         }
       } catch (error) {
@@ -680,6 +724,10 @@ export const useAppStore = create<AppState>((set, get) => {
     },
 
     disposeRealtime: () => {
+      if (realtimeReloadTimer) {
+        clearTimeout(realtimeReloadTimer);
+        realtimeReloadTimer = null;
+      }
       if (realtimeChannel) {
         void supabase.removeChannel(realtimeChannel);
         realtimeChannel = null;
