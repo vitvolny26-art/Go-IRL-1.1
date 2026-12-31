@@ -50,13 +50,19 @@ export async function handleTelegramCommunicationVerification(
     body: JSON.stringify({
       action: "send_communication_verification_requests",
       userKeys: [userKey],
+      // The signed-in owner of this Telegram account tapped "allow" in the app.
+      confirmedInApp: true,
     }),
   });
   if (!verificationResponse.ok) {
     return json(502, { error: "telegram_verification_request_failed" });
   }
 
-  return json(200, { ok: true });
+  const result = await verificationResponse.json().catch(() => null) as { results?: { status?: string }[] } | null;
+  const status = result?.results?.[0]?.status || "";
+  if (["verified", "already_verified", "rearmed_silently"].includes(status)) return json(200, { ok: true, status: "enabled" });
+  if (status === "sent") return json(200, { ok: true, status: "sent" });
+  return json(409, { error: "telegram_unreachable" });
 }
 
 export default createVercelHandler(handleTelegramCommunicationVerification);

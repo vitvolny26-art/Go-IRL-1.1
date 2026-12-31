@@ -53,7 +53,7 @@ describe("ChRem002D notification defaults", () => {
   });
 
   it("supports Telegram verification without exposing service credentials", () => {
-    expect(panel).toContain("requestTelegramCommunicationVerification");
+    expect(panel).toContain("enableTelegramNotifications");
     expect(repository).toContain('fetch("/api/communications/telegram-verification"');
     expect(verificationProxy).toContain("go_irl_auth_user_key");
     expect(verificationProxy).toContain('"send_communication_verification_requests"');

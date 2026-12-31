@@ -1,0 +1,4 @@
+.delivery-notice span { overflow: visible; white-space: normal; line-height: 1.35; }
+.delivery-notice .post-event-banner-answer { display: inline-grid; place-items: center; text-decoration: none; }
+/* The survey after an event uses the same place and comes first. */
+body:has(#go-irl-post-event-in-app .post-event-banner) .delivery-notice { display: none; }

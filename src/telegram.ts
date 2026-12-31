@@ -27,6 +27,7 @@ declare global {
         openTelegramLink?: (url: string) => void;
         openLink?: (url: string, options?: { try_instant_view?: boolean }) => void;
         shareMessage?: (preparedMessageId: string, callback?: (success: boolean) => void) => void;
+        requestWriteAccess?: (callback?: (allowed: boolean) => void) => void;
         requestChat?: (requestId: string, callback?: (success: boolean) => void) => void;
         downloadFile?: (
           params: { url: string; file_name: string },

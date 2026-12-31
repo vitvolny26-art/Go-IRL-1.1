@@ -112,8 +112,13 @@ const isRecoverable = (route: CommunicationRouteRow) =>
   && route.capabilities.includes("notification")
   && route.health_state === "unhealthy";
 
+// Marked ready without the right to send: ask the person instead of refusing.
+const isIncomplete = (route: CommunicationRouteRow) =>
+  route.readiness === "ready"
+  && !(route.capabilities.includes("outbound") && route.capabilities.includes("notification"));
+
 const canVerify = (route: CommunicationRouteRow) =>
-  ["identity_only", "candidate"].includes(route.readiness) || isRecoverable(route);
+  ["identity_only", "candidate"].includes(route.readiness) || isRecoverable(route) || isIncomplete(route);
 
 const removeKeyboard = async (telegramApi: TelegramApi, callbackQuery: TelegramCallbackQuery) => {
   if (!callbackQuery.message?.chat?.id || !callbackQuery.message.message_id) return;
@@ -166,10 +171,13 @@ export const sendCommunicationVerificationRequests = async ({
   supabase,
   telegramApi,
   userKeys,
+  confirmedInApp = false,
 }: {
   supabase: SupabaseClient;
   telegramApi: TelegramApi;
   userKeys: string[];
+  /** The signed-in owner of the account allowed messages in the app; no second confirmation is needed. */
+  confirmedInApp?: boolean;
 }) => {
   const routeResult = await supabase
     .from("communication_routes")
@@ -296,6 +304,38 @@ export const sendCommunicationVerificationRequests = async ({
     }
 
     const text = copy[userLanguages.get(userKey) || "en"];
+    if (confirmedInApp) {
+      const chatId = Number(identity.provider_user_id);
+      try {
+        // Fails when the person never opened the bot or blocked it.
+        await telegramApi<boolean>("sendChatAction", { chat_id: chatId, action: "typing" });
+      } catch {
+        results.push({ userKey, status: "send_failed", routeId: route.id });
+        continue;
+      }
+      const now = new Date().toISOString();
+      const consent = await supabase.from("user_provider_identities")
+        .update({ consented_at: identity.consented_at || now, updated_at: now })
+        .eq("id", identity.id)
+        .eq("status", "active");
+      const verified = consent.error ? consent : await supabase.rpc("go_irl_update_communication_route", {
+        p_route_id: route.id,
+        p_readiness: "ready",
+        p_capabilities: executableCapabilities,
+        p_consent_state: "granted",
+        p_health_state: "healthy",
+        p_action: "verified",
+      });
+      if (verified.error) {
+        results.push({ userKey, status: "route_update_failed", routeId: route.id });
+        continue;
+      }
+      results.push({ userKey, status: "verified", routeId: route.id });
+      try {
+        await telegramApi<{ message_id: number }>("sendMessage", { chat_id: chatId, text: text.confirmed });
+      } catch { /* the route is confirmed; this message is a courtesy */ }
+      continue;
+    }
     try {
       const message = await telegramApi<{ message_id: number }>("sendMessage", {
         chat_id: Number(identity.provider_user_id),

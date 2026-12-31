@@ -71,5 +71,33 @@ begin
   exception when others then
     if sqlerrm <> 'event_full' then raise; end if;
   end;
+
+  insert into public.user_provider_identities (user_key, provider, provider_user_id, status)
+  values ('user:smoke-1', 'telegram', '1001', 'active');
+  update public.user_provider_identities set last_inbound_at = now() where provider_user_id = '1001';
+  if (select row(readiness, consent_state, capabilities)::text from public.communication_routes
+      where user_key = 'user:smoke-1' and channel = 'telegram') is distinct from '(candidate,unknown,{contact})' then
+    raise exception 'telegram_route_wrong_after_sign_in';
+  end if;
+  begin
+    update public.communication_routes set readiness = 'ready' where user_key = 'user:smoke-1' and channel = 'telegram';
+    raise exception 'ready_route_without_permission_accepted';
+  exception when check_violation then null;
+  end;
+
+  delete from public.event_notifications;
+  insert into public.event_notifications (user_key, activity_id, kind, payload, delivery_key, created_at)
+  values ('user:smoke-1', v_activity, 'event_changed', '{}', 'smoke-future', now() - interval '20 days'),
+    ('user:smoke-1', null, 'event_cancelled', '{}', 'smoke-gone-old', now() - interval '4 days'),
+    ('user:smoke-1', null, 'event_cancelled', '{}', 'smoke-gone-new', now());
+  delete from public.event_reminders;
+  insert into public.event_reminders (user_key, activity_id, provider, lead_minutes, event_starts_at, scheduled_for, delivery_key)
+  values ('user:smoke-1', v_activity, 'telegram', 180, now() - interval '1 hour', now() - interval '4 hours', 'smoke-past'),
+    ('user:smoke-1', v_activity, 'telegram', 60, now() + interval '1 hour', now(), 'smoke-next');
+  if public.go_irl_cancel_stale_event_messages() <> 2
+    or exists (select 1 from public.event_notifications where (delivery_key = 'smoke-gone-old') <> (status = 'cancelled'))
+    or exists (select 1 from public.event_reminders where (delivery_key = 'smoke-past') <> (status = 'cancelled')) then
+    raise exception 'stale_messages_wrong';
+  end if;
 end
 $$;

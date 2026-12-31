@@ -383,6 +383,9 @@ export async function handleReminderRun(request: Request) {
       requireEnv("SUPABASE_SERVICE_ROLE_KEY"),
       { auth: { persistSession: false, autoRefreshToken: false } },
     );
+    // First drop what is no longer news, so a new permission never releases old messages.
+    const stale = await serviceClient.rpc("go_irl_cancel_stale_event_messages");
+    if (stale.error) console.warn("stale_event_messages_not_cancelled", { code: stale.error.code });
     const repository = new SupabaseReminderRepository({
       supabaseUrl: requireEnv("SUPABASE_URL"),
       serviceRoleKey: requireEnv("SUPABASE_SERVICE_ROLE_KEY"),

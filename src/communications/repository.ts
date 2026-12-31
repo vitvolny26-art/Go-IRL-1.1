@@ -91,6 +91,7 @@ export async function requestTelegramCommunicationVerification() {
     },
     body: "{}",
   });
+  if (response.status === 409) return { status: "unreachable" as const };
   if (!response.ok) throw new Error(`telegram_verification_request_failed:${response.status}`);
-  return await response.json() as { ok: true };
+  return await response.json() as { status: "enabled" | "sent" };
 }

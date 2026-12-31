@@ -7,9 +7,9 @@ import type {
 } from "./contracts.js";
 import {
   loadCommunicationSettings,
-  requestTelegramCommunicationVerification,
   saveCommunicationPreference,
 } from "./repository.js";
+import { enableTelegramNotifications, telegramBotUrl, telegramPermissionCopy } from "./telegramPermission.js";
 import "./communication-preferences.css";
 
 type Props = {
@@ -75,7 +75,7 @@ export function CommunicationPreferencePanel({
   const text = (audience === "user" ? userCopy : copy)[language];
   const [routes, setRoutes] = useState<CommunicationRoute[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
-  const [state, setState] = useState<"loading" | "ready" | "saving" | "verifying" | "saved" | "verification-sent" | "error">("loading");
+  const [state, setState] = useState<"loading" | "ready" | "saving" | "verifying" | "saved" | "verification-sent" | "enabled" | "unreachable" | "error">("loading");
 
   useEffect(() => {
     let active = true;
@@ -96,12 +96,18 @@ export function CommunicationPreferencePanel({
   const requestVerification = async () => {
     setState("verifying");
     try {
-      await requestTelegramCommunicationVerification();
-      setState("verification-sent");
-      return true;
+      const outcome = await enableTelegramNotifications();
+      const next = outcome === "sent" ? "verification-sent" : outcome;
+      setState(next);
+      if (next === "enabled") {
+        setRoutes((current) => current.map((route) => route.channel === "telegram"
+          ? { ...route, readiness: "ready", consent: "granted", health: "healthy", capabilities: ["contact", "inbound", "outbound", "notification"] }
+          : route));
+      }
+      return next;
     } catch {
       setState("error");
-      return false;
+      return null;
     }
   };
 
@@ -110,11 +116,13 @@ export function CommunicationPreferencePanel({
     const selectedRoute = routes.find((route) => route.id === selected) || null;
     setState("saving");
     try {
+      let result: Awaited<ReturnType<typeof requestVerification>> | "saved" = "saved";
       if (selectedRoute?.channel === "telegram" && routeStatus(selectedRoute, text)) {
-        if (!await requestVerification()) return;
+        result = await requestVerification();
+        if (!result) return;
       }
       await saveCommunicationPreference(selected, selectionSource);
-      setState(selectedRoute?.channel === "telegram" && routeStatus(selectedRoute, text) ? "verification-sent" : "saved");
+      setState(result);
       onComplete?.();
     } catch {
       setState("error");
@@ -136,6 +144,8 @@ export function CommunicationPreferencePanel({
     </div>}
     {state === "saved" ? <div className="beauty-success"><span>{text.saved}</span></div> : null}
     {state === "verification-sent" ? <div className="beauty-success"><span>{text.verificationSent}</span></div> : null}
+    {state === "enabled" ? <div className="beauty-success"><span>{telegramPermissionCopy[language].enabled}</span></div> : null}
+    {state === "unreachable" ? <div className="beauty-errors"><span>{telegramPermissionCopy[language].unreachable} <a href={telegramBotUrl} target="_blank" rel="noreferrer">{telegramPermissionCopy[language].openBot}</a></span></div> : null}
     {state === "error" ? <div className="beauty-errors"><span>{text.failed}</span></div> : null}
     <button className="beauty-primary" type="button" disabled={state === "loading" || state === "saving" || state === "verifying" || (required && !selected)} onClick={() => void save()}>{state === "saving" ? text.saving : text.save}</button>
   </section>;
