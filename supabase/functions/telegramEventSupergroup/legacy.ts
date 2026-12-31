@@ -468,18 +468,6 @@ Deno.serve(async (request) => {
         }
 
         if (!chatUrl) {
-          try {
-            const invite = await telegramApi<{ invite_link: string }>(botToken, "createChatInviteLink", {
-              chat_id: selectedChatId,
-              name: "GO IRL event",
-            });
-            chatUrl = normalizeTelegramChatUrl(invite.invite_link);
-          } catch (error) {
-            if (!(error instanceof TelegramApiError)) throw error;
-          }
-        }
-
-        if (!chatUrl) {
           await telegramApi(botToken, "sendMessage", {
             chat_id: replyChatId,
             text: "Чат выбран, но GO IRL не может получить ссылку для участников. Для закрытого чата добавьте GO IRL bot или дайте ему доступ к invite-ссылке, затем выберите чат снова.",
@@ -840,13 +828,6 @@ Deno.serve(async (request) => {
       if (error.method === "setWebhook") {
         return json({
           error: "telegram_set_webhook_failed",
-          telegram_status: error.status,
-          telegram_description: sanitizeTelegramErrorDescription(error.description),
-        }, 502);
-      }
-      if (error.method === "getChat") {
-        return json({
-          error: "telegram_get_chat_failed",
           telegram_status: error.status,
           telegram_description: sanitizeTelegramErrorDescription(error.description),
         }, 502);

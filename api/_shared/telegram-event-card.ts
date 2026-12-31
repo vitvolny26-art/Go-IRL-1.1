@@ -1,5 +1,3 @@
-import type { BeautyShareTitleFont, BeautyShareDescriptionFont } from "./beauty-share-typography.js";
-
 export type TelegramEventLanguage = "ru" | "uk" | "cs" | "en" | "pl" | "sk";
 export type BeautyShareLanguage = TelegramEventLanguage;
 
@@ -34,17 +32,13 @@ export type TelegramEventCardInput = {
     wind: number;
   };
   language: TelegramEventLanguage;
-  beautyServices?: Array<{ name: string; priceCzk: number; priceKind?: "fixed" | "from" }>;
+  beautyServices?: Array<{ name: string; priceCzk: number }>;
   publicProfileUrl?: string;
   description?: string;
 };
 
 export type TelegramBeautyCardInput = Omit<TelegramEventCardInput, "language"> & {
   language: BeautyShareLanguage;
-  textColor?: string;
-  titleOverlayOpacity?: number;
-  titleFont?: BeautyShareTitleFont;
-  descriptionFont?: BeautyShareDescriptionFont;
 };
 
 const copy = {
@@ -129,13 +123,11 @@ export function buildTelegramBeautyCard(input: TelegramBeautyCardInput, imageUrl
   const labels = beautyCopy[input.language] || beautyCopy.en;
   return {
     type: "photo" as const,
-    id: `${input.eventId.slice(0, 36)}-${input.language}-v2`,
+    id: input.eventId.slice(0, 64),
     photo_url: imageUrl,
     thumbnail_url: imageUrl,
     photo_width: 1080,
     photo_height: 900,
-    title: clean(input.activity || input.title, 120),
-    description: clean(input.title, 180),
     caption: "",
     reply_markup: {
       inline_keyboard: [[{ text: labels.open, url: input.inviteUrl }]],
