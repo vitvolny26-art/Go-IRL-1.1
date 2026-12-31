@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.108.2";
 import { hashProviderIdentitySubject } from "../_shared/deletedProviderIdentity.ts";
+import { noteTelegramGroupJoin, reminderInviteCopy, reminderStartUrl, type ReminderInviteMode } from "./telegramReminderInvite.ts";
 
 type TelegramApi = <T>(method: string, body?: Record<string, unknown>) => Promise<T>;
 
@@ -18,7 +19,10 @@ type ActivityJoinCallbackQuery = {
   message?: {
     chat?: { id?: number; type?: string };
     message_id?: number;
+    message_thread_id?: number;
+    is_topic_message?: boolean;
     ephemeral_message_id?: number;
+    text?: string;
     photo?: Array<{ file_id?: string }>;
   };
   inline_message_id?: string;
@@ -57,7 +61,7 @@ type UiLanguage = "ru" | "uk" | "cs" | "en" | "pl" | "sk";
 const uuid = "([0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})";
 const actionPattern = new RegExp(`^(join|leave|invitejoin):${uuid}$`, "i");
 
-const language = (value: string | null | undefined) => {
+export const language = (value: string | null | undefined): UiLanguage => {
   const normalized = (value || "").toLowerCase();
   if (normalized.startsWith("uk")) return "uk";
   if (normalized.startsWith("cs")) return "cs";
@@ -182,7 +186,7 @@ const nextDateKey = (dateKey: string) => {
   const [year, month, day] = dateKey.split("-").map(Number);
   return new Date(Date.UTC(year, month - 1, day + 1, 12)).toISOString().slice(0, 10);
 };
-const formatEventDate = (eventDate: string, uiLanguage: UiLanguage, now: Date) => {
+export const formatEventDate = (eventDate: string, uiLanguage: UiLanguage, now: Date) => {
   const today = pragueDateKey(now);
   if (eventDate === today) return relativeDateCopy[uiLanguage].today;
   if (eventDate === nextDateKey(today)) return relativeDateCopy[uiLanguage].tomorrow;
@@ -312,6 +316,7 @@ const sendFeedback = async ({
   status,
   languageCode,
   now,
+  invite = "off",
 }: {
   telegramApi: TelegramApi;
   callbackQuery: ActivityJoinCallbackQuery;
@@ -320,6 +325,7 @@ const sendFeedback = async ({
   status: JoinStatus;
   languageCode: string | null;
   now: Date;
+  invite?: ReminderInviteMode;
 }) => {
   const callbackId = callbackQuery.id!;
   const uiLanguage = language(languageCode);
@@ -338,18 +344,36 @@ const sendFeedback = async ({
     return { ephemeral: false } as const;
   }
   const joined = status === "joined" || status === "already_joined";
+  const inviteText = reminderInviteCopy[uiLanguage];
+  const inviteRow = joined && (invite === "ask" || invite === "quiet")
+    ? [[{ text: invite === "ask" ? inviteText.button : "🔔", url: reminderStartUrl(activity.id) }]]
+    : [];
   const keyboard = {
-    inline_keyboard: [[
+    inline_keyboard: [...inviteRow, [
       { text: text.details, url: eventDetailsUrl(activity.id) },
       joined
         ? { text: text.leave, callback_data: `leave:${activity.id}` }
         : { text: text.join, callback_data: `join:${activity.id}` },
     ]],
   };
-  const caption = detailedFeedback(shortText, activity, uiLanguage, now);
+  const caption = [
+    detailedFeedback(shortText, activity, uiLanguage, now),
+    joined && invite === "ask" ? inviteText.ask : joined && invite === "on" ? inviteText.on : "",
+  ].filter(Boolean).join("\n\n");
   const ephemeralMessageId = callbackQuery.message?.ephemeral_message_id;
   try {
     if (Number.isSafeInteger(ephemeralMessageId) && ephemeralMessageId! > 0) {
+      // A reminder shown in the group is a text message without a photo.
+      if (callbackQuery.message?.text) {
+        await telegramApi("editEphemeralMessageText", {
+          chat_id: chatId,
+          receiver_user_id: telegramUserId,
+          ephemeral_message_id: ephemeralMessageId,
+          text: caption,
+          reply_markup: keyboard,
+        });
+        return { ephemeral: true } as const;
+      }
       await telegramApi("editEphemeralMessageCaption", {
         chat_id: chatId,
         receiver_user_id: telegramUserId,
@@ -444,8 +468,15 @@ export const handleActivityJoinCallback = async ({
       .maybeSingle();
     if (existingResult.error) throw existingResult.error;
     const existing = existingJoinStatus((existingResult.data as { status?: string } | null)?.status);
+    const noteJoin = () => noteTelegramGroupJoin(supabase, {
+      userKey: resolved.userKey,
+      activityId: activity.id,
+      chat: callbackQuery.message?.chat,
+      threadId: callbackQuery.message?.is_topic_message ? callbackQuery.message.message_thread_id : undefined,
+    });
     if (existing) {
       const feedback = await sendFeedback({
+        invite: existing === "already_joined" ? await noteJoin() : "off",
         telegramApi,
         callbackQuery,
         telegramUserId,
@@ -503,6 +534,7 @@ export const handleActivityJoinCallback = async ({
     }
 
     const feedback = await sendFeedback({
+      invite: status === "joined" || status === "already_joined" ? await noteJoin() : "off",
       telegramApi,
       callbackQuery,
       telegramUserId,

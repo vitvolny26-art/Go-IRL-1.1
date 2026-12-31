@@ -9,6 +9,7 @@ import {
   sendCommunicationVerificationRequests,
 } from "./communicationVerification.ts";
 import { handlePostEventCallback } from "./postEventCallback.ts";
+import { handleReminderStart, handleReminderStopCallback } from "./telegramReminderStart.ts";
 import { handleMaster001TelegramDecision } from "./master001TelegramDecision.ts";
 import {
   handleRepeatPublicationCallback,
@@ -578,7 +579,7 @@ actualServe(async (request) => {
     const clone = request.clone();
     let callbackStage = "parse_update";
     try {
-      const update = await clone.json() as { callback_query?: unknown; chosen_inline_result?: unknown };
+      const update = await clone.json() as { callback_query?: unknown; chosen_inline_result?: unknown; message?: unknown };
       if (update.chosen_inline_result && typeof update.chosen_inline_result === "object") {
         const db = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false } });
         const result = await handleActiv020ChosenInlineResult(db, update.chosen_inline_result as never);
@@ -588,10 +589,28 @@ actualServe(async (request) => {
           });
         }
       }
+      if (update.message) {
+        callbackStage = "reminder_start";
+        const reminderStart = await handleReminderStart({
+          supabase: createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false } }),
+          telegramApi: <T>(method: string, body: Record<string, unknown> = {}) => telegramApi<T>(botToken, method, body),
+          message: update.message as never,
+        });
+        if (reminderStart.handled) return new Response(JSON.stringify({ ok: true, reminderStart }), {
+          status: 200, headers: { "Content-Type": "application/json" },
+        });
+      }
       if (update.callback_query) {
         const supabase = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false } });
         const telegram = <T>(method: string, body: Record<string, unknown> = {}) =>
           telegramApi<T>(botToken, method, body);
+
+        const reminderStop = await handleReminderStopCallback({
+          supabase, telegramApi: telegram, callbackQuery: update.callback_query as never,
+        });
+        if (reminderStop.handled) return new Response(JSON.stringify({ ok: true, reminderStop }), {
+          status: 200, headers: { "Content-Type": "application/json" },
+        });
 
         const master001Decision = await handleMaster001TelegramDecision({
           supabase, telegramApi: telegram, callbackQuery: update.callback_query as never,

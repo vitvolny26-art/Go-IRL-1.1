@@ -4,6 +4,7 @@ import { readEnv, requireEnv } from "../_shared/env.js";
 import { assertPreviewExternalActionAllowed } from "../_shared/preview-external-action-guard.js";
 import { createVercelHandler } from "../_shared/vercel-handler.js";
 import { isReminderWorkerAuthorized } from "../_shared/worker-authorization.js";
+import { runGroupEventReminders } from "../_shared/group-event-reminders.js";
 import { handleCityPostersMaintenance } from "../_shared/city-posters-maintenance.js";
 import { SupabaseReminderRepository } from "../../src/reminders/supabase-repository.js";
 import {
@@ -459,6 +460,13 @@ export async function handleReminderRun(request: Request) {
         50,
       ),
     );
+    let groupReminders: unknown;
+    try {
+      groupReminders = await runGroupEventReminders(serviceClient, requireEnv("TELEGRAM_BOT_TOKEN"));
+    } catch {
+      groupReminders = { error: "group_reminders_failed" };
+      console.warn("group_reminders_failed");
+    }
     if (!stages.reminders.ok || !stages.notifications.ok) {
       throw new Error(
         messagingWorkerStageFailureCode(stages) || "messaging_worker_stage_failed",
@@ -496,7 +504,7 @@ export async function handleReminderRun(request: Request) {
       catch {metaSocialRelay={error:"meta_social_relay_failed"};console.warn("meta_social_relay_worker_failed");}
 
     }
-    return json(200, { reminders: summary, notifications, ...(!vpsCoreOnly && readEnv("META_PILOT_EXPIRY_ENABLED")==="true" ? {metaPending,metaSocialRelay} : {}) });
+    return json(200, { reminders: summary, notifications, groupReminders, ...(!vpsCoreOnly && readEnv("META_PILOT_EXPIRY_ENABLED")==="true" ? {metaPending,metaSocialRelay} : {}) });
   } catch (error) {
     const code = error instanceof Error ? error.message.slice(0, 100) : "unknown";
     console.error("reminder_worker_failed", {

@@ -101,5 +101,63 @@ begin
     or exists (select 1 from public.event_reminders where (delivery_key = 'smoke-past') <> (status = 'cancelled')) then
     raise exception 'stale_messages_wrong';
   end if;
+
+  -- Invitation to allow reminders after joining from a group.
+  delete from public.event_reminders;
+  update public.activities set city_id = 'olomouc' where id = v_activity;
+  if public.go_irl_note_telegram_group_join('user:smoke-1', v_activity, -100, 7) <> 'off'
+    or exists (select 1 from public.telegram_group_joins) then
+    raise exception 'reminder_invite_not_off_by_default';
+  end if;
+  update public.telegram_reminder_settings set audience = 'testers', testers = array['user:smoke-1'];
+  if public.go_irl_note_telegram_group_join('user:smoke-2', v_activity, -100, 7) <> 'off' then
+    raise exception 'reminder_invite_shown_to_non_tester';
+  end if;
+  if public.go_irl_note_telegram_group_join('user:smoke-1', v_activity, -100, 7) <> 'ask'
+    or public.go_irl_note_telegram_group_join('user:smoke-1', v_activity, -100, 7) <> 'ask' then
+    raise exception 'reminder_invite_not_shown';
+  end if;
+  if (select asked_count from public.telegram_reminder_consents) <> 1 then
+    raise exception 'repeated_press_counted';
+  end if;
+  update public.telegram_reminder_consents set asked_count = 3;
+  if public.go_irl_note_telegram_group_join('user:smoke-1', v_activity, -100, 7) <> 'quiet' then
+    raise exception 'reminder_invite_never_stops';
+  end if;
+
+  if exists (select 1 from public.go_irl_claim_group_event_reminders()) then raise exception 'group_reminder_too_early'; end if;
+  update public.activities
+  set event_date = ((now() + interval '2 hours') at time zone 'Europe/Prague')::date,
+      event_time = ((now() + interval '2 hours') at time zone 'Europe/Prague')::time where id = v_activity;
+  update public.telegram_reminder_consents set asked_count = 0;
+  if public.go_irl_note_telegram_group_join('user:smoke-1', v_activity, -100, 7) <> 'quiet' then
+    raise exception 'late_reminder_promised';
+  end if;
+  update public.telegram_group_joins set joined_at = now() - interval '1 day';
+  if (select count(*) from public.go_irl_claim_group_event_reminders()) <> 1 then raise exception 'group_reminder_missing'; end if;
+  if exists (select 1 from public.go_irl_claim_group_event_reminders()) then raise exception 'group_reminder_repeated'; end if;
+
+  update public.activities set event_date = current_date + 30 where id = v_activity;
+  delete from public.event_reminders;
+  insert into public.event_reminders (user_key, activity_id, provider, lead_minutes, event_starts_at, scheduled_for, delivery_key)
+  values ('user:smoke-1', v_activity, 'telegram', 180, now() + interval '30 days', now() + interval '29 days', 'smoke-start');
+  if public.go_irl_start_telegram_reminders('1001', v_activity) #>> '{event,willRemind}' is distinct from 'true' then
+    raise exception 'reminder_start_without_event';
+  end if;
+  if not exists (select 1 from public.communication_routes where user_key = 'user:smoke-1' and channel = 'telegram'
+      and readiness = 'ready' and capabilities @> array['outbound', 'notification']) then
+    raise exception 'reminder_start_failed';
+  end if;
+  if public.go_irl_note_telegram_group_join('user:smoke-1', v_activity, -100, 7) <> 'on' then raise exception 'reminder_still_asked'; end if;
+  if public.go_irl_start_telegram_reminders('999', v_activity) ->> 'result' <> 'unknown_user' then
+    raise exception 'reminder_start_for_stranger';
+  end if;
+
+  if not public.go_irl_stop_telegram_reminders('1001') then raise exception 'reminder_stop_failed'; end if;
+  insert into public.event_reminders (user_key, activity_id, provider, lead_minutes, event_starts_at, scheduled_for, delivery_key)
+  values ('user:smoke-1', v_activity, 'telegram', 60, now() + interval '30 days', now() + interval '29 days', 'smoke-off');
+  if exists (select 1 from public.event_reminders where user_key = 'user:smoke-1' and status = 'scheduled') then
+    raise exception 'reminder_after_stop';
+  end if;
 end
 $$;
