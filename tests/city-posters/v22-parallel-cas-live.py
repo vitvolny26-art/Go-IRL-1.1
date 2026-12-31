@@ -1,0 +1,205 @@
+#!/usr/bin/env python3
+"""City Posters Queue v2.2 REAL two-session CAS. STATUS: NOT RUN.
+
+Requires existing VPS Python 3 + psycopg2, and PG_TEST_DSN set securely in the
+VPS environment. No installation, credential printing, or production access.
+Run: python3 tests/city-posters/v22-parallel-cas-live.py
+"""
+import json
+import os
+import queue
+import sys
+import threading
+import time
+import uuid
+from urllib.parse import urlparse
+
+try:
+    import psycopg2
+except ImportError:
+    sys.exit("NOT RUN: psycopg2 is not installed; no packages were installed")
+
+HOST = "db.fgajrdwtpvmhgnxhwjqs.supabase.co"
+dsn = os.environ.get("PG_TEST_DSN", "")
+if not dsn:
+    sys.exit("NOT RUN: PG_TEST_DSN missing")
+try:
+    opts = psycopg2.extensions.parse_dsn(dsn)
+except Exception:
+    sys.exit("NOT RUN: invalid PG_TEST_DSN (contents withheld)")
+if opts.get("host") != HOST or opts.get("sslmode") not in ("require", "verify-ca", "verify-full"):
+    sys.exit("NOT RUN: DSN must explicitly specify exact TEST host and sslmode=require/verify-ca/verify-full")
+
+key = "v22_parallel_cas_" + uuid.uuid4().hex
+snapshot = {
+    "queue_id": key,
+    "snapshot_revision": "q1r1",
+    "owner_chat_id": 123,
+    "items": [{"id": "c1", "revision": "r1", "state": "queued", "expires_ms": 4102444800000}],
+}
+errors = queue.Queue()
+ready = threading.Event()
+a_claimed = threading.Event()
+b_attempting = threading.Event()
+release_a = threading.Event()
+a_done = threading.Event()
+results = {}
+lock = threading.Lock()
+
+
+def connect():
+    c = psycopg2.connect(dsn, connect_timeout=8, application_name="city_posters_v22_parallel_cas_test")
+    c.autocommit = False
+    with c.cursor() as cur:
+        cur.execute("SET LOCAL statement_timeout = '12000ms'")
+        cur.execute("SELECT pg_backend_pid(), inet_server_addr()::text")
+        pid, _ = cur.fetchone()
+    c.rollback()
+    return c, pid
+
+
+def claim(conn, revision):
+    with conn.cursor() as cur:
+        cur.execute("SET LOCAL statement_timeout = '12000ms'")
+        cur.execute(
+            """SELECT count(*) FROM public.city_posters_queue_advance(
+                 %s, 1, 'q1r1', %s, %s::jsonb, '{}'::jsonb)""",
+            (key, revision, json.dumps(snapshot)),
+        )
+        return cur.fetchone()[0]
+
+
+def worker_a():
+    conn = None
+    try:
+        conn, pid = connect()
+        with lock:
+            results["pid_a"] = pid
+        ready.wait(timeout=8)
+        if not ready.is_set():
+            raise RuntimeError("session coordination timeout")
+        n = claim(conn, "q2r2")
+        with lock:
+            results["claim_a"] = n
+        if n != 1:
+            raise AssertionError("session A failed to claim")
+        a_claimed.set()  # transaction A remains OPEN and holds row lock
+        if not release_a.wait(timeout=10):
+            raise RuntimeError("session B did not attempt CAS in time")
+        conn.commit()
+        a_done.set()
+    except Exception as exc:
+        errors.put(("A", type(exc).__name__, str(exc)))
+        if conn:
+            conn.rollback()
+        a_claimed.set()
+        a_done.set()
+    finally:
+        if conn:
+            conn.close()
+
+
+def worker_b():
+    conn = None
+    try:
+        conn, pid = connect()
+        with lock:
+            results["pid_b"] = pid
+        ready.wait(timeout=8)
+        if not a_claimed.wait(timeout=8):
+            raise RuntimeError("session A did not claim")
+        if not errors.empty():
+            raise RuntimeError("session A failed")
+        # A has updated the row but has NOT committed.
+        b_attempting.set()
+        n = claim(conn, "q3r3")  # must wait for A's row lock and then lose CAS
+        with lock:
+            results["claim_b"] = n
+        conn.commit()
+    except Exception as exc:
+        errors.put(("B", type(exc).__name__, str(exc)))
+        if conn:
+            conn.rollback()
+        b_attempting.set()
+    finally:
+        if conn:
+            conn.close()
+
+
+def main():
+    admin = None
+    created = False
+    try:
+        admin, admin_pid = connect()
+        with admin.cursor() as cur:
+            cur.execute(
+                """INSERT INTO public.city_posters_queue
+                 (queue_key,state_version,snapshot_revision,snapshot,outbox,used_keys,claim_id,receipt)
+                 VALUES (%s,1,'q1r1',%s::jsonb,'{}'::jsonb,'[]'::jsonb,'q1r1','{}'::jsonb)""",
+                (key, json.dumps(snapshot)),
+            )
+        admin.commit()
+        created = True
+        ta = threading.Thread(target=worker_a, daemon=True)
+        tb = threading.Thread(target=worker_b, daemon=True)
+        ta.start()
+        tb.start()
+        ready.set()
+        if not b_attempting.wait(timeout=10):
+            raise RuntimeError("session B did not start")
+        if not a_claimed.is_set() or not errors.empty():
+            raise RuntimeError("session A failed before B attempt")
+        # B's query has started while A's transaction is still open.
+        # Hold the lock briefly, then commit A to unblock B.
+        time.sleep(0.75)
+        release_a.set()
+        ta.join(timeout=15)
+        tb.join(timeout=15)
+        if ta.is_alive() or tb.is_alive():
+            raise RuntimeError("worker threads failed to finish")
+        if not errors.empty():
+            raise RuntimeError("worker errors: " + repr(list(errors.queue)))
+        if results.get("pid_a") == results.get("pid_b") or not all(
+            isinstance(results.get(x), int) for x in ("pid_a", "pid_b")
+        ):
+            raise AssertionError("sessions did not have distinct backend PIDs")
+        if (results.get("claim_a"), results.get("claim_b")) != (1, 0):
+            raise AssertionError("CAS outcome was not exactly one winner")
+        with admin.cursor() as cur:
+            cur.execute(
+                "SELECT state_version, snapshot_revision, claim_id FROM public.city_posters_queue WHERE queue_key=%s",
+                (key,),
+            )
+            state = cur.fetchone()
+        admin.rollback()
+        if state != (2, "q1r1", "q2r2"):
+            raise AssertionError("post-CAS invariants failed")
+        print(json.dumps({
+            "status": "PASS", "test": "real_parallel_cas",
+            "pid_a": results["pid_a"], "pid_b": results["pid_b"],
+            "claim_a": 1, "claim_b": 0, "state_version": state[0],
+            "snapshot_revision": state[1], "claim_id": state[2],
+            "fixture_key": key, "production_touched": False,
+        }, sort_keys=True))
+    finally:
+        release_a.set()
+        if admin:
+            try:
+                admin.rollback()
+                if created:
+                    with admin.cursor() as cur:
+                        cur.execute("DELETE FROM public.city_posters_queue WHERE queue_key=%s", (key,))
+                        if cur.rowcount != 1:
+                            raise RuntimeError("fixture cleanup did not delete exactly one row")
+                    admin.commit()
+                    print("CLEANUP PASS: exactly one TEST fixture deleted")
+            finally:
+                admin.close()
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as exc:
+        print("FAIL: " + type(exc).__name__ + ": " + str(exc), file=sys.stderr)
+        sys.exit(1)
