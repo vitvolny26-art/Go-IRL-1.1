@@ -78,11 +78,19 @@ async function reminderHealth(): Promise<MessagingHealthSnapshot> {
     return [status, count || 0] as const;
   }));
   const now = new Date();
+  // Late means the worker could still deliver it. Recipients the bot may not
+  // write to and messages without attempts left stay in the table for good.
+  const isDue = `next_attempt_at.is.null,next_attempt_at.lte."${now.toISOString()}"`;
+  const hasAttempts = "status.eq.scheduled,next_attempt_at.not.is.null";
+  const isReachable = "routing_outcome.is.null,routing_outcome.not.in.(needs_attention,no_route)";
   const { data: overdue, error: overdueError } = await client
     .from("event_reminders")
     .select("scheduled_for,next_attempt_at")
     .in("status", ["scheduled", "failed"])
     .lte("scheduled_for", now.toISOString())
+    .or(isDue)
+    .or(hasAttempts)
+    .or(isReachable)
     .order("scheduled_for", { ascending: true })
     .limit(1)
     .maybeSingle();
@@ -93,6 +101,9 @@ async function reminderHealth(): Promise<MessagingHealthSnapshot> {
     .from("event_notifications")
     .select("created_at,next_attempt_at")
     .in("status", ["scheduled", "failed"])
+    .or(isDue)
+    .or(hasAttempts)
+    .or(isReachable)
     .order("created_at", { ascending: true })
     .limit(1)
     .maybeSingle();
@@ -466,6 +477,7 @@ export async function handleReminderRun(request: Request) {
       serviceClient,
       "messaging_delivery_health",
       buildMessagingHealthAlert(health),
+      issueAlertCooldownSeconds,
     );
     const issues = await serviceClient.rpc("go_irl_operator_issues");
     if (issues.error) console.warn("operator_issues_unavailable", { code: issues.error.code });
