@@ -18,7 +18,7 @@ import {
 } from "./repeatPublication.ts";
 import { handleActiv020RecurringApprovalCallback, materializeDueRecurringInviteActivities } from "./recurringInviteAutomation.ts";
 import { callCityPublicationEdge } from "./cityPublication.ts";
-import { handleCityPostersPlanCallback, maintainExpiredCityPosterPublications, publishCityPosterEvent, publishDueCityPosterEvents, rollbackCityPosterPublication } from "./cityPostersPublication.ts";
+import { handleCityPostersPlanCallback, maintainExpiredCityPosterPublications, publishCityPosterEvent, publishDueCityPosterEvents, repairCinemaTelegramCaption, rollbackCityPosterPublication } from "./cityPostersPublication.ts";
 
 type LegacyHandler = (request: Request) => Response | Promise<Response>;
 type ServeLike = (handler: LegacyHandler) => unknown;
@@ -242,6 +242,23 @@ actualServe(async (request) => {
       } catch {
         return new Response(JSON.stringify({ error: "cinema_telegram_preflight_unavailable" }), { status: 502, headers });
       }
+    }
+
+    if (action === "repair_cinema_telegram_caption") {
+      const headers = { ...corsResponseHeaders(request), "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" };
+      if (!exactCityPostersServiceRoleAuthorized) {
+        return new Response(JSON.stringify({ error: "city_posters_service_role_required" }), { status: 403, headers });
+      }
+      if (!supabaseUrl || !serviceRoleKey || !botToken) {
+        return new Response(JSON.stringify({ error: "cinema_caption_repair_unavailable" }), { status: 503, headers });
+      }
+      const supabase = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false } });
+      const result = await repairCinemaTelegramCaption({
+        supabase, telegramApi: (method, payload) => telegramApi(botToken, method, payload),
+        input: body, serviceRoleAuthorized: exactCityPostersServiceRoleAuthorized,
+        routeConfig: Deno.env.get(cinemaTelegramRoutesEnvironment),
+      });
+      return new Response(JSON.stringify(result.body), { status: result.status, headers });
     }
 
     if (action === "publish_city_poster_events") {
