@@ -29,13 +29,14 @@ Invite people who join from a city group to allow reminders, and remind them in 
 - Three hours before the start, people without permission get a group message visible only to them. Each is sent at most once.
 - A card shared from the app (inline message) gives the bot no chat, so no private answer or group reminder is possible there. The join tap opens the bot with Start instead, at most three times per person. Found when a real join got no invitation.
 - The two worker cron calls wait 60 seconds instead of 10, because finished runs were reported as failures.
+- The hints say "the button at the bottom", because the Start button has other names in some apps (seen on a phone: "Запустить бота").
 - After three invitations only a small bell button stays. "Don't remind me" turns reminders off; news about cancelled or moved events stays on.
 - The invitation says that the bot will open and Start must be pressed once. The service action `set_bot_descriptions` puts the same hint into the empty bot chat and returns the previous texts (`dry_run` only reads them).
 - Table `telegram_reminder_settings` holds the audience: `nobody` (default), `testers`, `everyone`.
 
 ## Checks
 
-- Schema rebuild with the full path in `smoke.sql`; unit tests; CI. Not tested in a real Telegram chat.
+- Schema rebuild with the full path in `smoke.sql`; unit tests; CI. The shared card path worked on a real Android phone; the group post path is not checked there yet.
 
 ## Risks
 

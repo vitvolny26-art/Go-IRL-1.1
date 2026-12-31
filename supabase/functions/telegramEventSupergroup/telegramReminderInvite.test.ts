@@ -123,9 +123,9 @@ describe("reminder invitation after joining in a group", () => {
 
 describe("hints about the Start button", () => {
   it("explains Start in the group and in the empty bot chat, in every language", () => {
-    for (const text of Object.values(reminderInviteCopy)) expect(text.ask).toMatch(/👉 .*(Старт|Start)/);
+    for (const text of Object.values(reminderInviteCopy)) expect(text.ask).toMatch(/👉 (?!.*(Старт|Start))/);
     for (const text of Object.values(botDescriptions)) {
-      expect(text).toMatch(/Старт|Start/);
+      expect(text).toMatch(/^(?!.*(Старт|Start)).*👇/);
       expect(text.length).toBeLessThanOrEqual(512);
     }
   });
