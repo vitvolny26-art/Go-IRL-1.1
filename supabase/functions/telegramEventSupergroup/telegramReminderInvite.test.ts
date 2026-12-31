@@ -2,6 +2,16 @@ import { describe, expect, it, vi } from "vitest";
 import { handleActivityJoinCallback } from "./activityJoinCallbackBase";
 import { handleReminderStart, handleReminderStopCallback, parseReminderStart } from "./telegramReminderStart";
 
+type Button = { text: string; url?: string; callback_data?: string };
+type Body = {
+  chat_id?: number;
+  text?: string;
+  caption?: string;
+  ephemeral_message_parameters?: { receiver_user_id: number };
+  reply_markup?: { inline_keyboard: Button[][] };
+};
+type Send = (method: string, body?: Body) => Promise<boolean>;
+
 const eventId = "11111111-1111-4111-8111-111111111111";
 const now = new Date("2027-01-01T10:00:00Z");
 const activity = {
@@ -31,8 +41,8 @@ const fakeSupabase = (mode: unknown, joined = false) => {
 
 const pressJoin = async (mode: unknown, options: { joined?: boolean; chatType?: string; message?: object; action?: string } = {}) => {
   const { client, rpc } = fakeSupabase(mode, options.joined);
-  const calls: Array<{ method: string; body: Record<string, any> }> = [];
-  const telegramApi = (async (method: string, body: Record<string, unknown> = {}) => {
+  const calls: Array<{ method: string; body: Body }> = [];
+  const telegramApi = (async (method: string, body: Body = {}) => {
     calls.push({ method, body });
     return true;
   }) as never;
@@ -48,7 +58,7 @@ const pressJoin = async (mode: unknown, options: { joined?: boolean; chatType?: 
   });
   return { rpc, reply: calls.find((call) => call.method !== "answerCallbackQuery") };
 };
-const buttons = (body: Record<string, any> | undefined) => body?.reply_markup.inline_keyboard.flat() as Array<{ text: string; url?: string; callback_data?: string }>;
+const buttons = (body: Body | undefined) => body?.reply_markup?.inline_keyboard.flat() || [];
 
 describe("reminder invitation after joining in a group", () => {
   it("asks for the reminder first and links the button to Start", async () => {
@@ -57,7 +67,7 @@ describe("reminder invitation after joining in a group", () => {
       p_user_key: "user:1", p_activity_id: eventId, p_chat_id: -100, p_thread_id: 7,
     });
     expect(reply?.method).toBe("sendPhoto");
-    expect(reply?.body.ephemeral_message_parameters.receiver_user_id).toBe(1001);
+    expect(reply?.body.ephemeral_message_parameters?.receiver_user_id).toBe(1001);
     expect(reply?.body.caption).toContain("Напомнить за 3 часа");
     expect(buttons(reply?.body)[0]).toEqual({ text: "🔔 Да, напомнить", url: `https://t.me/GOirl_bot?start=remind_${eventId}` });
     expect(buttons(reply?.body)).toHaveLength(3);
@@ -93,7 +103,7 @@ describe("Start after the invitation", () => {
   const message = { text: `/start remind_${eventId}`, chat: { id: 1001, type: "private" }, from: { id: 1001, language_code: "ru" } };
   const start = async (data: unknown, overrides = {}) => {
     const { client, rpc } = fakeSupabase(data);
-    const telegramApi = vi.fn(async (_method: string, _body?: Record<string, any>) => true);
+    const telegramApi = vi.fn<Send>(async () => true);
     const result = await handleReminderStart({ supabase: client, telegramApi: telegramApi as never, message: { ...message, ...overrides }, now });
     return { result, rpc, telegramApi };
   };
@@ -125,7 +135,7 @@ describe("Start after the invitation", () => {
 
   it("turns reminders off with one tap", async () => {
     const { client } = fakeSupabase(true);
-    const telegramApi = vi.fn(async (_method: string, _body?: Record<string, any>) => true);
+    const telegramApi = vi.fn<Send>(async () => true);
     await handleReminderStopCallback({ supabase: client, telegramApi: telegramApi as never, callbackQuery: { id: "cb", data: "remindstop", from: { id: 1001, language_code: "ru" } } });
     expect(telegramApi.mock.calls[0][1]!.text).toContain("Напоминания выключены");
   });
