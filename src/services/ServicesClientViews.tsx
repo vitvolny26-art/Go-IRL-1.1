@@ -12,6 +12,7 @@ import { getTelegramWebApp } from "../telegram";
 import type { Language } from "../types";
 import { markBeautyDeepLinkFocusHandled, pendingBeautyDeepLinkFocusSlug } from "./beautyDeepLink";
 import { loadProfessionalDirectory, type ServicesProfessional } from "./servicesProfessionalDirectory";
+import { filterProfessionalsForYou } from "./servicesForYouFilter";
 import { isGuestServicesPreview } from "./servicesGuestPreview";
 import { GuestServicesDemoCard } from "./GuestServicesDemoCard";
 import { manicureArtwork } from "./serviceArtwork";
@@ -119,7 +120,7 @@ function AuthenticatedServicesForYouView({ language, selectedCityId }: { languag
   const focusedProfessional = targetSlug
     ? professionals.find((professional) => professional.slug === targetSlug) || null
     : null;
-  const baseInterestMatches = useMemo(() => professionals.filter((professional) => preferences.length === 0 || preferences.some((preference) => professional.serviceName.toLowerCase().includes(preference.toLowerCase()))), [preferences, professionals]);
+  const baseInterestMatches = useMemo(() => filterProfessionalsForYou(professionals, preferences), [preferences, professionals]);
   const interestSectionProfessionals = useMemo(() => {
     const normalRows = baseInterestMatches.slice(0, 8);
     if (!focusedProfessional) return normalRows;
