@@ -106,7 +106,10 @@ async function geocode(address: string, city: string) {
       const first = data[0];
       if (!first) return null;
       return { lat: Number(first.lat), lon: Number(first.lon) };
-    }).catch(() => null));
+    }).catch(() => null).then((found) => {
+      if (!found) geoCache.delete(query);
+      return found;
+    }));
   }
   return geoCache.get(query)!;
 }
@@ -125,7 +128,9 @@ export async function getEventWeather(input: {
   if (weatherCache.has(cacheKey)) return weatherCache.get(cacheKey)!;
 
   const promise = (async () => {
-    const coords = await geocode(input.address || "", input.city);
+    // Club and hall names are often unknown to the map; the city forecast is close enough.
+    const coords = await geocode(input.address || "", input.city)
+      || (input.address ? await geocode("", input.city) : null);
     if (!coords) return null;
 
     const url = new URL("https://api.open-meteo.com/v1/forecast");
@@ -171,8 +176,10 @@ export async function getEventWeather(input: {
       wind: wind || 0,
       hours,
     };
-  })();
+  })().catch(() => null);
 
   weatherCache.set(cacheKey, promise);
+  // Remember forecasts, not failures: the next opening may succeed.
+  void promise.then((result) => { if (!result) weatherCache.delete(cacheKey); });
   return promise;
 }

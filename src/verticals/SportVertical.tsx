@@ -1,3 +1,4 @@
+import { localDateKey } from "../visualDemoState";
 import { eventCardMembership, shouldOpenEventCard } from "../eventCardInteraction";
 import "../event-card-membership.css";
 import { useEffect, useRef, useState } from "react";
@@ -175,12 +176,12 @@ const compactDateLabel = (date: string, language: Language) => {
   const t = getTranslation(language);
   const eventDate = new Date(`${date}T12:00:00`);
   const today = new Date();
-  const todayKey = today.toISOString().slice(0, 10);
+  const todayKey = localDateKey(today);
   const tomorrow = new Date(today);
   tomorrow.setDate(today.getDate() + 1);
 
   if (date === todayKey) return t.today;
-  if (date === tomorrow.toISOString().slice(0, 10)) return t.tomorrow;
+  if (date === localDateKey(tomorrow)) return t.tomorrow;
 
   return new Intl.DateTimeFormat(localeByLanguage[language], {
     day: "numeric",

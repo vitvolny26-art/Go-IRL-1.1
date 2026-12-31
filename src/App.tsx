@@ -1,3 +1,4 @@
+import { localDateKey } from "./visualDemoState";
 import { uniqueEventsById } from "./uniqueEventsById";
 import { eventCardMembership, shouldOpenEventCard } from "./eventCardInteraction";
 import "./event-card-membership.css";
@@ -199,12 +200,12 @@ const compactDateLabel = (date: string, language: Language) => {
   const t = getTranslation(language);
   const eventDate = new Date(`${date}T12:00:00`);
   const today = new Date();
-  const todayKey = today.toISOString().slice(0, 10);
+  const todayKey = localDateKey(today);
   const tomorrow = new Date(today);
   tomorrow.setDate(today.getDate() + 1);
 
   if (date === todayKey) return t.today;
-  if (date === tomorrow.toISOString().slice(0, 10)) return t.tomorrow;
+  if (date === localDateKey(tomorrow)) return t.tomorrow;
 
   return new Intl.DateTimeFormat(localeByLanguage[language], {
     day: "numeric",
@@ -554,7 +555,9 @@ function App() {
             ? t.eventFull
             : result === "private"
               ? t.privateJoinInfo
-              : t.leave;
+              : result === "waiting"
+                ? t.waiting
+                : leftEventNotice[store.language];
       flash(message);
       notifyTelegram(result === "left" || result === "full" || result === "private" ? "warning" : "success");
     } catch {
@@ -618,6 +621,7 @@ function App() {
 
     try {
       await store.deleteActivity(activity.id);
+      store.setView("home");
       setSelected(null);
       setSelectedChatRequest(0);
       flash(t.eventDeleted);
@@ -705,7 +709,7 @@ function App() {
           ? <ServicesCatalogView language={store.language} selectedCityId={store.selectedCityId} />
           : <ExploreView language={store.language} onOpen={openActivity} onJoin={handleJoin} />)}
         {store.view === "bookings" && <BookingsView language={store.language} onOpen={openActivity} onJoin={handleJoin} />}
-        {store.view === "create" && copyingActivity && !editingActivity && <QuickRepeatView key={"quick-repeat-" + copyingActivity.id} language={store.language} source={copyingActivity} onCancel={() => { setCopyingActivity(null); store.setView("profile"); }} onCreated={(id, failures) => { const channelCopy = eventChannelCreateCopy[getStoredUiLanguage(store.language)]; const message = failures?.activityChat && failures.telegramTopic ? channelCopy.bothSetupFailed : failures?.activityChat ? channelCopy.activityChatSetupFailed : failures?.telegramTopic ? channelCopy.telegramTopicSetupFailed : t.createdSuccess; flash(message); setCopyingActivity(null); setCompletionActivityId(id); setCompletion(message); }} />}
+        {store.view === "create" && copyingActivity && !editingActivity && <QuickRepeatView key={"quick-repeat-" + copyingActivity.id} language={store.language} source={copyingActivity} onCancel={() => { setCopyingActivity(null); store.setView("profile"); }} onCreated={(id, failures) => { const channelCopy = eventChannelCreateCopy[getStoredUiLanguage(store.language)]; const message = failures?.activityChat && failures.telegramTopic ? channelCopy.bothSetupFailed : failures?.activityChat ? channelCopy.activityChatSetupFailed : failures?.telegramTopic ? channelCopy.telegramTopicSetupFailed : t.createdSuccess; flash(message); setCopyingActivity(null); store.setView("home"); setCompletionActivityId(id); setCompletion(message); }} />}
         {store.view === "create" && !copyingActivity && <CreateView key={editingActivity ? `edit-${editingActivity.id}` : "new-event"} language={store.language} initialActivity={editingActivity} seriesEditScope={editingSeriesScope} copySeed={null} onCancel={() => {
           setEditingActivity(null);
           setEditingSeriesScope(null);
@@ -724,6 +728,7 @@ function App() {
           setEditingActivity(null);
           setEditingSeriesScope(null);
           setCopyingActivity(null);
+          store.setView("home");
           setCompletionActivityId(id);
           setCompletion(message);
         }} />}
@@ -797,7 +802,7 @@ function App() {
 function HomeView({ language, onOpen, onJoin }: { language: Language; onOpen: OpenActivity; onJoin: (activity: Activity) => void }) {
   const { activities, loading, selectedCityId, setCategory } = useAppStore();
   const t = getTranslation(language);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDateKey();
   const cityActivities = activities.filter((item) => item.cityId === selectedCityId);
   const nearby = cityActivities.filter((item) => item.date >= today).slice(0, 4);
   const popular = cityActivities.filter((item) => item.popular);
@@ -828,6 +833,15 @@ function HomeView({ language, onOpen, onJoin }: { language: Language; onOpen: Op
   );
 }
 
+const noBookingsText: Record<Language, string> = {
+  ru: "У вас пока нет записей",
+  uk: "У вас поки немає записів",
+  cs: "Zatím nemáte žádné rezervace",
+  en: "You have no bookings yet",
+  pl: "Nie masz jeszcze żadnych rezerwacji",
+  sk: "Zatiaľ nemáte žiadne rezervácie",
+};
+
 function BookingsView({ language, onOpen, onJoin }: { language: Language; onOpen: OpenActivity; onJoin: (activity: Activity) => void }) {
   const { activities, joinedIds, waitingIds, pendingIds } = useAppStore();
   const serviceDomain = window.location.pathname.replace(/\/+$/, "") === "/services";
@@ -840,7 +854,7 @@ function BookingsView({ language, onOpen, onJoin }: { language: Language; onOpen
       <SectionHeader title={title} icon={<CalendarDays />} />
       {bookings.length
         ? <ActivitySection title={title} activities={bookings} language={language} onOpen={onOpen} onJoin={onJoin} />
-        : <EmptyState text={language === "ru" ? "У вас пока нет записей" : language === "uk" ? "У вас поки немає записів" : language === "cs" ? "Zatím nemáte žádné rezervace" : "You have no bookings yet"} />}
+        : <EmptyState text={noBookingsText[language]} />}
     </section>
   );
 }
@@ -945,13 +959,13 @@ function DiscoverView({ language, onOpen, onJoin, focusedActivityId }: { languag
   const recommended = focusedActivity
     ? [focusedActivity, ...baseRecommended.filter((activity) => activity.id !== focusedActivity.id)]
     : baseRecommended;
-  const today = now.toISOString().slice(0, 10);
+  const today = localDateKey(now);
   const tomorrow = new Date(now);
   tomorrow.setDate(now.getDate() + 1);
-  const tomorrowDate = tomorrow.toISOString().slice(0, 10);
+  const tomorrowDate = localDateKey(tomorrow);
   const weekLimit = new Date(now);
   weekLimit.setDate(now.getDate() + 7);
-  const weekLimitDate = weekLimit.toISOString().slice(0, 10);
+  const weekLimitDate = localDateKey(weekLimit);
   const displayedIds = new Set<string>();
   const uniqueSection = (candidates: Activity[], limit = Infinity) => uniqueEventsById(candidates, displayedIds, limit);
   const interestMatches = uniqueSection(favoriteTerms.length
@@ -1425,6 +1439,24 @@ const initialInviteSourceCopy: Record<Language, { team: string; telegram: string
   sk:{team:"Môj tím",telegram:"Telegram",hint:"Vyberte „Môj tím“ alebo kontakty/chaty Telegram.",required:"Vyberte „Môj tím“ alebo Telegram.",telegramHint:"Najprv vyberte príjemcov v Telegrame. Udalosť vznikne až po potvrdení odoslania.",share:(title)=>`GO IRL — pozvánka na „${title}“`}
 };
 
+const inviteNotDeliveredNotice: Record<Language, string> = {
+  ru: "Приглашения не дошли: выбранные люди ещё не разрешили боту GO IRL писать им. Событие не создано. Выберите «Telegram» и отправьте приглашение сами.",
+  uk: "Запрошення не дійшли: вибрані люди ще не дозволили боту GO IRL писати їм. Подію не створено. Виберіть «Telegram» і надішліть запрошення самі.",
+  cs: "Pozvánky nedorazily: vybraní lidé ještě nepovolili botovi GO IRL, aby jim psal. Událost nebyla vytvořena. Vyberte „Telegram“ a pošlete pozvánku sami.",
+  en: "The invitations were not delivered: the chosen people have not allowed the GO IRL bot to write to them yet. The event was not created. Choose “Telegram” and send the invitation yourself.",
+  pl: "Zaproszenia nie dotarły: wybrane osoby nie pozwoliły jeszcze botowi GO IRL do nich pisać. Wydarzenie nie zostało utworzone. Wybierz „Telegram” i wyślij zaproszenie samodzielnie.",
+  sk: "Pozvánky nedorazili: vybraní ľudia ešte nepovolili botovi GO IRL, aby im písal. Udalosť nebola vytvorená. Vyberte „Telegram“ a pošlite pozvánku sami.",
+};
+
+const leftEventNotice: Record<Language, string> = {
+  ru: "Вы вышли из события",
+  uk: "Ви вийшли з події",
+  cs: "Odhlásili jste se z události",
+  en: "You have left the event",
+  pl: "Opuszczono wydarzenie",
+  sk: "Odhlásili ste sa z udalosti",
+};
+
 const initialInvitePickerCopy: Record<Language, { choose: string; done: string; selected: (count: number) => string }> = {
   ru: { choose: "Выбрать получателей", done: "Готово", selected: (count) => `Выбрано: ${count}` },
   uk: { choose: "Обрати одержувачів", done: "Готово", selected: (count) => `Обрано: ${count}` },
@@ -1443,7 +1475,7 @@ function QuickRepeatView({ language, source, onCreated, onCancel }: { language: 
   const [error, setError] = useState("");
   const [settings, setSettings] = useState<{ chat: boolean; topic: boolean; occurrenceCount: number | null } | null>(null);
   const t = getTranslation(language);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDateKey();
 
   useEffect(() => {
     let active = true;
@@ -1548,7 +1580,7 @@ function CreateView({ language, initialActivity, seriesEditScope, copySeed, onCr
     seed?.locationUrl || buildEventLocationUrl(initialAddress, getCity(seed?.cityId || selectedCityId).name[language]),
   );
   const [savedLocations] = useState(loadSavedEventLocations);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDateKey();
   const initialSport = seed?.metadata?.sport || {};
   const createCategories = seed ? categories : closedBetaCategories;
   const createActivityOptions: Partial<typeof activityOptions> = seed ? activityOptions : closedBetaActivityOptions;
@@ -1810,9 +1842,10 @@ function CreateView({ language, initialActivity, seriesEditScope, copySeed, onCr
       setSelectedCity(cityId);
       seriesIdempotencyRef.current = null;
       onCreated(id, setupFailures);
-      if (!initialActivity) event.currentTarget.reset();
-    } catch {
-      setFormError(t.publishError);
+    } catch (error) {
+      setFormError(error instanceof Error && error.message === "initial_activity_invite_required"
+        ? inviteNotDeliveredNotice[language]
+        : t.publishError);
     } finally {
       setSubmitting(false);
     }
@@ -2001,8 +2034,8 @@ const profilePolishCopy: Record<Language, { title: string; hint: string; upload:
   uk: { title: "Профіль", hint: "Налаштуйте профіль та інтереси", upload: "Натисніть або перетягніть фото", formats: "JPG або PNG до 5 МБ", invalid: "Виберіть JPG або PNG розміром до 5 МБ" },
   cs: { title: "Profil", hint: "Nastavte profil a zájmy", upload: "Klikněte nebo přetáhněte fotku", formats: "JPG nebo PNG do 5 MB", invalid: "Vyberte JPG nebo PNG do 5 MB" },
   en: { title: "Profile", hint: "Set up your profile and interests", upload: "Click or drag a photo here", formats: "JPG or PNG up to 5 MB", invalid: "Choose a JPG or PNG up to 5 MB" },
-  pl: { title: "Profile", hint: "Set up your profile and interests", upload: "Click or drag a photo here", formats: "JPG or PNG up to 5 MB", invalid: "Choose a JPG or PNG up to 5 MB" },
-  sk: { title: "Profil", hint: "Nastavte profil a zájmy", upload: "Klikněte nebo přetáhněte fotku", formats: "JPG nebo PNG do 5 MB", invalid: "Vyberte JPG nebo PNG do 5 MB" },
+  pl: { title: "Profil", hint: "Ustaw profil i zainteresowania", upload: "Kliknij lub przeciągnij zdjęcie", formats: "JPG lub PNG do 5 MB", invalid: "Wybierz plik JPG lub PNG do 5 MB" },
+  sk: { title: "Profil", hint: "Nastavte profil a záujmy", upload: "Kliknite alebo presuňte fotku", formats: "JPG alebo PNG do 5 MB", invalid: "Vyberte JPG alebo PNG do 5 MB" },
 };
 
 const loadProfile = (fallbackName: string, fallbackCityId: string): LocalProfile => {

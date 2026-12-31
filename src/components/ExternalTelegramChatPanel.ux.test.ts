@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { eventPanelsCopy } from "../eventPanelsCopy";
 import panelSource from "./ExternalTelegramChatPanel.tsx?raw";
 
 const panelCss = readFileSync(new URL("./external-telegram-chat.css", import.meta.url), "utf8");
@@ -15,8 +16,8 @@ describe("external Telegram chat UX", () => {
     expect(panelSource).toContain("prepareEventChatPicker(activity.id)");
     expect(panelSource).toContain("requestTelegramChat(picker.preparedButtonId)");
     expect(panelSource).toContain("organizerCopy.chooseChat");
-    expect(panelSource).toContain("Открыть тему события");
-    expect(panelSource).toContain("Вступить в группу");
+    expect(panelSource).toContain("copy.openTopic");
+    expect(panelSource).toContain("copy.joinGroup");
   });
 
   it("shows one primary Telegram destination and only exposes delete after a topic exists", () => {
@@ -45,12 +46,15 @@ describe("external Telegram chat UX", () => {
     expect(panelSource).toContain("telegram_get_chat_failed");
     expect(panelSource).toContain("telegram_create_chat_invite_link_failed");
     expect(panelSource).toContain("telegram_create_forum_topic_failed");
-    expect(panelSource).toContain("topicErrorMessage(error)");
+    expect(panelSource).toContain("topicErrorMessage(error, copy)");
   });
 
-  it("states the 24-hour lifecycle boundary without claiming the worker already exists", () => {
-    expect(panelSource).toContain("Тема доступна до 24 часов после окончания события");
-    expect(panelSource).toContain("должна быть удалена автоматическим lifecycle worker");
+  it("states the 24-hour boundary in plain words", () => {
+    expect(panelSource).toContain("copy.topicNote");
+    for (const copy of Object.values(eventPanelsCopy)) {
+      expect(copy.telegram.topicNote).toContain("24");
+      expect(copy.telegram.topicNote).not.toContain("worker");
+    }
   });
 
   it("localizes the public city chat CTA for all six UI languages and follows UI-language changes", () => {

@@ -6,12 +6,12 @@ import { activityChatUnreadChangedEvent, countUnreadActivityChatMessages, latest
 import { eventStartsAt, removeEventReminder, saveEventReminders, type EventReminderPreference, type ReminderChannel, type ReminderLeadMinutes } from "../reminderPreferences";
 import { readLinkedReminderChannels, readServerEventReminders, removeServerEventReminder, replaceServerEventReminders, usesServerReminderPersistence } from "../reminders/server-preferences";
 import { useAppStore } from "../store";
+import { eventPanelsCopy } from "../eventPanelsCopy";
+import { useUiLanguage } from "../useUiLanguage";
 
 type Props = { activityId: string; date: string; time: string; label?: string };
-const leadOptions: Array<{ value: ReminderLeadMinutes; label: string }> = [
-  { value: 15, label: "За 15 минут" }, { value: 60, label: "За 1 час" },
-  { value: 180, label: "За 3 часа" }, { value: 1440, label: "За 1 день" },
-];
+const leadOptions: ReminderLeadMinutes[] = [15, 60, 180, 1440];
+const unreadRefreshMs = 60_000;
 const channelLabel: Record<ReminderChannel, string> = {
   in_app: "GO IRL",
   telegram: "Telegram",
@@ -23,7 +23,9 @@ const channelLabel: Record<ReminderChannel, string> = {
 const configuredReminderChannel = async (): Promise<ReminderChannel | null> =>
   (await readLinkedReminderChannels()).has("telegram") ? "telegram" : null;
 
-export function CardReminderAction({ activityId, date, time, label = "Настроить напоминание" }: Props) {
+export function CardReminderAction({ activityId, date, time, label: givenLabel }: Props) {
+  const copy = eventPanelsCopy[useUiLanguage()].reminder;
+  const label = givenLabel || copy.label;
   const serverBacked = usesServerReminderPersistence();
   const joined = useAppStore((state) => state.joinedIds.includes(activityId));
   const [open, setOpen] = useState(false);
@@ -31,7 +33,7 @@ export function CardReminderAction({ activityId, date, time, label = "Настр
   const [channel, setChannel] = useState<ReminderChannel | null>(null);
   const [leadMinutes, setLeadMinutes] = useState<Set<ReminderLeadMinutes>>(new Set([180]));
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<"" | "loadFailed" | "telegramRequired" | "timePassed" | "saveFailed" | "removeFailed">("");
   const [unreadCount, setUnreadCount] = useState(0);
   const rootRef = useRef<HTMLSpanElement>(null);
   const panelRef = useRef<HTMLSpanElement>(null);
@@ -48,12 +50,13 @@ export function CardReminderAction({ activityId, date, time, label = "Настр
 
   useEffect(() => {
     void refreshUnread();
-    const timer = window.setInterval(() => { if (!document.hidden) void refreshUnread(); }, 20_000);
+    if (!joined) return;
+    const timer = window.setInterval(() => { if (!document.hidden) void refreshUnread(); }, unreadRefreshMs);
     const handleRefresh = () => { void refreshUnread(); };
     window.addEventListener("focus", handleRefresh);
     window.addEventListener(activityChatUnreadChangedEvent, handleRefresh);
     return () => { window.clearInterval(timer); window.removeEventListener("focus", handleRefresh); window.removeEventListener(activityChatUnreadChangedEvent, handleRefresh); };
-  }, [refreshUnread]);
+  }, [joined, refreshUnread]);
 
   useEffect(() => {
     if (!serverBacked) return;
@@ -70,7 +73,7 @@ export function CardReminderAction({ activityId, date, time, label = "Настр
         setSaved([]);
         setLeadMinutes(new Set([180]));
       }
-    }).catch(() => { if (active) setError("Не удалось загрузить настройки напоминания."); });
+    }).catch(() => { if (active) setError("loadFailed"); });
     return () => { active = false; };
   }, [activityId, serverBacked]);
 
@@ -127,10 +130,10 @@ export function CardReminderAction({ activityId, date, time, label = "Настр
     } catch (saveError) {
       const message = saveError instanceof Error ? saveError.message : "";
       setError(message.includes("telegram_required") || message.includes("provider_not_linked")
-        ? "Подключите Telegram, чтобы получать напоминания об активностях."
+        ? "telegramRequired"
         : message.includes("reminder_time_passed")
-          ? "Один из выбранных сроков уже прошёл. Уберите его и сохраните снова."
-          : "Не удалось сохранить напоминания. Попробуйте ещё раз.");
+          ? "timePassed"
+          : "saveFailed");
     } finally { setSaving(false); }
   };
 
@@ -143,22 +146,22 @@ export function CardReminderAction({ activityId, date, time, label = "Настр
       setSaved([]);
       setLeadMinutes(new Set());
       setOpen(false);
-    } catch { setError("Не удалось удалить напоминания. Попробуйте ещё раз."); }
+    } catch { setError("removeFailed"); }
     finally { setSaving(false); }
   };
 
   const panel = open ? <span ref={panelRef} className="card-reminder-panel card-reminder-panel-portal" role="dialog" aria-label={label} onClick={(event) => event.stopPropagation()}>
-    <strong>Напомнить о событии</strong>
-    <span className="card-reminder-info">Канал: {channel ? channelLabel[channel] : "подключите Telegram"}</span>
-    <span className="card-reminder-leads">{leadOptions.map((option) => <button className={leadMinutes.has(option.value) ? "is-selected" : ""} type="button" key={option.value} aria-pressed={leadMinutes.has(option.value)} onClick={() => toggleLead(option.value)}>{option.label}{leadMinutes.has(option.value) ? <Check aria-hidden="true" /> : null}</button>)}</span>
-    {!serverBacked ? <span className="card-reminder-info">Войдите в GO IRL, чтобы получать напоминания.</span> : null}
-    {error ? <span className="card-reminder-error" role="alert">{error}</span> : null}
-    <button className="card-reminder-save" type="button" disabled={saving || !serverBacked || !channel} onClick={save}>{saving ? "Сохраняем…" : leadMinutes.size ? `Сохранить напоминания (${leadMinutes.size})` : "Выключить напоминания"}</button>
-    {saved.length ? <button className="card-reminder-remove" type="button" disabled={saving} onClick={remove}><Trash2 aria-hidden="true" /> Выключить напоминания</button> : null}
+    <strong>{copy.title}</strong>
+    <span className="card-reminder-info">{copy.channel(channel ? channelLabel[channel] : copy.connectTelegram)}</span>
+    <span className="card-reminder-leads">{leadOptions.map((lead) => <button className={leadMinutes.has(lead) ? "is-selected" : ""} type="button" key={lead} aria-pressed={leadMinutes.has(lead)} onClick={() => toggleLead(lead)}>{copy.leads[lead]}{leadMinutes.has(lead) ? <Check aria-hidden="true" /> : null}</button>)}</span>
+    {!serverBacked ? <span className="card-reminder-info">{copy.signIn}</span> : null}
+    {error ? <span className="card-reminder-error" role="alert">{copy[error]}</span> : null}
+    <button className="card-reminder-save" type="button" disabled={saving || !serverBacked || !channel} onClick={save}>{saving ? copy.saving : leadMinutes.size ? copy.save(leadMinutes.size) : copy.turnOff}</button>
+    {saved.length ? <button className="card-reminder-remove" type="button" disabled={saving} onClick={remove}><Trash2 aria-hidden="true" /> {copy.turnOff}</button> : null}
   </span> : null;
 
   return <>
-    {joined && unreadCount > 0 ? <button className="event-request-alert event-chat-unread-alert" type="button" aria-label={`Новых сообщений: ${unreadCount}`} onClick={openUnreadChat}><MessageCircle aria-hidden="true" /><span>{unreadCount > 99 ? "99+" : unreadCount}</span></button> : null}
+    {joined && unreadCount > 0 ? <button className="event-request-alert event-chat-unread-alert" type="button" aria-label={copy.unread(unreadCount)} onClick={openUnreadChat}><MessageCircle aria-hidden="true" /><span>{unreadCount > 99 ? "99+" : unreadCount}</span></button> : null}
     <span className="card-reminder-action" data-activity-id={activityId} ref={rootRef}><button className={saved.length ? "sport-card-icon-action is-reminder-active" : "sport-card-icon-action"} type="button" aria-label={label} aria-expanded={open} onClick={(event) => { event.preventDefault(); event.stopPropagation(); setOpen((value) => !value); }}>{saved.length ? <BellRing aria-hidden="true" /> : <Bell aria-hidden="true" />}</button></span>
     {panel ? createPortal(panel, document.body) : null}
   </>;

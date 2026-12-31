@@ -614,6 +614,7 @@ const loadActivityMembers = async (activityIds: string[]) => {
 };
 
 export const useAppStore = create<AppState>((set, get) => {
+  let loadedUserKey: string | null = null;
   const loadState = async () => {
     if (isVisualDemoMode()) {
       syncDemoState(set, readDemoActivities());
@@ -656,6 +657,7 @@ export const useAppStore = create<AppState>((set, get) => {
     const visibleMembers = await membersRequest;
     if (getUserKey() !== userKey) return;
 
+    loadedUserKey = userKey;
     set({
       organizerHistory: historyResult.history,
       organizerHistoryError: historyResult.failed,
@@ -668,8 +670,18 @@ export const useAppStore = create<AppState>((set, get) => {
       syncError: null });
   };
 
-  let loadedUserKey: string | null = null;
   const reload = createReloadQueue(loadState, staleReloadMs);
+  // The change is already saved. A lost connection now must not look like a failed save:
+  // people would press again and create a second event or leave the one they joined.
+  const reloadAfterSave = () => reload().catch((error) => console.warn("reload_after_save_failed", error));
+  const applyOwnStatus = (id: string, status: DbMember["status"] | null) => set((state) => {
+    const next = (ids: string[], matches: boolean) => matches ? [...ids.filter((item) => item !== id), id] : ids.filter((item) => item !== id);
+    return {
+      joinedIds: next(state.joinedIds, status === "joined"),
+      waitingIds: next(state.waitingIds, status === "waiting"),
+      pendingIds: next(state.pendingIds, status === "pending"),
+    };
+  });
   const reloadAfterRealtimeEvent = () => {
     if (realtimeReloadTimer) clearTimeout(realtimeReloadTimer);
     realtimeReloadTimer = setTimeout(() => {
@@ -708,7 +720,6 @@ export const useAppStore = create<AppState>((set, get) => {
       try {
         set({ userRole: resolveCurrentUserRole() });
         await reload();
-        loadedUserKey = userKey;
         if (!isVisualDemoMode() && !realtimeChannel && !(typeof document !== "undefined" && document.hidden)) {
           realtimeChannel = supabase
             .channel("go-irl-live")
@@ -779,7 +790,8 @@ export const useAppStore = create<AppState>((set, get) => {
       if ((joinedIds.includes(id) || waitingIds.includes(id) || pendingIds.includes(id)) && !(getTelegramInitData() && getCurrentStartParam()?.toLowerCase() === id.toLowerCase())) {
         const { error } = await supabase.from("activity_members").delete().eq("activity_id", id).eq("user_key", userKey);
         if (error) throw error;
-        await reload();
+        applyOwnStatus(id, null);
+        await reloadAfterSave();
         return "left";
       }
 
@@ -798,7 +810,8 @@ export const useAppStore = create<AppState>((set, get) => {
         });
         const payload = await response.json() as { status?: string; error?: string };
         if (response.ok && payload.status === "joined") {
-          await reload();
+          applyOwnStatus(id, "joined");
+          await reloadAfterSave();
           return "joined";
         }
         if (payload.error === "event_full") return "full";
@@ -814,11 +827,17 @@ export const useAppStore = create<AppState>((set, get) => {
         display_name: displayName,
         status });
       if (error?.message === "event_full") {
-        await reload();
+        await reloadAfterSave();
         return "full";
       }
+      // Already a member: an earlier attempt was saved, only its answer was lost.
+      if (error?.code === "23505") {
+        await reload();
+        return get().joinedIds.includes(id) ? "joined" : get().waitingIds.includes(id) ? "waiting" : "pending";
+      }
       if (error) throw error;
-      await reload();
+      applyOwnStatus(id, status);
+      await reloadAfterSave();
       return status;
     },
 
@@ -899,12 +918,16 @@ export const useAppStore = create<AppState>((set, get) => {
         removeActivityOverride(data.id);
       }
 
-      const { error: memberError } = await supabase.from("activity_members").insert({
-        activity_id: data.id,
+      // The event exists from here on, so nothing below may report a failed creation.
+      const activityId = data.id;
+      const addOrganizer = () => supabase.from("activity_members").insert({
+        activity_id: activityId,
         user_key: userKey,
         display_name: organizer,
         status: "joined" });
-      if (memberError) throw memberError;
+      let { error: memberError } = await addOrganizer();
+      if (memberError && memberError.code !== "23505") ({ error: memberError } = await addOrganizer());
+      if (memberError && memberError.code !== "23505") console.warn("activity_organizer_membership_failed", memberError);
 
       let cityPublicationError: string | null = null;
       if (input.visibility === "public") {
@@ -918,13 +941,9 @@ export const useAppStore = create<AppState>((set, get) => {
         }
       }
 
-      try {
-        await reload();
-      } catch (reloadError) {
-        if (!cityPublicationError) throw reloadError;
-        console.warn("activity_reload_after_city_publication_failed", reloadError);
-      }
-      set({ view: "home", ...(cityPublicationError ? { syncError: cityPublicationError } : {}) });
+      await reloadAfterSave();
+      // The form stays open until its remaining steps, such as invitations, are done.
+      if (cityPublicationError) set({ syncError: cityPublicationError });
       return data.id as string;
     },
 
@@ -996,13 +1015,9 @@ export const useAppStore = create<AppState>((set, get) => {
         }
       }
 
-      try {
-        await reload();
-      } catch (reloadError) {
-        if (!cityPublicationError) throw reloadError;
-        console.warn("activity_reload_after_city_publication_failed", reloadError);
-      }
-      set({ view: "home", ...(cityPublicationError ? { syncError: cityPublicationError } : {}) });
+      await reloadAfterSave();
+      // The form stays open until its remaining steps, such as invitations, are done.
+      if (cityPublicationError) set({ syncError: cityPublicationError });
       return result;
     },
 
@@ -1048,7 +1063,7 @@ export const useAppStore = create<AppState>((set, get) => {
         buildActivitySeriesUpdateRpcArgs(id, scope, input),
       );
       if (error) throw error;
-      await reload();
+      await reloadAfterSave();
       set({ view: "home" });
       return id;
     },
@@ -1086,7 +1101,7 @@ export const useAppStore = create<AppState>((set, get) => {
       );
       if (error) throw error;
       const affectedIds = Array.isArray(data) ? data.filter((value): value is string => typeof value === "string") : [];
-      await reload();
+      await reloadAfterSave();
       set({ view: "home" });
       return affectedIds;
     },
@@ -1149,7 +1164,7 @@ export const useAppStore = create<AppState>((set, get) => {
       }
       set((state) => ({
         activities: state.activities.map((activity) => (activity.id === id ? activityFromInput(id, input, current) : activity)) }));
-      await reload();
+      await reloadAfterSave();
       set({ view: "home" });
       return id;
     },
@@ -1196,8 +1211,7 @@ export const useAppStore = create<AppState>((set, get) => {
         joinedIds: state.joinedIds.filter((activityId) => activityId !== id),
         waitingIds: state.waitingIds.filter((activityId) => activityId !== id),
         pendingIds: state.pendingIds.filter((activityId) => activityId !== id) }));
-      await reload();
-      set({ view: "home" });
+      await reloadAfterSave();
     },
 
     reviewRequest: async (activityId, memberKey, approved) => {
@@ -1226,7 +1240,7 @@ export const useAppStore = create<AppState>((set, get) => {
         p_approved: approved,
       });
       if (error) throw error;
-      await reload();
+      await reloadAfterSave();
     } };
 });
 
