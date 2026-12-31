@@ -1,4 +1,3 @@
-import { localDateKey } from "../visualDemoState";
 import { formatServicePrice, validFinalQuote, serviceQuoteCopy, type ServicePriceKind } from "../services/serviceQuotePricing";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Ban, BellDot, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, CreditCard, House, MessageCircle, Plus, Scissors, UserRound, X, type LucideIcon } from "lucide-react";
@@ -56,7 +55,7 @@ export const resetBeautyPilotWorkspace = (scope: BeautyWorkspaceScope) => {
   assertBeautyWorkspaceScope(scope);
   localStorage.removeItem(pilotKey(scope));
 };
-const today = () => localDateKey();
+const today = () => localDateKey(new Date());
 const uid = () => crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`;
 const appointmentKey = (item: Appointment) => `${item.date}T${item.time}`;
 const sortAppointments = (items: Appointment[]) => [...items].sort((left, right) => appointmentKey(left).localeCompare(appointmentKey(right)));
