@@ -56,7 +56,10 @@ def connect():
         c.rollback()
         return c, pid
     except BaseException:
-        c.close()
+        try:
+            c.close()
+        except psycopg2.Error:
+            pass
         raise
 
 
@@ -154,8 +157,10 @@ def main():
         # still check whether the uniquely named fixture was persisted.
         created = True
         admin.commit()
-        ta = threading.Thread(target=worker_a, daemon=False)
-        tb = threading.Thread(target=worker_b, daemon=False)
+        # Daemon threads permit process exit after bounded joins if libpq hangs.
+        # In that case no cleanup or PASS is claimed.
+        ta = threading.Thread(target=worker_a, daemon=True)
+        tb = threading.Thread(target=worker_b, daemon=True)
         ta.start()
         tb.start()
         ready.set()
@@ -236,6 +241,7 @@ def main():
                     pass
         if created:
             if active:
+                print("CLEANUP NOT VERIFIED: worker still active; fixture key=" + key, file=sys.stderr)
                 raise RuntimeError("workers still active; fixture retained for manual cleanup")
             # Fresh connection: cleanup works even if observer/admin connection failed.
             cleanup = None
