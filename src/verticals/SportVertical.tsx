@@ -469,7 +469,7 @@ export function SportActivitySheet({
 
   return (
     <div className="sheet-backdrop" onMouseDown={onClose}>
-      <article className="activity-sheet sport-sheet" style={sheetBackgroundStyle} onMouseDown={(event) => event.stopPropagation()}>
+      <article className="activity-sheet sport-sheet" data-activity-id={activity.id} style={sheetBackgroundStyle} onMouseDown={(event) => event.stopPropagation()}>
         <div className="sheet-handle" />
         <button className="sheet-close" onClick={onClose} type="button" aria-label={t.close}><X /></button>
         {loading && <SportDetailsSkeleton />}

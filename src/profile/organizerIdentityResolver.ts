@@ -30,13 +30,23 @@ const fallbackIdentity = (organizerKey: string, fallbackName: string): Organizer
   avatar: organizerInitials(fallbackName),
 });
 
-const createRepository = async () => createProfileRepository({
-  identity: getCurrentAuthIdentity(),
+let cachedRepository: { owner: string; repository: ProfileRepository } | null = null;
+
+const newRepository = (identity: ReturnType<typeof getCurrentAuthIdentity>) => createProfileRepository({
+  identity,
   supabaseClient: supabase,
   storage: localStorage,
   fallbackDisplayName: "GO IRL User",
   fallbackCityId: "olomouc",
 });
+
+// The repository remembers profiles for a short time; a new one per request forgot them at once.
+const createRepository = () => {
+  const identity = getCurrentAuthIdentity();
+  const owner = `${identity?.source || "guest"}:${identity && "user" in identity ? identity.user.userKey : ""}`;
+  if (cachedRepository?.owner !== owner) cachedRepository = { owner, repository: newRepository(identity) };
+  return cachedRepository.repository;
+};
 
 const flush = async () => {
   scheduled = false;
@@ -46,7 +56,7 @@ const flush = async () => {
   const keys = [...new Set(requests.map((request) => request.organizerKey).filter(Boolean))];
 
   try {
-    const repository = repositoryOverride || await createRepository();
+    const repository = repositoryOverride || createRepository();
     const profiles = await repository.loadPublicProfiles(keys);
     await Promise.all(requests.map(async (request) => {
       const profile = profiles.get(request.organizerKey) || null;

@@ -668,6 +668,7 @@ export const useAppStore = create<AppState>((set, get) => {
       syncError: null });
   };
 
+  let loadedUserKey: string | null = null;
   const reload = createReloadQueue(loadState, staleReloadMs);
   const reloadAfterRealtimeEvent = () => {
     if (realtimeReloadTimer) clearTimeout(realtimeReloadTimer);
@@ -701,10 +702,13 @@ export const useAppStore = create<AppState>((set, get) => {
     userRole: resolveCurrentUserRole(),
 
     initialize: async () => {
-      set({ loading: true });
+      // Returning to the app refreshes the list in place instead of replacing it with placeholders.
+      const userKey = getUserKey();
+      if (loadedUserKey !== userKey) set({ loading: true });
       try {
         set({ userRole: resolveCurrentUserRole() });
         await reload();
+        loadedUserKey = userKey;
         if (!isVisualDemoMode() && !realtimeChannel && !(typeof document !== "undefined" && document.hidden)) {
           realtimeChannel = supabase
             .channel("go-irl-live")

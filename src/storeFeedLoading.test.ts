@@ -100,6 +100,19 @@ describe("activity feed loading", () => {
     expect(fake.queries.filter((query) => query.table === "activity_members").every((query) => query.filters.length > 0)).toBe(true);
   });
 
+  it("keeps the list on screen while it refreshes after returning to the app", async () => {
+    fake.tables.activities = [activity("upcoming", day(5))];
+    const { useAppStore } = await import("./store");
+    const loading: boolean[] = [];
+    await useAppStore.getState().initialize();
+    const stop = useAppStore.subscribe((state) => loading.push(state.loading));
+    fake.tables.activities.push(activity("new", day(6)));
+    await useAppStore.getState().initialize();
+    stop();
+    expect(loading).not.toContain(true);
+    expect(useAppStore.getState().activities.map((item) => item.id)).toEqual(["upcoming", "new"]);
+  });
+
   it("does not lose activities beyond the API row limit", async () => {
     fake.tables.activities = Array.from({ length: 1203 }, (_, index) => activity(`event-${index}`, day(3)));
     const { useAppStore } = await import("./store");
