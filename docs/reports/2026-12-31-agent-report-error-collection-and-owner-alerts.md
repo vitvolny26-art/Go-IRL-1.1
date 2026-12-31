@@ -48,6 +48,12 @@ Collect client errors, show a recovery screen instead of an empty page, and tell
 
 - n8n workflows, City Posters queue branch, cinema code.
 
+## Follow-up after release
+
+- Released as `e420598`. The marked test error produced the `client_errors` alert at 01:15 UTC on 2026-12-31.
+- The first run also sent the older delivery alert. It counted 70 old messages as late although the bot may not write to their recipients. The check now counts only messages the worker can still deliver, and this alert also waits six hours.
+- Eleven active people chose Telegram, but the bot has no permission to write to them, so join confirmations and reminders do not reach them. This is not fixed here.
+
 ## Next step
 
-Send a marked test error on production and confirm the Telegram alert.
+Decide how people without bot permission receive confirmations and reminders.
