@@ -1,7 +1,7 @@
 import { uniqueEventsById } from "./uniqueEventsById";
 import { eventCardMembership, shouldOpenEventCard } from "./eventCardInteraction";
 import "./event-card-membership.css";
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type TouchEvent as ReactTouchEvent } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type TouchEvent as ReactTouchEvent } from "react";
 import {
   ArrowLeft,
   BellDot,
@@ -52,6 +52,7 @@ import {
   type DiscoverFilter,
 } from "./recommendations";
 import { useAppStore } from "./store";
+import { createPreloadedModule } from "./preloadedLazy";
 import { getUserKey, supabase } from "./supabase";
 import { isCityPostersPromotionActive } from "./city-posters/cityPostersPromotionLifecycle";
 import { loadCityPostersEventBySlug, type CityPostersEventRow } from "./city-posters/events/cityPostersEventRepository";
@@ -180,9 +181,12 @@ const eventHelperCardCopy: Record<Language, { needed: string; requested: string;
   sk: { needed: "Potřebujeme pomocníka", requested: "Pomocník vyžádán", confirmed: "Pomocník potvrzen" },
 };
 
-const LazySportActivityCard = lazy(() => import("./verticals/SportVertical").then((module) => ({ default: module.SportActivityCard })));
-const LazySportActivitySheet = lazy(() => import("./verticals/SportVertical").then((module) => ({ default: module.SportActivitySheet })));
-const LazySportCreateFields = lazy(() => import("./verticals/SportVertical").then((module) => ({ default: module.SportCreateFields })));
+const sportVertical = createPreloadedModule(() => import("./verticals/SportVertical"));
+// Most events are sport: fetch their view together with the list, not after it.
+void sportVertical.preload().catch(() => undefined);
+const LazySportActivityCard = sportVertical.component((module) => module.SportActivityCard);
+const LazySportActivitySheet = sportVertical.component((module) => module.SportActivitySheet);
+const LazySportCreateFields = sportVertical.component((module) => module.SportCreateFields);
 
 const dateLabel = (date: string, language: Language) =>
   new Intl.DateTimeFormat(localeByLanguage[language], {
@@ -2500,7 +2504,7 @@ function ActivitySection({ title, activities, language, onOpen, onJoin, icon, ur
 function ActivityCard(props: { activity: Activity; language: Language; onOpen: OpenActivity; onJoin: (activity: Activity) => void; onOpenMembers?: (activity: Activity) => void; showWeather?: boolean }) {
   if (!isSportExperience(props.activity)) return <GenericActivityCard {...props} />;
   return (
-    <Suspense fallback={<GenericActivityCard {...props} />}>
+    <Suspense fallback={<EventSkeletonCard />}>
       <LazySportActivityCard {...props} />
     </Suspense>
   );
@@ -2681,9 +2685,22 @@ type ActivitySheetProps = {
 function ActivitySheet(props: ActivitySheetProps) {
   if (!isSportExperience(props.activity)) return <GenericActivitySheet {...props} />;
   return (
-    <Suspense fallback={<GenericActivitySheet {...props} />}>
+    <Suspense fallback={<ActivitySheetPlaceholder {...props} />}>
       <LazySportActivitySheet {...props} />
     </Suspense>
+  );
+}
+
+// Placeholders load nothing: a full second view here requested all event data twice.
+function ActivitySheetPlaceholder({ language, onClose }: ActivitySheetProps) {
+  return (
+    <div className="sheet-backdrop" onMouseDown={onClose}>
+      <article className="activity-sheet" onMouseDown={(event) => event.stopPropagation()}>
+        <div className="sheet-handle" />
+        <button className="sheet-close" onClick={onClose} type="button" aria-label={getTranslation(language).close}><X /></button>
+        <EventDetailsSkeleton />
+      </article>
+    </div>
   );
 }
 
@@ -2975,14 +2992,18 @@ function EmptyState({ text }: { text: string }) {
 function EventListSkeleton() {
   return (
     <div className="event-list-skeleton" aria-hidden="true">
-      {[0, 1, 2].map((item) => (
-        <div className="event-skeleton-card" key={item}>
-          <span />
-          <span />
-          <span />
-          <span />
-        </div>
-      ))}
+      {[0, 1, 2].map((item) => <EventSkeletonCard key={item} />)}
+    </div>
+  );
+}
+
+function EventSkeletonCard() {
+  return (
+    <div className="event-skeleton-card" aria-hidden="true">
+      <span />
+      <span />
+      <span />
+      <span />
     </div>
   );
 }
