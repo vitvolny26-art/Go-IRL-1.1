@@ -47,7 +47,7 @@ import { publishCityActivity } from "./telegramEventSupergroup";
 import { isActivityFinished } from "./eventInteractionState";
 import { createReloadQueue } from "./reloadQueue";
 
-type JoinResult = "joined" | "pending" | "left" | "full" | "private";
+type JoinResult = "joined" | "waiting" | "pending" | "left" | "full" | "private";
 
 type DbActivity = {
   id: string;

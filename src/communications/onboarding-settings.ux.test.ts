@@ -72,7 +72,7 @@ describe("ChRem002D notification defaults", () => {
     expect(cardReminder).not.toContain("readUserPreferences");
     expect(cardReminder).not.toContain("card-reminder-channels");
     expect(cardReminder).toContain("new Set([180])");
-    expect(cardReminder).toContain("Подключите Telegram");
+    expect(cardReminder).toContain("telegramRequired");
   });
 
   it("reuses Beauty/Master 24h + 3h reminders and seeds the same general channel default", () => {

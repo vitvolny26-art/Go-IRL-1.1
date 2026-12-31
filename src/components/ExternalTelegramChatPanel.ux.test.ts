@@ -104,7 +104,7 @@ describe("Activ002 existing Telegram chat confirmation", () => {
     expect(block).toContain('next?.verificationState === "verified"');
     expect(block).toContain("next.boundAt !== previous?.boundAt");
     expect(block).toContain("setLink(next)");
-    expect(block).toContain("сохранение пока не подтверждено");
+    expect(block).toContain("copy.notConfirmed");
     expect(block).not.toContain("setLink(null)");
     expect(block).not.toContain("removeSharedEventTelegramChatLink");
   });
@@ -113,7 +113,7 @@ describe("Activ002 existing Telegram chat confirmation", () => {
     expect(panelSource).toContain("safePickerErrorCodes.has(code)");
     expect(panelSource).toContain('code === "organizer_required"');
     expect(panelSource).toContain('code === "telegram_chat_picker_unsupported"');
-    expect(panelSource).toContain("pickerErrorMessage(error)");
+    expect(panelSource).toContain("pickerErrorMessage(error, copy)");
     expect(panelSource).toContain("pickerGeneration.current += 1");
   });
 });
