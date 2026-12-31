@@ -1,0 +1,24 @@
+.app-error-screen {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 14px;
+  min-height: 100dvh;
+  padding: 24px;
+  background: #0a0b0d;
+  color: #f5f6f8;
+  text-align: center;
+}
+.app-error-screen h1 { margin: 0; font-size: 24px; }
+.app-error-screen p { max-width: 320px; margin: 0; color: #b4b9c3; line-height: 1.5; }
+.app-error-screen button {
+  min-width: 180px;
+  min-height: 48px;
+  border: 0;
+  border-radius: 12px;
+  background: #c9ff3d;
+  color: #0a0b0d;
+  font: inherit;
+  font-weight: 800;
+}
+.app-error-screen a { padding: 12px; color: #f5f6f8; }

@@ -22,8 +22,10 @@ import {
 } from "../../src/messagingWorkerStages.js";
 import {
   buildMessagingHealthAlert,
+  buildOperatorIssueAlerts,
   sendClaimedTelegramAlert,
   type MessagingHealthSnapshot,
+  type OperatorIssues,
 } from "../../src/monitoring/operator-alert.js";
 
 const json = (status: number, payload: unknown) => new Response(JSON.stringify(payload), {
@@ -118,6 +120,9 @@ async function reminderHealth(): Promise<MessagingHealthSnapshot> {
   };
 }
 
+const ownerTelegramChatId = "509799028";
+const issueAlertCooldownSeconds = 6 * 60 * 60;
+
 type OperatorAlertClient = {
   rpc: (
     functionName: "go_irl_claim_messaging_operator_alert",
@@ -129,17 +134,21 @@ async function maybeAlertOperator(
   client: OperatorAlertClient,
   alertKey: string,
   message: string | null,
+  cooldownSeconds?: number,
 ) {
-  const chatId = readEnv("REMINDER_ALERT_TELEGRAM_CHAT_ID");
-  if (!chatId || !message) return;
+  // The variable was never set, so no alert was ever sent. The fallback is the
+  // owner account that already approves social posts.
+  const chatId = readEnv("REMINDER_ALERT_TELEGRAM_CHAT_ID") || ownerTelegramChatId;
+  if (!message) return;
   try {
     const result = await sendClaimedTelegramAlert(alertKey, message, {
       botToken: requireEnv("TELEGRAM_BOT_TOKEN"),
       chatId,
-      claim: async (key, cooldownSeconds) => {
+      cooldownSeconds,
+      claim: async (key, claimSeconds) => {
         const { data, error } = await client.rpc(
           "go_irl_claim_messaging_operator_alert",
-          { p_alert_key: key, p_cooldown_seconds: cooldownSeconds },
+          { p_alert_key: key, p_cooldown_seconds: claimSeconds },
         );
         if (error) throw new Error(`operator_alert_claim_failed:${error.code || "unknown"}`);
         return data === true;
@@ -458,6 +467,11 @@ export async function handleReminderRun(request: Request) {
       "messaging_delivery_health",
       buildMessagingHealthAlert(health),
     );
+    const issues = await serviceClient.rpc("go_irl_operator_issues");
+    if (issues.error) console.warn("operator_issues_unavailable", { code: issues.error.code });
+    else for (const alert of buildOperatorIssueAlerts(issues.data as OperatorIssues)) {
+      await maybeAlertOperator(serviceClient, alert.key, alert.message, issueAlertCooldownSeconds);
+    }
     let metaPending:unknown={disabled:true};
     let metaSocialRelay:unknown={disabled:true};
     if (!vpsCoreOnly && readEnv("META_PILOT_EXPIRY_ENABLED")==="true") {

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   buildMessagingHealthAlert,
+  buildOperatorIssueAlerts,
   sendClaimedTelegramAlert,
   type MessagingHealthSnapshot,
 } from "./operator-alert.js";
@@ -68,3 +69,31 @@ describe("operator alert", () => {
   });
 });
 
+
+describe("operator issue alerts", () => {
+  const issues = { clientErrors: [], jobErrors: [], failedCalls: 0, cronFailures: [] };
+  const clientError = { kind: "error", message: "TypeError: x", source: "App:1:2", route: "/activities", version: "abc1234", occurrences: 1 };
+
+  it("stays silent for a healthy hour and for single failures", () => {
+    expect(buildOperatorIssueAlerts(issues)).toEqual([]);
+    expect(buildOperatorIssueAlerts({
+      clientErrors: [clientError],
+      jobErrors: [{ code: "meta_pending_failed", count: 2 }],
+      failedCalls: 2,
+      cronFailures: [{ job: "cleanup", count: 1 }],
+    })).toEqual([]);
+  });
+
+  it("reports a job that keeps failing", () => {
+    const [alert, ...rest] = buildOperatorIssueAlerts({ ...issues, jobErrors: [{ code: "meta_social_relay_failed", count: 4 }] });
+    expect(rest).toEqual([]);
+    expect(alert.key).toBe("background:meta_social_relay_failed");
+    expect(alert.message).toContain("meta_social_relay_failed: 4 раз за час");
+  });
+
+  it("reports repeated client errors and any crashed screen", () => {
+    expect(buildOperatorIssueAlerts({ ...issues, clientErrors: [{ ...clientError, occurrences: 3 }] })[0].key).toBe("client_errors");
+    expect(buildOperatorIssueAlerts({ ...issues, clientErrors: [{ ...clientError, kind: "render" }] })[0].message)
+      .toContain("экран сломался: TypeError: x (/activities, App:1:2, abc1234) ×1");
+  });
+});
