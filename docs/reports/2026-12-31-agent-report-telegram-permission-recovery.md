@@ -30,7 +30,7 @@ Make join news and reminders reach people who linked Telegram, with their permis
 
 - Migration `20261231140000`: the 42 routes return to `candidate`, a constraint forbids `ready` without the right to send, sign-ins stop adding duplicate capabilities, and `go_irl_cancel_stale_event_messages` cancels old messages.
 - The reminder worker cancels stale messages before it sends anything.
-- The bot asks again for routes without the right to send. When the signed-in owner taps "Allow" in the app, one tap is enough; the bot first checks that it can write to the person.
+- When the signed-in owner taps "Allow" in the app, one tap is enough. The server takes the account from the trusted session and first checks that Telegram lets the bot write to that chat.
 - The API reports when the bot cannot write, and the app then offers to open the bot.
 - A dismissible banner asks people with an upcoming event for permission, at most once in 14 days. It also shows approved, declined, changed and cancelled events that a messenger did not deliver.
 
@@ -41,13 +41,13 @@ Make join news and reminders reach people who linked Telegram, with their permis
 ## Risks
 
 - Nobody receives Telegram messages until they allow them. No bulk message is sent.
-- The edge function must be deployed separately from the site. The new site works with the old function, but then a second confirmation in the bot is needed.
 
 ## Not touched
 
 - Production data, until the owner approves the migration.
 - Message texts, reminder times, joining an event.
+- The bot function `telegramEventSupergroup`. Five of its files on `main` differ from the deployed version 129, so a full deployment would release unrelated work.
 
 ## Next step
 
-Apply the migration, deploy the edge function, release the site and confirm one route from a real phone.
+Apply the migration, release the site and confirm one route from a real phone.

@@ -746,7 +746,6 @@ actualServe(async (request) => {
           supabase,
           telegramApi: <T>(method: string, payload: Record<string, unknown> = {}) => telegramApi<T>(botToken, method, payload),
           userKeys: [...new Set(body.userKeys as string[])],
-          confirmedInApp: body.confirmedInApp === true && body.userKeys.length === 1,
         });
         return new Response(JSON.stringify({ ok: true, ...result }), {
           status: 200,
