@@ -372,6 +372,7 @@ const AdminPanelPage = lazy(() => import("./admin/AdminLoginPage").then((module)
 const BeautySetupPage = lazy(() => import("./beauty/BeautySetupPage").then((module) => ({ default: module.BeautySetupPage })));
 const BeautyRouteGuard = lazy(() => import("./beauty/BeautyRouteGuard").then((module) => ({ default: module.BeautyRouteGuard })));
 const BeautyMasterClaimPage = lazy(() => import("./beauty/BeautyMasterClaimPage").then((module) => ({ default: module.BeautyMasterClaimPage })));
+const DeliveryNoticePortal = lazy(() => import("./communications/DeliveryNoticePortal").then((module) => ({ default: module.DeliveryNoticePortal })));
 const UserCommunicationPreferenceGate = lazy(() => import("./communications/UserCommunicationPreferenceGate").then((module) => ({ default: module.UserCommunicationPreferenceGate })));
 const PublicMasterPage = lazy(() => import("./services/PublicMasterPage").then((module) => ({ default: module.PublicMasterPage })));
 const ServicesCatalogView = lazy(() => import("./services/ServicesClientViews").then((module) => ({ default: module.ServicesCatalogView })));
@@ -529,6 +530,7 @@ createRoot(document.getElementById("root")!).render(
         <>
           <MainSurface />
           <AppErrorBoundary optional><Suspense fallback={null}><UserCommunicationPreferenceGate /></Suspense></AppErrorBoundary>
+          <AppErrorBoundary optional><Suspense fallback={null}><DeliveryNoticePortal /></Suspense></AppErrorBoundary>
         </>
       ))}
     </Suspense></AppErrorBoundary>

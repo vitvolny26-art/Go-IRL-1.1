@@ -1,4 +1,5 @@
 import { requireEnv } from "../_shared/env.js";
+import { confirmOwnTelegramRoute } from "../_shared/telegram-permission.js";
 import { createVercelHandler } from "../_shared/vercel-handler.js";
 
 const json = (status: number, payload: unknown) => new Response(JSON.stringify(payload), {
@@ -40,6 +41,16 @@ export async function handleTelegramCommunicationVerification(
     return json(409, { error: "telegram_verification_identity_unavailable" });
   }
 
+  try {
+    const permission = await confirmOwnTelegramRoute(userKey, supabaseUrl, serviceRoleKey, fetchImpl);
+    if (permission === "enabled") return json(200, { ok: true, status: "enabled" });
+    if (permission === "unreachable") return json(409, { error: "telegram_unreachable" });
+  } catch (error) {
+    console.error("telegram_permission_failed", { code: error instanceof Error ? error.message.slice(0, 80) : "unknown" });
+    return json(502, { error: "telegram_verification_request_failed" });
+  }
+
+  // No usable route yet: the bot creates it and asks for a confirmation in the chat.
   const verificationResponse = await fetchImpl(`${supabaseUrl}/functions/v1/telegramEventSupergroup`, {
     method: "POST",
     headers: {
@@ -56,7 +67,11 @@ export async function handleTelegramCommunicationVerification(
     return json(502, { error: "telegram_verification_request_failed" });
   }
 
-  return json(200, { ok: true });
+  const result = await verificationResponse.json().catch(() => null) as { results?: { status?: string }[] } | null;
+  const status = result?.results?.[0]?.status || "";
+  if (["verified", "already_verified", "rearmed_silently"].includes(status)) return json(200, { ok: true, status: "enabled" });
+  if (status === "sent") return json(200, { ok: true, status: "sent" });
+  return json(409, { error: "telegram_unreachable" });
 }
 
 export default createVercelHandler(handleTelegramCommunicationVerification);
