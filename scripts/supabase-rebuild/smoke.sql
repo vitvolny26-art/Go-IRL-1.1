@@ -24,6 +24,34 @@ begin
     raise exception 'guests_have_unneeded_table_privileges';
   end if;
 
+  if not has_function_privilege('anon', 'public.go_irl_report_client_error(text, text, text, text, text, text)', 'execute')
+    or has_table_privilege('anon', 'public.client_error_reports', 'select')
+    or has_function_privilege('authenticated', 'public.go_irl_operator_issues()', 'execute') then
+    raise exception 'client_error_privileges_wrong';
+  end if;
+  for n in 1..3 loop
+    perform public.go_irl_report_client_error('render',
+      'TypeError: jan@example.com https://x.test/?t=1 3b172dd9-d5e2-4328-86a4-d4107a6359fc 420777123456', 'App:1:2', '/activities', 'web', 'abc1234');
+  end loop;
+  if (select array_agg(message || ' x' || occurrences) from public.client_error_reports)
+    is distinct from array['TypeError: [email] [url] [id] [n] x3'] then
+    raise exception 'client_error_not_cleaned: %', (select array_agg(message) from public.client_error_reports);
+  end if;
+  for n in 1..150 loop
+    perform public.go_irl_report_client_error('error', 'flood ' || chr(65 + n % 26) || chr(65 + n / 26), '', '/', 'web', '');
+  end loop;
+  if (select count(*) from public.client_error_reports) <> 100 then
+    raise exception 'client_error_flood_not_limited';
+  end if;
+
+  insert into net._http_response (status_code, content, timed_out)
+  select 200, '{"metaSocialRelay":{"error":"relay_failed"}}', false from generate_series(1, 4);
+  insert into net._http_response (status_code, content, timed_out) values (null, null, true);
+  if (public.go_irl_operator_issues() - 'clientErrors') is distinct from
+    '{"jobErrors":[{"code":"relay_failed","count":4}],"failedCalls":1,"cronFailures":[]}'::jsonb then
+    raise exception 'operator_issues_wrong: %', public.go_irl_operator_issues() - 'clientErrors';
+  end if;
+
   insert into public.app_users (auth_provider, provider_user_id, user_key)
   select 'google', 'smoke-' || n, 'user:smoke-' || n from generate_series(1, 3) n;
   insert into public.activities (

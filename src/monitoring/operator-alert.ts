@@ -66,3 +66,42 @@ export const sendClaimedTelegramAlert = async (
   return { sent: true, reason: "sent" as const };
 };
 
+
+export type OperatorIssues = {
+  clientErrors: { kind: string; message: string; source: string; route: string; version: string; occurrences: number }[];
+  jobErrors: { code: string; count: number }[];
+  failedCalls: number;
+  cronFailures: { job: string; count: number }[];
+};
+
+const repeatedFailures = 3;
+
+/** One failure can be a hiccup; three in an hour, or any crashed screen, needs the owner. */
+export const buildOperatorIssueAlerts = (issues: OperatorIssues) => {
+  const alerts: { key: string; message: string }[] = [];
+  const jobs = issues.jobErrors.filter(({ count }) => count >= repeatedFailures);
+  const cron = issues.cronFailures.filter(({ count }) => count >= repeatedFailures);
+  if (jobs.length || cron.length || issues.failedCalls >= repeatedFailures) {
+    alerts.push({
+      key: `background:${[...jobs.map(({ code }) => code), ...cron.map(({ job }) => job)].sort().join("_") || "calls"}`,
+      message: [
+        "🚨 GO IRL: фоновая задача падает несколько раз подряд",
+        ...jobs.map(({ code, count }) => `• ${code}: ${count} раз за час`),
+        ...cron.map(({ job, count }) => `• расписание ${job}: ${count} раз за час`),
+        issues.failedCalls ? `• вызовов без ответа или с ошибкой: ${issues.failedCalls}` : null,
+      ].filter(Boolean).join("\n"),
+    });
+  }
+  const total = issues.clientErrors.reduce((sum, { occurrences }) => sum + occurrences, 0);
+  if (total >= repeatedFailures || issues.clientErrors.some(({ kind }) => kind === "render")) {
+    alerts.push({
+      key: "client_errors",
+      message: [
+        `⚠️ GO IRL: ошибки в приложении за час – ${total}`,
+        ...issues.clientErrors.slice(0, 5).map(({ kind, message, source, route, version, occurrences }) =>
+          `• ${kind === "render" ? "экран сломался: " : ""}${message.slice(0, 140)} (${[route, source, version].filter(Boolean).join(", ")}) ×${occurrences}`),
+      ].join("\n"),
+    });
+  }
+  return alerts;
+};

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { Bot, ChevronDown, Send, X } from "lucide-react";
+import { AppErrorBoundary } from "../components/AppErrorBoundary";
 import { useAppStore } from "../store";
 import { getAssistantContext } from "./assistantContext";
 
@@ -141,4 +142,4 @@ function AssistantWidget() {
 }
 
 const mount = document.getElementById("go-irl-assistant-root");
-if (mount) createRoot(mount).render(<AssistantWidget />);
+if (mount) createRoot(mount).render(<AppErrorBoundary optional><AssistantWidget /></AppErrorBoundary>);

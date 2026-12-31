@@ -27,6 +27,7 @@ import { isProfilePath } from "./profile/profileRoute";
 import { useAppStore } from "./store";
 import { defaultDomainEntryView, normalizeAppPath } from "./appDomainRoutes";
 import { LaunchPage } from "./LaunchPage";
+import { AppErrorBoundary } from "./components/AppErrorBoundary";
 import { resolveLaunchSurface, type LaunchSurface } from "./launchSurface";
 import { applyGoIrlLaunchContext, resolveGoIrlLaunchContext } from "./clientSurface";
 import { contentLanguageForUserLanguage, parseUserLanguage, type UserLanguage } from "./userLanguage";
@@ -508,29 +509,29 @@ function MainSurface() {
   return (
     <QueryClientProvider client={queryClient}>
       <Suspense fallback={<div className="app-shell-loading">GO IRL</div>}><App /></Suspense>
-      <FirstOnboardingGate />
-      <Suspense fallback={null}><ServicesExperiencePortals /></Suspense>
-      <OrganizerProfilePortal />
-      <OrganizerEventDetailsPortal />
-      <EventLocationPickerPortal />
-      <EventLocationProviderPortal />
-      <MapProviderPickerPortal />
-      <ParticipantIdentityPortal />
-      <AdminDevPanel />
+      <AppErrorBoundary optional><FirstOnboardingGate /></AppErrorBoundary>
+      <AppErrorBoundary optional><Suspense fallback={null}><ServicesExperiencePortals /></Suspense></AppErrorBoundary>
+      <AppErrorBoundary optional><OrganizerProfilePortal /></AppErrorBoundary>
+      <AppErrorBoundary optional><OrganizerEventDetailsPortal /></AppErrorBoundary>
+      <AppErrorBoundary optional><EventLocationPickerPortal /></AppErrorBoundary>
+      <AppErrorBoundary optional><EventLocationProviderPortal /></AppErrorBoundary>
+      <AppErrorBoundary optional><MapProviderPickerPortal /></AppErrorBoundary>
+      <AppErrorBoundary optional><ParticipantIdentityPortal /></AppErrorBoundary>
+      <AppErrorBoundary optional><AdminDevPanel /></AppErrorBoundary>
     </QueryClientProvider>
   );
 }
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <Suspense fallback={<div className="app-shell-loading">GO IRL</div>}>
+    <AppErrorBoundary><Suspense fallback={<div className="app-shell-loading">GO IRL</div>}>
       {adminSurface || (mcpConsentRoute ? <McpConsentPage /> : beautyClaimRoute ? <BeautyMasterClaimPage /> : beautyRoute ? <BeautyRouteGuard><BeautySetupPage /></BeautyRouteGuard> : (
         <>
           <MainSurface />
-          <Suspense fallback={null}><UserCommunicationPreferenceGate /></Suspense>
+          <AppErrorBoundary optional><Suspense fallback={null}><UserCommunicationPreferenceGate /></Suspense></AppErrorBoundary>
         </>
       ))}
-    </Suspense>
+    </Suspense></AppErrorBoundary>
   </StrictMode>,
 );
 

@@ -1,5 +1,8 @@
 import "./city-posters/city-posters.css";
+import { installClientErrorReporting } from "./clientErrorReporting";
 import { registerPwaServiceWorker } from "./pwaRegistration";
+
+installClientErrorReporting();
 
 if (import.meta.env.PROD) registerPwaServiceWorker();
 
