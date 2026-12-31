@@ -2,6 +2,7 @@ import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.108.
 import { cinemaTelegramRoutesEnvironment, resolveCinemaTelegramRoute, resolveCityTelegramChatId, resolveCityTelegramPromotionsTopicId, resolveCityTelegramTopicId, resolveCityTelegramTopicIdForKind, resolveCityTelegramUsername, type CityTelegramPublicationKind } from "../../../api/_shared/telegram-city-publication-core.ts";
 import { parseCityPostersSportTeams, resolveCityPostersSportTeamRendererEmblem } from "../../../api/_shared/city-posters-sport-team-emblems.ts";
 import { appendTelegramPostShareButton } from "../../../api/_shared/telegram-event-card.ts";
+import { buildCinemaTelegramCaption } from "../../../api/_shared/cinema-telegram-caption.ts";
 import { resolveTelegramUser, type TelegramCallbackUser } from "./activityJoinCallbackBase.ts";
 import { sendCommunicationVerificationRequests } from "./communicationVerification.ts";
 
@@ -108,7 +109,9 @@ export async function publishCityPosterEvent({supabase,telegramApi,eventId,langu
   event.venue?.address?`📌 ${event.venue.address}`:"",
   event.occurrence.occurrence_url?`Oficiální rozpis: ${event.occurrence.occurrence_url}`:"",
  ].filter(Boolean).join("\n\n"):"";
- const caption=sportCaption||telegramText||(isNocVedy2026(event.canonical_slug)
+ const caption=event.vertical==="cinema"&&event.subcategory==="movie"
+  ?buildCinemaTelegramCaption({title:event.title,description:event.description,dateRange,telegramText,language:ui})
+  :sportCaption||telegramText||(isNocVedy2026(event.canonical_slug)
   ?["🔬 Noc vědy — ночь науки для всей семьи","25 сентября можно заглянуть в лаборатории, попробовать эксперименты и показать детям науку вживую.","🎟 Вход бесплатно","👉 Подробнее — площадки, время и полная программа в вашем городе."].join("\n\n")
   :[event.title,event.description,dateRange].filter(Boolean).join("\n\n"));
  const reply_markup=keyboard(eventId,eventDetailsUrl,ui,false);
