@@ -18,7 +18,10 @@ export const findSportActivityForSheet = (
   language: Language,
   title: string,
   description: string,
+  activityId?: string,
 ) => {
+  // Repeated events share the same title and description.
+  if (activityId) return activities.find((activity) => activity.id === activityId) || null;
   const normalizedTitle = title.trim();
   const normalizedDescription = description.trim();
   return activities.find((activity) => (
@@ -32,8 +35,9 @@ export const findHierarchyProgramForSheet = (
   language: Language,
   title: string,
   description: string,
+  activityId?: string,
 ) => {
-  const activity = findSportActivityForSheet(activities, language, title, description);
+  const activity = findSportActivityForSheet(activities, language, title, description, activityId);
   return activity && isHierarchyRoot(activity)
     ? getHierarchyProgram(activities, activity.id)
     : null;
@@ -44,8 +48,9 @@ export const findHierarchyLeafForSheet = (
   language: Language,
   title: string,
   description: string,
+  activityId?: string,
 ) => {
-  const activity = findSportActivityForSheet(activities, language, title, description);
+  const activity = findSportActivityForSheet(activities, language, title, description, activityId);
   return activity && getActivityHierarchy(activity)?.level === "event" ? activity : null;
 };
 
@@ -92,7 +97,7 @@ export function OrganizerEventDetailsPortal() {
       const sportTitle = sportSheet?.querySelector("h2")?.textContent || "";
       const sportDescription = sportSheet?.querySelector(".sport-sheet-hero p")?.textContent || "";
       const sportActivity = sportDetailList
-        ? findSportActivityForSheet(activities, language, sportTitle, sportDescription)
+        ? findSportActivityForSheet(activities, language, sportTitle, sportDescription, sportSheet?.dataset.activityId)
         : null;
       const hasOrganizerCard = Array.from(sportDetailList?.querySelectorAll(".organizer-detail-action") || [])
         .some((node) => !node.closest(".organizer-detail-portal-slot"));
@@ -128,10 +133,10 @@ export function OrganizerEventDetailsPortal() {
         || sheet?.querySelector(".sport-sheet-hero p")?.textContent
         || "";
       const program = detailList
-        ? findHierarchyProgramForSheet(activities, language, title, description)
+        ? findHierarchyProgramForSheet(activities, language, title, description, sheet?.dataset.activityId)
         : null;
       const hierarchyLeaf = detailList
-        ? findHierarchyLeafForSheet(activities, language, title, description)
+        ? findHierarchyLeafForSheet(activities, language, title, description, sheet?.dataset.activityId)
         : null;
 
       if (!sheet || !detailList || !program) {

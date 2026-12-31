@@ -17,7 +17,8 @@ import type {
 
 const allowedAvatarMimeTypes = new Set(["image/jpeg", "image/png"]);
 const maxAvatarBytes = 5 * 1024 * 1024;
-const signedAvatarUrlSeconds = 300;
+const signedAvatarUrlSeconds = 3600;
+const signedAvatarUrlReuseMs = 50 * 60_000;
 const publicProfileCacheTtlMs = 30_000;
 
 const avatarExtension = (file: File) => file.type === "image/png" ? "png" : "jpg";
@@ -37,6 +38,8 @@ export function buildTrustedProfileAvatarPath(
 
 export class SupabaseProfileRepository implements ProfileRepository {
   private readonly publicProfileCache = new Map<string, PublicProfileCacheEntry>();
+  // The same link lets the browser reuse the downloaded picture. A new picture gets a new path.
+  private readonly avatarUrlCache = new Map<string, { url: Promise<string>; expiresAt: number }>();
 
   constructor(
     private readonly client: SupabaseClient,
@@ -151,6 +154,15 @@ export class SupabaseProfileRepository implements ProfileRepository {
 
   async resolveAvatarUrl(path: string): Promise<string> {
     if (!path) return "";
+    const cached = this.avatarUrlCache.get(path);
+    if (cached && cached.expiresAt > this.now()) return cached.url;
+    const url = this.signAvatarUrl(path);
+    this.avatarUrlCache.set(path, { url, expiresAt: this.now() + signedAvatarUrlReuseMs });
+    url.catch(() => this.avatarUrlCache.delete(path));
+    return url;
+  }
+
+  private async signAvatarUrl(path: string): Promise<string> {
     const result = await this.client.storage
       .from(profileAvatarBucket)
       .createSignedUrl(path, signedAvatarUrlSeconds);

@@ -23,7 +23,7 @@ create schema vault; create table vault.decrypted_secrets(id uuid,name text,decr
 create schema net; create function net.http_post(url text,body jsonb default '{}',params jsonb default '{}',headers jsonb default '{}',timeout_milliseconds int default 1000) returns bigint language sql as 'select 1::bigint';
 create table net._http_response(id bigint,status_code int,content text,timed_out boolean,error_msg text,created timestamptz default now());
 create schema cron; create table cron.job(jobid bigserial primary key,jobname text,schedule text,command text,active boolean default true,database text,username text,nodename text,nodeport int);
-create table cron.job_run_details(jobid bigint,status text,start_time timestamptz);
+create table cron.job_run_details(runid bigint,jobid bigint,status text,start_time timestamptz);
 create function cron.schedule(n text,s text,c text) returns bigint language sql as 'insert into cron.job(jobname,schedule,command) values(n,s,c) returning jobid';
 create function cron.unschedule(j bigint) returns boolean language sql as 'delete from cron.job where jobid=j returning true';
 create function cron.unschedule(n text) returns boolean language sql as 'delete from cron.job where jobname=n returning true';

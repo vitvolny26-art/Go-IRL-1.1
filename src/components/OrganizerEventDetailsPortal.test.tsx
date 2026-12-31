@@ -14,6 +14,14 @@ describe("OrganizerEventDetailsPortal hierarchy lookup", () => {
     )?.id).toBe(root.id);
   });
 
+  it("finds the opened event among repeated events with the same title", () => {
+    const first = cezfestHierarchyDemo[0];
+    const repeated = { ...first, id: "next-week", organizerKey: "telegram:other" };
+    const title = first.title.en;
+    expect(findSportActivityForSheet([first, repeated], "en", title, first.description.en, "next-week")?.organizerKey).toBe("telegram:other");
+    expect(findSportActivityForSheet([first], "en", title, first.description.en, "missing")).toBeNull();
+  });
+
   it("builds a festival program only for a hierarchy root sheet", () => {
     const rootProgram = findHierarchyProgramForSheet(
       cezfestHierarchyDemo,

@@ -97,7 +97,7 @@ describe("consolidated prepared Telegram share route", () => {
     expect(eventSource).toContain("participants = count || 0");
     expect(persistenceSource).toContain("{ includeParticipants: false }");
     expect(storageSource).toContain("versionPath");
-    expect(storageSource).toContain("storedVersion === card.sourceUpdatedAt");
+    expect(storageSource).toContain("storedVersion === activityShareCardVersion(card)");
     expect(storageSource).toContain("freshActivityShareCardJpeg");
     expect(storageSource).toContain('storageStage: "alias"');
     expect(storageSource).toContain('storageStage: "persist"');
