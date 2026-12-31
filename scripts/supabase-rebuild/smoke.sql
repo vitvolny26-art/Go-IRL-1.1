@@ -125,6 +125,19 @@ begin
     raise exception 'reminder_invite_never_stops';
   end if;
 
+  -- A shared card has no known chat: each tap counts, no group reminder follows.
+  delete from public.telegram_group_joins;
+  update public.telegram_reminder_consents set asked_count = 2;
+  if public.go_irl_note_telegram_group_join('user:smoke-1', v_activity, null) <> 'ask'
+    or public.go_irl_note_telegram_group_join('user:smoke-1', v_activity, null) <> 'quiet' then
+    raise exception 'shared_card_invite_wrong';
+  end if;
+  if public.go_irl_note_telegram_group_join('user:smoke-1', v_activity, -100, 7) <> 'quiet'
+    or not exists (select 1 from public.telegram_group_joins) then
+    raise exception 'group_chat_not_added';
+  end if;
+  if (select chat_id from public.telegram_group_joins) is distinct from -100 then raise exception 'group_chat_not_saved'; end if;
+
   if exists (select 1 from public.go_irl_claim_group_event_reminders()) then raise exception 'group_reminder_too_early'; end if;
   update public.activities
   set event_date = ((now() + interval '2 hours') at time zone 'Europe/Prague')::date,

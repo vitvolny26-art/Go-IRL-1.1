@@ -5,6 +5,7 @@ import { handleReminderStart, handleReminderStopCallback, parseReminderStart } f
 
 type Button = { text: string; url?: string; callback_data?: string };
 type Body = {
+  url?: string;
   chat_id?: number;
   text?: string;
   caption?: string;
@@ -40,24 +41,25 @@ const fakeSupabase = (mode: unknown, joined = false) => {
   return { client: { from, rpc } as never, rpc };
 };
 
-const pressJoin = async (mode: unknown, options: { joined?: boolean; chatType?: string; message?: object; action?: string } = {}) => {
+const pressJoin = async (mode: unknown, options: { joined?: boolean; chatType?: string; message?: object; action?: string; inline?: boolean; failUrl?: boolean } = {}) => {
   const { client, rpc } = fakeSupabase(mode, options.joined);
   const calls: Array<{ method: string; body: Body }> = [];
   const telegramApi = (async (method: string, body: Body = {}) => {
     calls.push({ method, body });
+    if (options.failUrl && body.url) throw new Error("refused");
     return true;
   }) as never;
   await handleActivityJoinCallback({
     supabase: client, telegramApi, now,
     callbackQuery: {
       id: "cb", data: `${options.action || "join"}:${eventId}`, from: { id: 1001, first_name: "A", language_code: "ru" },
-      message: {
+      ...(options.inline ? { inline_message_id: "shared" } : { message: {
         chat: { id: -100, type: options.chatType || "supergroup" }, message_id: 5, message_thread_id: 7, is_topic_message: true,
         ...(options.message || { photo: [{ file_id: "photo" }] }),
-      },
+      } }),
     } as never,
   });
-  return { rpc, reply: calls.find((call) => call.method !== "answerCallbackQuery") };
+  return { rpc, calls, reply: calls.find((call) => call.method !== "answerCallbackQuery") };
 };
 const buttons = (body: Body | undefined) => body?.reply_markup?.inline_keyboard.flat() || [];
 
@@ -90,6 +92,25 @@ describe("reminder invitation after joining in a group", () => {
       expect(buttons(reply?.body).map((button) => button.text)).toEqual(["Подробнее", "Покинуть"]);
     }
     expect((await pressJoin("ask", { chatType: "private" })).rpc).not.toHaveBeenCalled();
+  });
+
+  it("opens the bot from a card shared from the app, where no private answer is possible", async () => {
+    const { rpc, calls } = await pressJoin("ask", { inline: true });
+    expect(rpc).toHaveBeenCalledWith("go_irl_note_telegram_group_join", {
+      p_user_key: "user:1", p_activity_id: eventId, p_chat_id: null, p_thread_id: null,
+    });
+    expect(calls).toEqual([{ method: "answerCallbackQuery", body: {
+      callback_query_id: "cb", url: `https://t.me/GOirl_bot?start=remind_${eventId}`,
+    } }]);
+  });
+
+  it("keeps the short confirmation on a shared card when there is nothing to ask", async () => {
+    for (const mode of ["quiet", "off"]) {
+      expect((await pressJoin(mode, { inline: true })).calls).toMatchObject([{ body: { text: "✅ Вы участвуете." } }]);
+    }
+    expect((await pressJoin("on", { inline: true })).calls[0].body.text).toContain("Напомню за 3 часа");
+    const refused = await pressJoin("ask", { inline: true, failUrl: true });
+    expect(refused.calls[1].body.text).toBe("✅ Вы участвуете.");
   });
 
   it("answers inside the text reminder when the person cannot come", async () => {
@@ -135,7 +156,7 @@ describe("Start after the invitation", () => {
     expect(rpc).toHaveBeenCalledWith("go_irl_start_telegram_reminders", { p_telegram_user_id: "1001", p_activity_id: eventId });
     const body = telegramApi.mock.calls[0][1]!;
     expect(body.chat_id).toBe(1001);
-    expect(body.text).toMatch(/Готово! Напомню за 3 часа:\nВолейбол · .*14:00/);
+    expect(body.text).toMatch(/^✅ Вы участвуете\.\n🔔 Готово! Напомню за 3 часа:\nВолейбол · .*14:00/);
     expect(buttons(body).map((button) => button.text)).toEqual(["Открыть событие", "Не напоминать"]);
   });
 

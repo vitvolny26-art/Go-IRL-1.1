@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.108.2";
-import { formatEventDate, language } from "./activityJoinCallbackBase.ts";
+import { formatEventDate, joinedLabel, language } from "./activityJoinCallbackBase.ts";
 
 type TelegramApi = <T>(method: string, body?: Record<string, unknown>) => Promise<T>;
 type TelegramMessage = {
@@ -59,7 +59,7 @@ export const handleReminderStart = async ({ supabase, telegramApi, message, now 
     chat_id: userId,
     text: error ? text.failed
       : !enabled ? text.unknown
-        : event ? [event.willRemind ? text.done : text.soon, `${title} · ${formatEventDate(event.date, uiLanguage, now)} · ${event.time}`, "", text.future].join("\n")
+        : event ? [joinedLabel(uiLanguage), event.willRemind ? text.done : text.soon, `${title} · ${formatEventDate(event.date, uiLanguage, now)} · ${event.time}`, "", text.future].join("\n")
           : text.generic,
     reply_markup: { inline_keyboard: [
       [{ text: event ? text.open : text.app, url: `https://t.me/GOirl_bot?startapp${event ? `=${event.activityId}` : ""}` }],

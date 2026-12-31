@@ -21,14 +21,17 @@ export const noteTelegramGroupJoin = async (supabase: SupabaseClient, input: {
   activityId: string;
   chat?: { id?: number; type?: string };
   threadId?: number;
+  /** A card shared from the app: Telegram does not tell which chat it is in. */
+  sharedCard?: boolean;
 }): Promise<ReminderInviteMode> => {
-  if (!Number.isSafeInteger(input.chat?.id) || !["group", "supergroup"].includes(input.chat?.type || "")) return "off";
+  const inGroup = Number.isSafeInteger(input.chat?.id) && ["group", "supergroup"].includes(input.chat?.type || "");
+  if (!inGroup && !input.sharedCard) return "off";
   try {
     const { data, error } = await supabase.rpc("go_irl_note_telegram_group_join", {
       p_user_key: input.userKey,
       p_activity_id: input.activityId,
-      p_chat_id: input.chat!.id,
-      p_thread_id: input.threadId ?? null,
+      p_chat_id: inGroup ? input.chat!.id : null,
+      p_thread_id: inGroup ? input.threadId ?? null : null,
     });
     return !error && (data === "on" || data === "ask" || data === "quiet") ? data : "off";
   } catch {

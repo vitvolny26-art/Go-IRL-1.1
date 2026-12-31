@@ -158,6 +158,8 @@ const copy = {
   },
 } as const;
 
+export const joinedLabel = (uiLanguage: UiLanguage) => copy[uiLanguage].joined;
+
 export const parseActivityJoinCallback = (value: string | undefined) => {
   const match = value?.match(actionPattern);
   return match ? { action: match[1].toLowerCase() as "join" | "leave" | "invitejoin", activityId: match[2].toLowerCase() } : null;
@@ -308,6 +310,8 @@ const sourcePhotoFileId = (query: ActivityJoinCallbackQuery) => {
   return null;
 };
 
+const isSharedCard = (callbackQuery: ActivityJoinCallbackQuery) => !callbackQuery.message && Boolean(callbackQuery.inline_message_id);
+
 const sendFeedback = async ({
   telegramApi,
   callbackQuery,
@@ -332,9 +336,18 @@ const sendFeedback = async ({
   const text = copy[uiLanguage];
   const shortText = text[status];
 
+  if (isSharedCard(callbackQuery) && invite === "ask") {
+    try {
+      // No private answer is possible here, so the tap itself opens the bot with the Start button.
+      await telegramApi<boolean>("answerCallbackQuery", { callback_query_id: callbackId, url: reminderStartUrl(activity.id) });
+      return { ephemeral: false } as const;
+    } catch {
+      // Fall back to the usual short confirmation.
+    }
+  }
   await telegramApi<boolean>("answerCallbackQuery", {
     callback_query_id: callbackId,
-    text: shortText,
+    text: isSharedCard(callbackQuery) && invite === "on" ? `${shortText} ${reminderInviteCopy[uiLanguage].on}` : shortText,
     show_alert: status === "private" || status === "closed",
   });
 
@@ -473,6 +486,7 @@ export const handleActivityJoinCallback = async ({
       activityId: activity.id,
       chat: callbackQuery.message?.chat,
       threadId: callbackQuery.message?.is_topic_message ? callbackQuery.message.message_thread_id : undefined,
+      sharedCard: isSharedCard(callbackQuery),
     });
     if (existing) {
       const feedback = await sendFeedback({
