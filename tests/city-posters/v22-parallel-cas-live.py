@@ -48,12 +48,16 @@ lock = threading.Lock()
 def connect():
     c = psycopg2.connect(dsn, connect_timeout=8, application_name="city_posters_v22_parallel_cas_test")
     c.autocommit = False
-    with c.cursor() as cur:
-        cur.execute("SET LOCAL statement_timeout = '12000ms'")
-        cur.execute("SELECT pg_backend_pid(), inet_server_addr()::text")
-        pid, _ = cur.fetchone()
-    c.rollback()
-    return c, pid
+    try:
+        with c.cursor() as cur:
+            cur.execute("SET LOCAL statement_timeout = '12000ms'")
+            cur.execute("SELECT pg_backend_pid(), inet_server_addr()::text")
+            pid, _ = cur.fetchone()
+        c.rollback()
+        return c, pid
+    except BaseException:
+        c.close()
+        raise
 
 
 def claim(conn, revision):
@@ -128,7 +132,10 @@ def worker_b():
         b_attempting.set()
     finally:
         if conn:
-            conn.close()
+            try:
+                conn.close()
+            except psycopg2.Error:
+                pass
 
 
 def main():
@@ -143,8 +150,10 @@ def main():
                  VALUES (%s,1,'q1r1',%s::jsonb,'{}'::jsonb,'[]'::jsonb,'q1r1','{}'::jsonb)""",
                 (key, json.dumps(snapshot)),
             )
-        admin.commit()
+        # Mark before COMMIT: if commit acknowledgement is lost, cleanup must
+        # still check whether the uniquely named fixture was persisted.
         created = True
+        admin.commit()
         ta = threading.Thread(target=worker_a, daemon=False)
         tb = threading.Thread(target=worker_b, daemon=False)
         ta.start()
@@ -207,7 +216,11 @@ def main():
         release_a.set()
         for thread in (locals().get("ta"), locals().get("tb")):
             if thread is not None:
-                thread.join(timeout=15)
+                try:
+                    if thread.ident is not None:
+                        thread.join(timeout=15)
+                except RuntimeError:
+                    pass
         active = any(t is not None and t.is_alive()
                      for t in (locals().get("ta"), locals().get("tb")))
         if admin:
@@ -232,11 +245,11 @@ def main():
                     cur.execute("SET LOCAL lock_timeout = '3000ms'")
                     cur.execute("DELETE FROM public.city_posters_queue WHERE queue_key=%s", (key,))
                     deleted = cur.rowcount
-                if deleted != 1:
-                    raise RuntimeError("fixture cleanup did not delete exactly one row")
+                if deleted not in (0, 1):
+                    raise RuntimeError("fixture cleanup affected unexpected number of rows")
                 cleanup.commit()
-                print("CLEANUP PASS: exactly one TEST fixture deleted")
-                if "output" in locals():
+                print("CLEANUP PASS: TEST fixture absent" if deleted == 0 else "CLEANUP PASS: exactly one TEST fixture deleted")
+                if "output" in locals() and deleted == 1:
                     print(json.dumps(output, sort_keys=True))
             except Exception:
                 if cleanup and not cleanup.closed:
