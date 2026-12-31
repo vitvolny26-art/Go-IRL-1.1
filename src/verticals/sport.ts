@@ -1,3 +1,4 @@
+import { localDateKey } from "../visualDemoState";
 import { getCity } from "../config/cities";
 import type { Activity, Language, SportEnvironment, SportFormat, SportLevel, SportMetadata } from "../types";
 import type { RecommendationContext, RecommendationEngine } from "../recommendations";
@@ -63,7 +64,7 @@ export class SportRecommendationEngine implements RecommendationEngine {
   readonly id = "sport" as const;
 
   recommend(activities: Activity[], context: SportRecommendationContext) {
-    const today = (context.now || new Date()).toISOString().slice(0, 10);
+    const today = localDateKey(context.now || new Date());
     return [...activities]
       .filter((activity) => isSportActivity(activity) && activity.date >= today)
       .sort((left, right) => this.score(right, context) - this.score(left, context));

@@ -19,6 +19,7 @@ import { getStoredUiLanguage, uiLanguageChangedEvent, type UiLanguage } from "..
 import { useAppStore } from "../store";
 import { createCityEventForumTopic, createEventForumTopic, prepareEventChatPicker } from "../telegramEventSupergroup";
 import type { Activity } from "../types";
+import { eventPanelsCopy } from "../eventPanelsCopy";
 import "./external-telegram-chat.css";
 
 type ExternalTelegramChatPanelProps = {
@@ -28,6 +29,8 @@ type ExternalTelegramChatPanelProps = {
   activityChatCreating: boolean;
   onCreateActivityChat: () => void;
 };
+
+type TelegramPanelCopy = (typeof eventPanelsCopy)[UiLanguage]["telegram"];
 
 type PublicCityChatCopy = {
   button: (cityName: string) => string;
@@ -104,11 +107,9 @@ const safeTopicErrorCodes = new Set([
   "invalid_event_forum_topic_response",
 ]);
 
-const topicErrorMessage = (error: unknown) => {
+const topicErrorMessage = (error: unknown, copy: TelegramPanelCopy) => {
   const code = error instanceof Error && safeTopicErrorCodes.has(error.message) ? error.message : null;
-  return code
-    ? `Не удалось создать тему события в Telegram (${code})`
-    : "Не удалось создать тему события в Telegram";
+  return code ? `${copy.topicFailed} (${code})` : copy.topicFailed;
 };
 
 const safePickerErrorCodes = new Set([
@@ -124,17 +125,11 @@ const safePickerErrorCodes = new Set([
   "server_configuration_missing",
 ]);
 
-const pickerErrorMessage = (error: unknown) => {
+const pickerErrorMessage = (error: unknown, copy: TelegramPanelCopy) => {
   const code = error instanceof Error ? error.message : "";
-  if (code === "telegram_chat_picker_unsupported") {
-    return "Выбор чата доступен только в актуальном Telegram Mini App.";
-  }
-  if (code === "organizer_required") {
-    return "Событие ещё не доступно на сервере или вы не его организатор. Откройте сохранённое событие и повторите выбор.";
-  }
-  return safePickerErrorCodes.has(code)
-    ? `Не удалось открыть выбор Telegram-чата (${code}).`
-    : "Не удалось открыть выбор Telegram-чата. Попробуйте ещё раз.";
+  if (code === "telegram_chat_picker_unsupported") return copy.pickerUnsupported;
+  if (code === "organizer_required") return copy.pickerNotOrganizer;
+  return safePickerErrorCodes.has(code) ? `${copy.pickerFailed} (${code})` : copy.pickerFailed;
 };
 
 export function ExternalTelegramChatPanel({
@@ -152,6 +147,8 @@ export function ExternalTelegramChatPanel({
   const [error, setError] = useState("");
   const [uiLanguage, setPanelUiLanguage] = useState<UiLanguage>(() => getStoredUiLanguage(appLanguage));
   const refreshInFlight = useRef(false);
+  const copy = eventPanelsCopy[uiLanguage].telegram;
+  const [syncFailed, setSyncFailed] = useState(false);
   const pickerGeneration = useRef(0);
 
   useEffect(() => {
@@ -192,10 +189,10 @@ export function ExternalTelegramChatPanel({
     try {
       const next = await loadSharedEventTelegramChatLink(activity.id);
       setLink(next || loadLocalEventTelegramChatLink(activity.id));
-      setError("");
+      setSyncFailed(false);
     } catch {
       setLink(loadLocalEventTelegramChatLink(activity.id));
-      setError("Общая синхронизация Telegram-чата пока недоступна");
+      setSyncFailed(true);
     } finally {
       refreshInFlight.current = false;
       if (showLoading) setLoading(false);
@@ -246,7 +243,7 @@ export function ExternalTelegramChatPanel({
       }
       await refresh(false);
     } catch (error) {
-      setError(topicErrorMessage(error));
+      setError(topicErrorMessage(error, copy));
     } finally {
       setSaving(false);
     }
@@ -278,9 +275,9 @@ export function ExternalTelegramChatPanel({
           return;
         }
       }
-      setError("Telegram-чат выбран, но сохранение пока не подтверждено. Проверьте сообщение от GO IRL bot и откройте событие снова.");
+      setError(copy.notConfirmed);
     } catch (error) {
-      if (isCurrent()) setError(pickerErrorMessage(error));
+      if (isCurrent()) setError(pickerErrorMessage(error, copy));
     } finally {
       if (isCurrent()) setSaving(false);
     }
@@ -295,7 +292,7 @@ export function ExternalTelegramChatPanel({
       removeLocalEventTelegramChatLink(activity.id);
       setLink(null);
     } catch {
-      setError("Не удалось удалить привязку Telegram-чата");
+      setError(copy.unlinkFailed);
     } finally {
       setSaving(false);
     }
@@ -304,35 +301,35 @@ export function ExternalTelegramChatPanel({
   return (
     <section
       className="external-telegram-chat-panel"
-      aria-label={isPublicCityViewer ? cityChatCopy.button(cityDisplayName) : "Telegram chat события"}
+      aria-label={isPublicCityViewer ? cityChatCopy.button(cityDisplayName) : copy.label}
     >
       {!isPublicCityViewer && link ? (
         <div className="external-telegram-chat-head">
           <span className="external-telegram-chat-icon" aria-hidden="true"><Link2 size={18} /></span>
           <div>
-            <strong>Telegram-чат события</strong>
-            <small>Создайте тему в общей группе GO IRL или выберите существующий Telegram-чат.</small>
+            <strong>{copy.title}</strong>
+            <small>{copy.hint}</small>
           </div>
         </div>
       ) : null}
 
-      {loading ? <div className="external-telegram-chat-muted">Загрузка Telegram-темы…</div> : null}
+      {loading ? <div className="external-telegram-chat-muted">{copy.loading}</div> : null}
 
       {!isPublicCityViewer && !loading && link && canAccess ? (
         <div className="external-telegram-chat-actions">
           {link.topicUrl ? (
             <button type="button" onClick={() => openExternalTelegramChat(link.topicUrl || "")} disabled={!canOpen || busy}>
               <ExternalLink size={17} aria-hidden="true" />
-              Открыть тему события
+              {copy.openTopic}
             </button>
           ) : (
             <button type="button" onClick={() => openExternalTelegramChat(link.url)} disabled={!canOpen || busy}>
               <UsersRound size={17} aria-hidden="true" />
-              {lifecycle === "active" ? "Вступить в группу" : "Доступ к событию закрыт"}
+              {lifecycle === "active" ? copy.joinGroup : copy.closed}
             </button>
           )}
           {isOrganizer && link.topicUrl ? (
-            <button type="button" className="danger" onClick={() => void remove()} disabled={busy} aria-label="Удалить привязку Telegram-чата">
+            <button type="button" className="danger" onClick={() => void remove()} disabled={busy} aria-label={copy.unlink}>
               <Trash2 size={17} aria-hidden="true" />
             </button>
           ) : null}
@@ -371,15 +368,15 @@ export function ExternalTelegramChatPanel({
         </div>
       ) : null}
 
-      {!isPublicCityViewer && !loading && link && !canAccess ? <div className="external-telegram-chat-muted">Telegram-тема доступна организатору и подтверждённым участникам.</div> : null}
-      {error && !isPublicCityViewer ? <div className="external-telegram-chat-error">{error}</div> : null}
+      {!isPublicCityViewer && !loading && link && !canAccess ? <div className="external-telegram-chat-muted">{copy.membersOnly}</div> : null}
+      {(error || syncFailed) && !isPublicCityViewer ? <div className="external-telegram-chat-error">{error || copy.syncUnavailable}</div> : null}
       <div className="external-telegram-chat-note">
         {isPublicCityViewer
           ? cityChatCopy.description(cityDisplayName)
           : link?.topicUrl
-          ? "Тема доступна до 24 часов после окончания события. Затем она должна быть удалена автоматическим lifecycle worker."
+          ? copy.topicNote
           : link
-          ? "Telegram-чат привязан к событию. Для публичного события городской чат подключается автоматически."
+          ? copy.linkedNote
           : organizerCopy.setupNote}
       </div>
     </section>

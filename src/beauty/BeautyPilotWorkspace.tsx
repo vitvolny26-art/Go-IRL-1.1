@@ -55,7 +55,7 @@ export const resetBeautyPilotWorkspace = (scope: BeautyWorkspaceScope) => {
   assertBeautyWorkspaceScope(scope);
   localStorage.removeItem(pilotKey(scope));
 };
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localDateKey(new Date());
 const uid = () => crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`;
 const appointmentKey = (item: Appointment) => `${item.date}T${item.time}`;
 const sortAppointments = (items: Appointment[]) => [...items].sort((left, right) => appointmentKey(left).localeCompare(appointmentKey(right)));

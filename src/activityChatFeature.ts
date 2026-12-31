@@ -132,12 +132,13 @@ export async function loadActivityChatMessages(activityId: string) {
     .select("*")
     .eq("activity_id", activityId)
     .eq("status", "visible")
-    .order("created_at", { ascending: true })
+    .order("created_at", { ascending: false })
     .limit(100);
 
   if (error) throw error;
 
-  return (data || []).map((row) => ({
+  // The newest hundred, shown oldest first.
+  return [...(data || [])].reverse().map((row) => ({
     id: row.id,
     chatId: row.chat_id,
     activityId: row.activity_id,

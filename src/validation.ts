@@ -1,4 +1,5 @@
 import type { Translation } from "./i18n";
+import { localDateKey } from "./visualDemoState";
 
 export const MAX_EVENT_PRICE = 100_000;
 export const MAX_EVENT_TITLE_LENGTH = 80;
@@ -32,7 +33,7 @@ export const validateEventCapacity = (capacity: number, t: Translation) => {
 };
 
 export const validateEventDate = (date: string, t: Translation) => {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDateKey();
   if (!date || date < today) return t.dateInPast;
   return "";
 };

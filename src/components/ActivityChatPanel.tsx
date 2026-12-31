@@ -23,6 +23,8 @@ import {
 } from "../confirmedCoachPresentation";
 import { ParticipantIdentityLabel } from "./ParticipantIdentityLabel";
 import { ExternalTelegramChatPanel } from "./ExternalTelegramChatPanel";
+import { eventPanelsCopy } from "../eventPanelsCopy";
+import { useUiLanguage } from "../useUiLanguage";
 
 type ActivityChatPanelProps = {
   activity: Activity;
@@ -54,13 +56,14 @@ function OutdoorWeatherPanel({ activity }: { activity: Activity }) {
   const [weather, setWeather] = useState<WeatherResult | null>(null);
   const [weatherHours, setWeatherHours] = useState<WeatherHour[]>([]);
   const [open, setOpen] = useState(false);
-  const [status, setStatus] = useState("Загрузка погоды…");
+  const [status, setStatus] = useState<"loading" | "ready" | "unavailable">("loading");
+  const copy = eventPanelsCopy[useUiLanguage()].weather;
   const city = getCity(activity.cityId);
   const cityName = city?.name.ru || activity.cityId;
 
   useEffect(() => {
     let active = true;
-    setStatus("Загрузка погоды…");
+    setStatus("loading");
     setWeather(null);
     setWeatherHours([]);
 
@@ -74,7 +77,7 @@ function OutdoorWeatherPanel({ activity }: { activity: Activity }) {
       if (!active) return;
       setWeather(nextWeather);
       setWeatherHours(nextWeather?.hours || []);
-      setStatus(nextWeather ? "" : "Прогноз недоступен");
+      setStatus(nextWeather ? "ready" : "unavailable");
     });
 
     return () => {
@@ -86,17 +89,17 @@ function OutdoorWeatherPanel({ activity }: { activity: Activity }) {
     <section className="generic-weather-card">
       <button className="weather-detail-toggle generic-weather-toggle" onClick={() => setOpen((current) => !current)} type="button">
         <span className="generic-weather-icon" aria-hidden="true">{weather?.icon || "🌤️"}</span>
-        <span>Погода</span>
+        <span>{copy.title}</span>
         <strong className="weather-summary-lines">
-          {weather ? weatherSummaryLines(weather).map((line) => <span key={line}>{line}</span>) : status}
+          {weather ? weatherSummaryLines(weather).map((line) => <span key={line}>{line}</span>) : status === "loading" ? copy.loading : copy.unavailable}
         </strong>
       </button>
 
       {open && weatherHours.length > 0 ? (
         <div className="weather-detail-card generic-weather-details">
           <div className="weather-detail-head">
-            <span>Детали погоды</span>
-            <strong>{weather ? weatherSummaryLines(weather).join(" · ") : status}</strong>
+            <span>{copy.details}</span>
+            <strong>{weather ? weatherSummaryLines(weather).join(" · ") : null}</strong>
           </div>
           <div className="weather-bars">
             {weatherHours.map((hour) => (
@@ -147,11 +150,13 @@ export function ActivityChatPanel({ activity, openRequest = 0, showHelperAction 
   const [identityKey, setIdentityKey] = useState<string | null>(null);
   const [chatAvailabilityLoading, setChatAvailabilityLoading] = useState(true);
   const [creatingChat, setCreatingChat] = useState(false);
-  const [setupError, setSetupError] = useState<string | null>(null);
+  const [setupError, setSetupError] = useState(false);
   const [body, setBody] = useState("");
   const [loading, setLoading] = useState(false);
   const [sending, setSending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState(false);
+  const [sendFailed, setSendFailed] = useState(false);
+  const copy = eventPanelsCopy[useUiLanguage()].chat;
   const [confirmedCoach, setConfirmedCoach] = useState<ConfirmedCoachPresentation | null>(null);
   const panelRef = useRef<HTMLElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -165,7 +170,7 @@ export function ActivityChatPanel({ activity, openRequest = 0, showHelperAction 
 
   const reload = async () => {
     setLoading(true);
-    setError(null);
+    setError(false);
 
     try {
       const nextChat = await loadActivityChat(activity.id);
@@ -191,7 +196,7 @@ export function ActivityChatPanel({ activity, openRequest = 0, showHelperAction 
         }));
       }
     } catch {
-      setError("Чат доступен только участникам");
+      setError(true);
     } finally {
       setLoading(false);
     }
@@ -200,7 +205,7 @@ export function ActivityChatPanel({ activity, openRequest = 0, showHelperAction 
   useEffect(() => {
     let active = true;
     setChatAvailabilityLoading(true);
-    setSetupError(null);
+    setSetupError(false);
     void getCurrentChatIdentity()
       .then(async (identity) => {
         if (!active) return;
@@ -271,14 +276,14 @@ export function ActivityChatPanel({ activity, openRequest = 0, showHelperAction 
   const handleCreateChat = async () => {
     if (!isOrganizer || creatingChat || chat) return;
     setCreatingChat(true);
-    setSetupError(null);
+    setSetupError(false);
     try {
       await ensureActivityChat(activity.id);
       const nextChat = await loadActivityChat(activity.id);
       if (!nextChat) throw new Error("chat_not_created");
       setChat(nextChat);
     } catch {
-      setSetupError("Не удалось создать чат GO IRL");
+      setSetupError(true);
     } finally {
       setCreatingChat(false);
     }
@@ -288,14 +293,14 @@ export function ActivityChatPanel({ activity, openRequest = 0, showHelperAction 
     if (!body.trim()) return;
 
     setSending(true);
-    setError(null);
+    setSendFailed(false);
 
     try {
       await sendActivityChatMessage(activity.id, body);
       setBody("");
       await reload();
     } catch {
-      setError("Не удалось отправить сообщение");
+      setSendFailed(true);
     } finally {
       setSending(false);
     }
@@ -315,28 +320,28 @@ export function ActivityChatPanel({ activity, openRequest = 0, showHelperAction 
             <MessageCircle size={18} aria-hidden="true" />
           </span>
           <span>
-            <strong>Чат события</strong>
-            <small>Для участников. Закроется через 24 часа после события.</small>
+            <strong>{copy.title}</strong>
+            <small>{copy.hint}</small>
           </span>
         </button>
 
         {open ? (
           <div className="activity-chat-box">
-            {loading ? <div className="activity-chat-muted">Загрузка чата…</div> : null}
+            {loading && !messages.length ? <div className="activity-chat-muted">{copy.loading}</div> : null}
 
             {chat?.expiresAt ? (
               <div className="activity-chat-muted">
-                Чат закроется: {formatCloseTime(chat.expiresAt)}
+                {copy.closesAt(formatCloseTime(chat.expiresAt))}
               </div>
             ) : null}
 
             {expired ? (
-              <div className="activity-chat-muted">Чат закрыт. Сообщения больше недоступны.</div>
+              <div className="activity-chat-muted">{copy.closed}</div>
             ) : null}
 
-            {error ? <div className="activity-chat-error">{error}</div> : null}
+            {error ? <div className="activity-chat-error">{copy.membersOnly}</div> : null}
 
-            {!loading && !error ? (
+            {(!loading || messages.length > 0) && !error ? (
               <div className="activity-chat-messages">
                 {messages.length > 0 ? (
                   messages.map((message) => (
@@ -357,10 +362,12 @@ export function ActivityChatPanel({ activity, openRequest = 0, showHelperAction 
                     </article>
                   ))
                 ) : (
-                  <div className="activity-chat-muted">Сообщений пока нет. Напишите первым.</div>
+                  <div className="activity-chat-muted">{copy.empty}</div>
                 )}
               </div>
             ) : null}
+
+            {sendFailed ? <div className="activity-chat-error" role="alert">{copy.sendFailed}</div> : null}
 
             {!expired && !error ? (
               <div className="activity-chat-form">
@@ -368,14 +375,14 @@ export function ActivityChatPanel({ activity, openRequest = 0, showHelperAction 
                   ref={inputRef}
                   value={body}
                   onChange={(event) => setBody(event.target.value)}
-                  placeholder="Сообщение…"
+                  placeholder={copy.placeholder}
                   maxLength={1000}
                 />
                 <button
                   type="button"
                   onClick={handleSend}
                   disabled={sending || !body.trim()}
-                  aria-label="Отправить"
+                  aria-label={copy.send}
                 >
                   <Send size={18} aria-hidden="true" />
                 </button>
@@ -384,7 +391,7 @@ export function ActivityChatPanel({ activity, openRequest = 0, showHelperAction 
           </div>
         ) : null}
       </section> : null}
-      {!chat && isOrganizer && setupError ? <div className="activity-chat-error">{setupError}</div> : null}
+      {!chat && isOrganizer && setupError ? <div className="activity-chat-error">{copy.createFailed}</div> : null}
       <ExternalTelegramChatPanel
         activity={activity}
         activityChatExists={Boolean(chat)}

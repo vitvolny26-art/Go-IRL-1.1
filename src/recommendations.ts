@@ -1,3 +1,4 @@
+import { localDateKey } from "./visualDemoState";
 import { categories } from "./data";
 import { getCity } from "./config/cities";
 import { isActivityFinished, resolveEventInteractionState } from "./eventInteractionState";
@@ -70,7 +71,7 @@ export const actionableSurpriseActivities = (
   });
 };
 
-const dateKey = (date: Date) => date.toISOString().slice(0, 10);
+const dateKey = (date: Date) => localDateKey(date);
 
 const todayKey = (now = new Date()) => dateKey(now);
 
