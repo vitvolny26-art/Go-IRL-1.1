@@ -94,8 +94,10 @@ begin
   insert into public.event_reminders (user_key, activity_id, provider, lead_minutes, event_starts_at, scheduled_for, delivery_key)
   values ('user:smoke-1', v_activity, 'telegram', 180, now() - interval '1 hour', now() - interval '4 hours', 'smoke-past'),
     ('user:smoke-1', v_activity, 'telegram', 60, now() + interval '1 hour', now(), 'smoke-next');
-  if public.go_irl_cancel_stale_event_messages() <> 2
-    or exists (select 1 from public.event_notifications where (delivery_key = 'smoke-gone-old') <> (status = 'cancelled'))
+  if public.go_irl_cancel_stale_event_messages() <> 2 then
+    raise exception 'stale_message_count_wrong';
+  end if;
+  if exists (select 1 from public.event_notifications where (delivery_key = 'smoke-gone-old') <> (status = 'cancelled'))
     or exists (select 1 from public.event_reminders where (delivery_key = 'smoke-past') <> (status = 'cancelled')) then
     raise exception 'stale_messages_wrong';
   end if;
