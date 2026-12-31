@@ -77,4 +77,4 @@ begin
  where t.queue_key=p_queue_key and t.state_version=p_expected_version returning t.*;
 end $$;
 revoke all on function public.city_posters_queue_finish_prepare(text,integer,text,text,text,text,text,jsonb) from public,anon,authenticated;
-grant execute on function public.city_posters_queue_finish_prepare(text,integer,text,text,text,text,text,text,jsonb) to service_role;
+grant execute on function public.city_posters_queue_finish_prepare(text,integer,text,text,text,text,text,jsonb) to service_role;
