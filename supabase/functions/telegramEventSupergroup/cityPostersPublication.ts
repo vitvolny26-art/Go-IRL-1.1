@@ -2,6 +2,8 @@ import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.108.
 import { cinemaTelegramRoutesEnvironment, resolveCinemaTelegramRoute, resolveCityTelegramChatId, resolveCityTelegramPromotionsTopicId, resolveCityTelegramTopicId, resolveCityTelegramTopicIdForKind, resolveCityTelegramUsername, type CityTelegramPublicationKind } from "../../../api/_shared/telegram-city-publication-core.ts";
 import { parseCityPostersSportTeams, resolveCityPostersSportTeamRendererEmblem } from "../../../api/_shared/city-posters-sport-team-emblems.ts";
 import { appendTelegramPostShareButton } from "../../../api/_shared/telegram-event-card.ts";
+import { buildCinemaTelegramCaption, CINEMA_TELEGRAM_CAPTION_MAX, CINEMA_TELEGRAM_SYNOPSIS_MAX } from "../../../api/_shared/cinema-telegram-caption.ts";
+import { checkCinemaBotMembership } from "./cinemaRoutePreflight.ts";
 import { resolveTelegramUser, type TelegramCallbackUser } from "./activityJoinCallbackBase.ts";
 import { sendCommunicationVerificationRequests } from "./communicationVerification.ts";
 
@@ -62,6 +64,103 @@ const keyboard=(eventId:string,detailsUrl:string,language:UiLanguage,planned:boo
  {text:copy[language].details,url:detailsUrl},
  planned?{text:copy[language].remove,callback_data:`cpunplan:${eventId}`}:{text:copy[language].plan,callback_data:`cpplan:${eventId}`}
 ]]});
+/** Exact, caption-only repair of an existing overlong cinema photo post.
+ * See Telegram Bot API editMessageCaption: no media, send, delete or DB write.
+ * The caller must independently verify the old public post and current keyboard.
+ */
+export async function repairCinemaTelegramCaption({supabase,telegramApi,input,serviceRoleAuthorized,routeConfig,now=Date.now()}:{
+ supabase:SupabaseClient;telegramApi:TelegramApi;input:unknown;serviceRoleAuthorized:boolean;routeConfig?:string|null;now?:number;
+}):Promise<{status:number;body:Record<string,unknown>}>{
+ const reply=(status:number,body:Record<string,unknown>)=>({status,body});
+ const fail=(status:number,error:string)=>reply(status,{ok:false,error});
+ if(!serviceRoleAuthorized)return fail(403,"city_posters_service_role_required");
+ const record=(value:unknown):Record<string,unknown>=>value&&typeof value==="object"&&!Array.isArray(value)?value as Record<string,unknown>:{};
+ const args=record(input);
+ const {eventId,expectedChatId,expectedMessageId,expectedTopicId,expectedBotId,expectedPublicationUpdatedAt,language,expectedOldCaption,newCaption,mode}=args;
+ const allowed=new Set(["action","eventId","expectedChatId","expectedMessageId","expectedTopicId","expectedBotId","expectedPublicationUpdatedAt","language","expectedOldCaption","newCaption","mode"]);
+ const positive=(value:unknown):value is number=>typeof value==="number"&&Number.isSafeInteger(value)&&value>0;
+ const timestamp=(value:unknown)=>typeof value==="string"?Date.parse(value):NaN;
+ const blocks=(value:string)=>value.trim().split(/\r?\n\s*\r?\n/u).map(x=>x.replace(/\s+/gu," ").trim()).filter(Boolean);
+ const dateText=(value:string)=>value.replace(/\.$/u,"");
+ if(Object.keys(args).some(key=>!allowed.has(key))||(mode!=="observe"&&mode!=="edit")||
+    typeof eventId!=="string"||!new RegExp("^"+uuid+"$","i").test(eventId)||
+    typeof expectedChatId!=="number"||!Number.isSafeInteger(expectedChatId)||expectedChatId>=0||
+    !positive(expectedMessageId)||!positive(expectedTopicId)||!positive(expectedBotId)||
+    !Number.isFinite(timestamp(expectedPublicationUpdatedAt))||
+    typeof language!=="string"||!Object.hasOwn(copy,language)||
+    typeof expectedOldCaption!=="string"||expectedOldCaption.length<=CINEMA_TELEGRAM_CAPTION_MAX||expectedOldCaption.length>4096||
+    typeof newCaption!=="string"||newCaption.length>CINEMA_TELEGRAM_CAPTION_MAX||newCaption.trim()!==newCaption||
+    Array.from(newCaption).some(ch=>{const code=ch.charCodeAt(0);return code!==10&&(code<32||code===127)}))return fail(400,"cinema_caption_repair_invalid");
+ const oldBlocks=blocks(expectedOldCaption),newBlocks=blocks(newCaption);
+ if(oldBlocks.length<3||newBlocks.length!==3||newCaption!==newBlocks.join("\n\n")||
+    newBlocks[0]!==oldBlocks[0]||dateText(newBlocks[2])!==dateText(oldBlocks.at(-1)!)||
+    !/\d/u.test(newBlocks[2])||newBlocks[2].length>100||newBlocks[1].length>CINEMA_TELEGRAM_SYNOPSIS_MAX||
+    newBlocks[1].length===0)return fail(400,"cinema_caption_repair_scope_invalid");
+ const ui=language as UiLanguage;
+ const select="event_id,city_id,telegram_chat_id,telegram_message_id,language,updated_at,expires_at,deleted_at,delete_state,delete_attempts,mtproto_required,next_delete_at";
+ const readLedger=async()=>{
+  const result=await supabase.from("city_posters_telegram_publications").select(select).eq("event_id",eventId).maybeSingle();
+  if(result.error)throw new Error("ledger_unavailable");
+  return result.data;
+ };
+ const readEvent=async()=>{
+  const result=await supabase.from("city_posters_events").select("id,city_id,canonical_slug,status,vertical,subcategory,hero_media_url,metadata").eq("id",eventId).maybeSingle();
+  if(result.error)throw new Error("event_unavailable");
+  return result.data;
+ };
+ const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
+ let ledger:Awaited<ReturnType<typeof readLedger>>,event:Awaited<ReturnType<typeof readEvent>>;
+ let markup:{inline_keyboard:Array<Array<Record<string,unknown>>>};
+ try{
+  ledger=await readLedger();event=await readEvent();
+  if(!ledger||!event||event.id!==eventId||event.status!=="published"||event.vertical!=="cinema"||event.subcategory!=="movie"||
+     !event.hero_media_url||record(event.metadata).telegram_text!==expectedOldCaption||
+     ledger.event_id!==eventId||ledger.city_id!==event.city_id||Number(ledger.telegram_chat_id)!==expectedChatId||
+     Number(ledger.telegram_message_id)!==expectedMessageId||ledger.language!==language||ledger.deleted_at!==null||
+     ledger.delete_state!=="pending"||ledger.delete_attempts!==0||ledger.mtproto_required!==false||ledger.next_delete_at!==null||
+     timestamp(ledger.updated_at)!==timestamp(expectedPublicationUpdatedAt)||!(timestamp(ledger.expires_at)>now))
+   return fail(409,"cinema_caption_repair_target_changed");
+  const translation=await supabase.from("city_posters_event_translations").select("title").eq("event_id",eventId).eq("language",language).maybeSingle();
+  if(translation.error)throw new Error("translation_unavailable");
+  if(!translation.data||typeof translation.data.title!=="string"||translation.data.title.replace(/\s+/gu," ").trim()!==newBlocks[0])
+   return fail(409,"cinema_caption_repair_title_changed");
+  const route=resolveCinemaTelegramRoute(event.city_id,routeConfig);
+  const url=postUrl(event.city_id,expectedMessageId);
+  if(!route||route.chatId!==expectedChatId||route.topicId!==expectedTopicId||!url)
+   return fail(409,"cinema_caption_repair_destination_changed");
+  markup=appendTelegramPostShareButton(keyboard(eventId,detailsUrl(event.canonical_slug),ui,false),ui,url);
+  const member=await checkCinemaBotMembership(expectedChatId,async(method,params)=>{
+   const result=await telegramApi<unknown>(method,params);
+   if(method==="getMe"&&record(result).id!==expectedBotId)return{};
+   return result;
+  });
+  if(!member)return fail(409,"cinema_caption_repair_bot_mismatch");
+  if(!same(ledger,await readLedger())||!same(event,await readEvent()))
+   return fail(409,"cinema_caption_repair_target_changed");
+ }catch{return fail(502,"cinema_caption_repair_preflight_unavailable")}
+ if(mode==="observe")return reply(200,{ok:true,observed:true,eventId,messageId:expectedMessageId,chatId:expectedChatId,captionLength:newCaption.length,mutationAttempted:false});
+ try{
+  const edited=record(await telegramApi<unknown>("editMessageCaption",{
+   chat_id:expectedChatId,message_id:expectedMessageId,caption:newCaption,reply_markup:markup,
+  }));
+  const photo=Array.isArray(edited.photo)?edited.photo:[];
+  const photoIdentity=record(photo.at(-1));
+  // Compare only Telegram's canonical button fields; property order in a response is not evidence.
+  const comparableMarkup=(value:unknown)=>{const rows=record(value).inline_keyboard;return Array.isArray(rows)?rows.map(row=>Array.isArray(row)?row.map(button=>{const b=record(button);return [b.text,b.url??null,b.callback_data??null]}):null):null};
+  if(edited.message_id!==expectedMessageId||record(edited.chat).id!==expectedChatId||record(edited.from).id!==expectedBotId||
+     (edited.message_thread_id!==undefined&&edited.message_thread_id!==expectedTopicId)||edited.caption!==newCaption||
+     typeof photoIdentity.file_unique_id!=="string"||!photoIdentity.file_unique_id||
+     !same(comparableMarkup(edited.reply_markup),comparableMarkup(markup))||
+     !same(ledger,await readLedger())||!same(event,await readEvent()))
+   return reply(502,{ok:false,error:"cinema_caption_repair_readback_uncertain",mutationAttempted:true,automaticRetry:false});
+  return reply(200,{ok:true,editedInPlace:true,eventId,messageId:expectedMessageId,chatId:expectedChatId,
+   captionLength:newCaption.length,photoVerified:true,keyboardVerified:true,ledgerUnchanged:true,metadataUnchanged:true});
+ }catch(error){
+  if(isTelegramMessageNotModified(error))return reply(409,{ok:false,error:"cinema_caption_repair_already_matches_requires_independent_readback",mutationAttempted:true,automaticRetry:false});
+  return reply(502,{ok:false,error:"cinema_caption_repair_edit_uncertain",mutationAttempted:true,automaticRetry:false});
+ }
+}
+
 export async function publishCityPosterEvent({supabase,telegramApi,eventId,language="cs"}:{supabase:SupabaseClient;telegramApi:TelegramApi;eventId:string;language?:string}){
  const requestedUi=lang(language),isNocVedy2026=(canonicalSlug:string)=>canonicalSlug.startsWith("noc-vedy-2026-");
  const event=await loadEvent(supabase,eventId,requestedUi);if(!event||event.status!=="published"||!event.occurrence)return{published:false,skipped:"inactive"} as const;
@@ -108,7 +207,9 @@ export async function publishCityPosterEvent({supabase,telegramApi,eventId,langu
   event.venue?.address?`📌 ${event.venue.address}`:"",
   event.occurrence.occurrence_url?`Oficiální rozpis: ${event.occurrence.occurrence_url}`:"",
  ].filter(Boolean).join("\n\n"):"";
- const caption=sportCaption||telegramText||(isNocVedy2026(event.canonical_slug)
+ const caption=event.vertical==="cinema"&&event.subcategory==="movie"
+  ?buildCinemaTelegramCaption({title:event.title,description:event.description,dateRange,telegramText,language:ui})
+  :sportCaption||telegramText||(isNocVedy2026(event.canonical_slug)
   ?["🔬 Noc vědy — ночь науки для всей семьи","25 сентября можно заглянуть в лаборатории, попробовать эксперименты и показать детям науку вживую.","🎟 Вход бесплатно","👉 Подробнее — площадки, время и полная программа в вашем городе."].join("\n\n")
   :[event.title,event.description,dateRange].filter(Boolean).join("\n\n"));
  const reply_markup=keyboard(eventId,eventDetailsUrl,ui,false);
