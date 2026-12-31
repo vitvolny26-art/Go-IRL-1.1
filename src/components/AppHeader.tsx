@@ -13,6 +13,7 @@ import {
   type Translation,
   type UiLanguage,
 } from "../i18n";
+import { navigationCopy } from "../navigationCopy";
 import { requestLaunchSurface } from "../launchNavigation";
 import {
   getParticipantJoinNotifications,
@@ -39,6 +40,7 @@ type AppHeaderProps = {
   leadingControl?: ReactNode;
   variant?: "default" | "internal";
   onBrandClick: () => void;
+  brandHome?: boolean;
   onCityChange: (cityId: string) => void;
   onLanguageChange: (language: Language) => void;
 };
@@ -85,6 +87,7 @@ export function AppHeader({
   leadingControl,
   variant = "default",
   onBrandClick,
+  brandHome = true,
   onCityChange,
   onLanguageChange,
 }: AppHeaderProps) {
@@ -183,7 +186,7 @@ export function AppHeader({
 
   const handleBrandClick = () => {
     const normalizedPath = window.location.pathname.replace(/\/+$/, "");
-    if (normalizedPath) requestLaunchSurface();
+    if (normalizedPath && brandHome) requestLaunchSurface();
     onBrandClick();
   };
 
@@ -202,10 +205,10 @@ export function AppHeader({
         <div className={leadingControl ? "header-inner has-leading-control" : "header-inner"}>
           {leadingControl ? <div className="header-leading-control">{leadingControl}</div> : null}
           <button
-            className="header-brand"
+            className={brandHome ? "header-brand header-brand--home" : "header-brand"}
             onClick={handleBrandClick}
             type="button"
-            aria-label="GO IRL"
+            aria-label={brandHome ? `GO IRL · ${navigationCopy[uiLanguage].home}` : "GO IRL"}
             style={{
               width: 92,
               height: 84,
@@ -220,7 +223,7 @@ export function AppHeader({
             ) : (
               <img
                 src={`/branding/go-irl-logo.jpg?v=${encodeURIComponent(__GO_IRL_COMMIT__)}`}
-                alt="GO IRL"
+                alt=""
                 onError={() => setLogoFailed(true)}
                 style={{
                   display: "block",
@@ -232,6 +235,7 @@ export function AppHeader({
                 }}
               />
             )}
+            {brandHome ? <span className="header-brand-home-label">{navigationCopy[uiLanguage].home}</span> : null}
           </button>
 
           <div className="header-auth-slot" id="go-irl-header-auth-slot">

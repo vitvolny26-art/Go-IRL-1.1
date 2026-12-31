@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, CalendarDays, CircleUserRound, Compass, Film, Home, Landmark, Music, PartyPopper, Sparkles, Trophy } from "lucide-react";
 import { AppHeader } from "../components/AppHeader";
 import { cities, getCity } from "../config/cities";
 import { getTranslation } from "../i18n";
+import { navigationCopy } from "../navigationCopy";
+import { requestLaunchSurface } from "../launchNavigation";
 import { enterCanonicalProfile } from "../profile/profileEntry";
 import { useAppStore } from "../store";
 import { expandMiniApp, readyMiniApp, showBackButton } from "../telegram";
@@ -14,9 +16,7 @@ import { CityPostersPlanned } from "./CityPostersPlannedView";
 import { CityPostersEventCatalog } from "./events/CityPostersEventCatalog";
 import { loadCityPostersEventBySlug, loadCityPostersEvents, type CityPostersEventVertical } from "./events/cityPostersEventRepository";
 
-type CityPostersPrimaryView = "home" | "for-you" | "catalog" | "planned";
-type CityPostersCategoryView = "for-you" | "catalog" | "planned";
-type CityPostersCategory = "cinema" | "concerts" | "festivals" | "sport" | "culture" | "events";
+import { closeCityPostersDetail, openCityPostersDetail, readCityPostersView, type CityPostersPrimaryView, type CityPostersCategoryView, type CityPostersCategory } from "./cityPostersNavigation";
 
 type CityPostersCopy = {
   eyebrow: string;
@@ -91,9 +91,9 @@ export function CityPostersPage() {
   const selectedCityId = useAppStore((state) => state.selectedCityId);
   const setLanguage = useAppStore((state) => state.setLanguage);
   const setSelectedCity = useAppStore((state) => state.setSelectedCity);
-  const [primaryView, setPrimaryView] = useState<CityPostersPrimaryView>("home");
-  const [selectedCategory, setSelectedCategory] = useState<CityPostersCategory | null>(null);
-  const [categoryView, setCategoryView] = useState<CityPostersCategoryView>("catalog");
+  const [primaryView, setPrimaryView] = useState<CityPostersPrimaryView>(() => readCityPostersView(window.history.state).primaryView);
+  const [selectedCategory, setSelectedCategory] = useState<CityPostersCategory | null>(() => readCityPostersView(window.history.state).selectedCategory);
+  const [categoryView, setCategoryView] = useState<CityPostersCategoryView>(() => readCityPostersView(window.history.state).categoryView);
   const [categoryCounts, setCategoryCounts] = useState<Partial<Record<CityPostersCategory, number>>>({});
   const [focusedEventSlug, setFocusedEventSlug] = useState(() => new URLSearchParams(window.location.search).get("event")?.trim() || null);
   const [detailEventSlug, setDetailEventSlug] = useState(() => new URLSearchParams(window.location.search).get("detail")?.trim() || null);
@@ -107,17 +107,67 @@ export function CityPostersPage() {
     expandMiniApp();
   }, []);
 
-  useEffect(() => {
-    if (focusedMovie) return showBackButton(() => { setFocusedMovie(null); window.history.replaceState(null, "", "/city-posters"); });
+  const openEventDetail = (slug: string) => {
+    openCityPostersDetail(window.history, window.location.href, slug, { primaryView, selectedCategory, categoryView });
+    setFocusedEventSlug(null);
+    setDetailEventSlug(slug);
+  };
+
+  const resolveDetailCategory = useCallback((vertical: CityPostersEventVertical) => {
+    setSelectedCategory((current) => current ?? categoryForVertical(vertical));
+  }, []);
+
+  const handleBack = useCallback(() => {
     if (detailEventSlug) {
-      return showBackButton(() => {
-        setDetailEventSlug(null);
-        window.history.replaceState(null, "", "/city-posters");
-      });
+      if (closeCityPostersDetail(window.history, window.location.href, { primaryView, selectedCategory, categoryView }) === "replaced") setDetailEventSlug(null);
+      return;
     }
-    if (!selectedCategory) return undefined;
-    return showBackButton(() => setSelectedCategory(null));
-  }, [detailEventSlug, focusedMovie, selectedCategory]);
+    if (focusedMovie) {
+      setFocusedMovie(null);
+      window.history.replaceState(null, "", "/city-posters");
+      setSelectedCategory("cinema");
+      return;
+    }
+    if (selectedCategory) {
+      setSelectedCategory(null);
+      setFocusedEventSlug(null);
+      return;
+    }
+    if (primaryView !== "home") {
+      setPrimaryView("home");
+      return;
+    }
+    requestLaunchSurface();
+    window.location.assign("/");
+  }, [categoryView, detailEventSlug, focusedMovie, primaryView, selectedCategory]);
+
+  useEffect(() => showBackButton(handleBack), [handleBack]);
+
+  // Preserve the city subcategory/tab across a full-document Home/Back round trip.
+  useEffect(() => {
+    if (detailEventSlug || focusedMovie) return;
+    window.history.replaceState({
+      ...window.history.state,
+      goIrlCityPosters: { primaryView, selectedCategory, categoryView },
+      goIrlCityPostersDetailFromList: false,
+    }, "", window.location.href);
+  }, [categoryView, detailEventSlug, focusedMovie, primaryView, selectedCategory]);
+
+
+  useEffect(() => {
+    const syncHistory = () => {
+      const params = new URLSearchParams(window.location.search);
+      const view = readCityPostersView(window.history.state);
+      setPrimaryView(view.primaryView);
+      setSelectedCategory(view.selectedCategory);
+      setCategoryView(view.categoryView);
+      setDetailEventSlug(params.get("detail")?.trim() || null);
+      setFocusedEventSlug(params.get("event")?.trim() || null);
+      setFocusedMovie(cinemaSocialMovieTarget(window.location.search, cities.map((city) => city.id)));
+    };
+    window.addEventListener("popstate", syncHistory);
+    return () => window.removeEventListener("popstate", syncHistory);
+  }, []);
 
   useEffect(() => { if (focusedMovie) setSelectedCity(focusedMovie.cityId); }, [focusedMovie, setSelectedCity]);
 
@@ -232,11 +282,11 @@ export function CityPostersPage() {
       ? <CinemaPostersCatalog cityId={selectedCityId} language={language} variant={categoryView} />
       : categoryView === "for-you"
         ? category === "sport" || category === "festivals" || category === "concerts" || category === "culture" || category === "events"
-          ? <CityPostersEventCatalog cityId={selectedCityId} category={category} language={language} timeFilter="upcoming" variant="for-you" focusedSlug={focusedEventSlug} />
+          ? <CityPostersEventCatalog cityId={selectedCityId} category={category} language={language} timeFilter="upcoming" variant="for-you" focusedSlug={focusedEventSlug} onOpenDetail={openEventDetail} />
           : placeholder(<Sparkles />, t.emptyForYou)
         : categoryView === "planned"
           ? placeholder(<CalendarDays />, t.emptyPlanned)
-          : <CityPostersEventCatalog cityId={selectedCityId} category={category} language={language} timeFilter="upcoming" variant="catalog" />;
+          : <CityPostersEventCatalog cityId={selectedCityId} category={category} language={language} timeFilter="upcoming" variant="catalog" onOpenDetail={openEventDetail} />;
 
     return (
       <section className="page-section city-posters-page">
@@ -301,7 +351,7 @@ export function CityPostersPage() {
   };
 
   const focusedEvent = detailEventSlug
-    ? <section className="page-section city-posters-page"><CityPostersEventCatalog cityId={selectedCityId} language={language} eventSlug={detailEventSlug} onResolvedCity={setSelectedCity} /></section>
+    ? <section className="page-section city-posters-page"><CityPostersEventCatalog cityId={selectedCityId} language={language} eventSlug={detailEventSlug} onResolvedCity={setSelectedCity} onResolvedCategory={resolveDetailCategory} onCloseDetail={handleBack} /></section>
     : null;
 
   return (
@@ -314,10 +364,10 @@ export function CityPostersPage() {
         leadingControl={(
           <button
             className="header-icon-button city-posters-header-back"
-            onClick={() => window.location.assign("/")}
+            onClick={handleBack}
             type="button"
-            aria-label="Back"
-            title="Back"
+            aria-label={navigationCopy[language].back}
+            title={navigationCopy[language].back}
           >
             <ArrowLeft />
           </button>

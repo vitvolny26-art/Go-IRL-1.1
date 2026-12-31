@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type MouseEvent } from "react";
 import { CalendarPlus, ChevronRight } from "lucide-react";
 import { getCity } from "../config/cities";
 import { CardShareAction } from "../components/CardShareAction";
@@ -6,6 +6,7 @@ import { planCityPostersEventBySlug } from "../city-posters/cityPostersPlanned";
 import { sharePreparedTelegramCityPostersEvent } from "../telegramPreparedShare";
 import { getTelegramWebApp, notifyTelegram } from "../telegram";
 import type { Language } from "../types";
+import { closeOfferDetail, openOfferDetail } from "./offerNavigation";
 import { buildOfferDetailsHref, formatOfferDates, formatOfferPrice, safeOfferSource } from "./offerDisplay";
 
 export type PublicOffer = {
@@ -42,10 +43,16 @@ const plan = (offer: PublicOffer) =>
 export function OfferPreviewCard({ offer, language }: { offer: PublicOffer; language: Language }) {
   const t = copy[language];
   const href = buildOfferDetailsHref(offer);
+  const open = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || window.location.pathname.replace(/\/+$/, "") !== "/offers") return;
+    event.preventDefault();
+    openOfferDetail(window.history, href);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  };
   return (
     <article className="offer-promo-card offer-promo-card--catalog" data-offer-id={offer.canonicalSlug}>
       {offer.coverUrl && (
-        <a className="offer-promo-media" href={href} aria-label={offer.title}>
+        <a className="offer-promo-media" href={href} onClick={open} aria-label={offer.title}>
           <img src={offer.coverUrl} alt="" loading="lazy" decoding="async" />
         </a>
       )}
@@ -55,7 +62,7 @@ export function OfferPreviewCard({ offer, language }: { offer: PublicOffer; lang
           label={t.share} onTelegramShare={() => sharePreparedTelegramCityPostersEvent(offer.canonicalSlug, language)} />
       </div>
       <div className="offer-promo-preview-actions">
-        <a className="offer-promo-cta" href={href} aria-label={t.details + ": " + offer.title}><span>{t.details}</span><ChevronRight /></a>
+        <a className="offer-promo-cta" href={href} onClick={open} aria-label={t.details + ": " + offer.title}><span>{t.details}</span><ChevronRight /></a>
       </div>
     </article>
   );
@@ -71,7 +78,13 @@ export function OfferDetails({ offer, language }: { offer: PublicOffer; language
   const source = safeOfferSource(offer.officialUrl);
   return (
     <article className="offer-detail-page" data-offer-detail={offer.canonicalSlug}>
-      <a className="offer-detail-back" href={"/offers?" + new URLSearchParams({ city: offer.cityId })}>‹ {t.back}</a>
+      <a className="offer-detail-back" href={"/offers?" + new URLSearchParams({ city: offer.cityId })} onClick={(event) => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        const result = closeOfferDetail(window.history, window.location.href);
+        if (!result) return;
+        event.preventDefault();
+        if (result === "replaced") window.dispatchEvent(new PopStateEvent("popstate"));
+      }}>‹ {t.back}</a>
       {image && <div className="offer-detail-media"><img src={image} alt="" onError={() => { if (portrait) setFailedPortrait(image); }} /></div>}
       <h1>{offer.title}</h1>
       <div className="offer-promo-meta">

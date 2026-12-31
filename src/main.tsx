@@ -400,14 +400,6 @@ runStartupEnhancement("card-participants-dropdown", enableCardParticipantsDropdo
 runStartupEnhancement("sport-event-card-policy", enableSportEventCardPolicy);
 runStartupEnhancement("unified-event-primary-controls", enableUnifiedEventPrimaryControls);
 
-if (import.meta.env.PROD && "serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    void navigator.serviceWorker
-      .register("/service-worker.js", { updateViaCache: "none" })
-      .then((registration) => registration.update())
-      .catch(() => undefined);
-  });
-}
 
 const adminSurface = adminRoute === "login"
   ? <AdminLoginPage />
@@ -461,6 +453,7 @@ function MainSurface() {
   }, []);
 
   const openApp = (path: "/activities" | "/services") => {
+    if (navigator.onLine === false) { window.location.assign(path); return; }
     window.history.pushState(null, "", path);
     previousPath.current = normalizeAppPath(path);
     useAppStore.setState({ view: defaultDomainEntryView(path) ?? "home", selectedCategory: null });

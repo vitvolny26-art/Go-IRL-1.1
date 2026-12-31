@@ -11,7 +11,8 @@ import { spawn } from "node:child_process";
 import { rm } from "node:fs/promises";
 
 const distDir = join(process.cwd(), "dist");
-const sourceMain = join(process.cwd(), "src", "main.tsx");
+const sourceEntry = join(process.cwd(), "src", "app-entry.ts");
+const sourceRegistration = join(process.cwd(), "src", "pwaRegistration.ts");
 const chromiumPath = process.env.CHROMIUM_PATH || "/home/goirl-runner/.cache/goirl-web002-chromium/bin/chromium";
 const mime = new Map([
   [".html", "text/html; charset=utf-8"], [".js", "text/javascript; charset=utf-8"], [".css", "text/css; charset=utf-8"],
@@ -50,9 +51,10 @@ async function startServer() {
   return { server, port: server.address().port };
 }
 
-async function launchChromium() {
+async function launchChromium(existingProfile) {
   assert(await exists(chromiumPath), `Chromium executable missing: ${chromiumPath}`);
-  const profile = await mkdtemp(join(tmpdir(), "goirl-web002-a2-"));
+  const profile = existingProfile || await mkdtemp(join(tmpdir(), "goirl-web002-a2-"));
+  if (existingProfile) await rm(join(profile, "DevToolsActivePort"), { force: true });
   const chrome = spawn(chromiumPath, [
     "--headless=new", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage",
     "--no-first-run", "--no-default-browser-check", "--remote-debugging-address=127.0.0.1", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank",
@@ -94,6 +96,8 @@ async function newPage(cdpPort, url) {
     ws.send(JSON.stringify({ id: callId, method, params }));
   });
   await call("Page.enable"); await call("Runtime.enable"); await call("Network.enable"); await call("ServiceWorker.enable");
+  // The smoke is local: never contact external production or provider hosts.
+  await call("Network.setBlockedURLs", { urls: ["https://*"] });
   return { ws, call };
 }
 
@@ -119,6 +123,7 @@ async function navigate(call, url) {
 async function shellSmoke(call, origin, width, height, mobile) {
   await call("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile });
   await navigate(call, `${origin}/`);
+  await waitFor(call, "document.querySelector('#root')?.innerHTML?.length > 0", "shell render");
   const state = await evaluate(call, `(() => ({ text: document.body?.innerText?.trim() || '', scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth }))()`);
   assert(state.text.length > 20, `${mobile ? "mobile" : "desktop"} shell is unexpectedly empty`);
   assert(state.scrollWidth <= state.innerWidth + 2, `${mobile ? "mobile" : "desktop"} shell horizontal overflow: ${state.scrollWidth} > ${state.innerWidth}`);
@@ -130,7 +135,7 @@ let serverClosed = false;
 let browser;
 try {
   browser = await launchChromium();
-  const page = await newPage(browser.cdpPort, `${origin}/`);
+  const page = await newPage(browser.cdpPort, "about:blank");
   try {
     await navigate(page.call, `${origin}/`);
     const manifest = await evaluate(page.call, `fetch('/manifest.webmanifest').then(r => { if (!r.ok) throw new Error('manifest '+r.status); return r.json(); })`, true);
@@ -142,8 +147,12 @@ try {
     assert(sizes.has("192x192") && sizes.has("512x512"), "manifest icons 192x192/512x512 missing");
     console.log("manifest=green");
 
-    const mainSource = await readFile(sourceMain, "utf8");
-    assert(mainSource.includes('register("/service-worker.js", { updateViaCache: "none" })'), "fresh production service-worker registration contract missing from src/main.tsx");
+    const registrationSource = await readFile(sourceRegistration, "utf8");
+    assert(registrationSource.includes('register("/service-worker.js", { updateViaCache: "none" })'), "fresh production service-worker registration contract missing");
+    for (const entry of [sourceEntry]) {
+      const source = await readFile(entry, "utf8");
+      assert(source.includes("if (import.meta.env.PROD) registerPwaServiceWorker();"), `production service-worker startup missing in ${entry}`);
+    }
     console.log("service_worker_registration_contract=green");
     const cacheProbe = await evaluate(page.call, `(async()=>{
       const urls=['/','/activities','/services','/beauty','/offline.html'];
@@ -166,7 +175,7 @@ try {
       if (message.method?.startsWith("ServiceWorker.")) swEvents.push(message);
     };
     page.ws.addEventListener("message", onSwEvent);
-    await evaluate(page.call, `navigator.serviceWorker.register('/service-worker.js').then(r => ({scope:r.scope}))`, true);
+    // Do not register manually: this must prove the application boot did it.
     let swLifecycle;
     for (let i = 0; i < 120; i += 1) {
       swLifecycle = await evaluate(page.call, `(async()=>{ const r=await navigator.serviceWorker.getRegistration(); return r ? {installing:r.installing?.state||null,waiting:r.waiting?.state||null,active:r.active?.state||null} : null; })()`, true);
@@ -178,7 +187,7 @@ try {
     if (swLifecycle?.active !== "activated") {
       console.error(`service_worker_lifecycle=${JSON.stringify(swLifecycle)}`);
       console.error(`service_worker_events=${JSON.stringify(swEvents.slice(-20))}`);
-      throw new Error("service worker did not activate");
+      throw new Error("automatically registered service worker did not activate");
     }
     if (!(await evaluate(page.call, "!!navigator.serviceWorker.controller"))) {
       await page.call("Page.reload", { ignoreCache: true });
@@ -187,7 +196,28 @@ try {
     await waitFor(page.call, "!!navigator.serviceWorker.controller", "service worker control", 80);
     const swState = await evaluate(page.call, `(async()=>{ const r=await navigator.serviceWorker.getRegistration(); return {scope:r?.scope, active:r?.active?.state, controlled:!!navigator.serviceWorker.controller}; })()`, true);
     assert(swState.controlled && swState.active === "activated", `service worker not active/controlling: ${JSON.stringify(swState)}`);
-    console.log("service_worker_control=green");
+    console.log("service_worker_auto_control=green");
+    await waitFor(page.call, "document.querySelector('[data-pwa-readiness]')?.getAttribute('data-pwa-readiness') === 'ready'", "offline status verified on launcher", 120);
+    console.log("offline_readiness=green");
+
+    // City Posters has an independent lazy entry. A clean origin prevents the
+    // worker from the main entry from masking a broken registration here.
+    const { server: cityServer, port: cityPort } = await startServer();
+    const cityOrigin = `http://127.0.0.1:${cityPort}`;
+    try {
+      const cityPage = await newPage(browser.cdpPort, "about:blank");
+      try {
+        await navigate(cityPage.call, `${cityOrigin}/city-posters`);
+        await waitFor(cityPage.call, "document.querySelector('#root')?.innerHTML?.length > 0", "City Posters render");
+        await waitFor(cityPage.call, "(async()=>{ const r=await navigator.serviceWorker.getRegistration(); return r?.active?.state === 'activated' && !!navigator.serviceWorker.controller; })()", "automatic City Posters service worker control", 120);
+        console.log("city_posters_service_worker_auto_control=green");
+      } finally {
+        cityPage.ws.close();
+      }
+    } finally {
+      cityServer.close();
+      cityServer.closeAllConnections();
+    }
 
     for (const route of ["/activities", "/services"]) {
       const routeLiteral = JSON.stringify(route);
@@ -211,9 +241,31 @@ try {
     serverClosed = true;
     const offlineUrl = `${origin}/web002-offline-${Date.now()}`;
     await page.call("Page.navigate", { url: offlineUrl });
-    await waitFor(page.call, `document.body?.innerText?.includes('Нет соединения') === true`, "offline fallback", 100);
-    assert((await evaluate(page.call, "document.title")).includes("нет соединения"), "offline fallback title mismatch");
+    await waitFor(page.call, "document.querySelector('#notice')?.textContent?.length > 0 && document.querySelectorAll('.tile').length === 4", "offline viewer", 100);
+    assert((await evaluate(page.call, "document.title")).includes("GO IRL"), "offline viewer title mismatch");
+    await evaluate(page.call, "document.querySelectorAll('.tile')[1].click()");
+    await waitFor(page.call, "!document.querySelector('.tile') && !document.querySelector('#back').hidden", "offline section", 100);
+    await evaluate(page.call, "document.querySelector('#back').click()");
+    await waitFor(page.call, "document.querySelectorAll('.tile').length === 4", "offline back", 100);
     console.log("offline_fallback=green");
+    // A cold PWA launch must work after every browser process exits, not just
+    // while the first controlled page remains in memory.
+    const persistedProfile = browser.profile;
+    const exited = new Promise((resolve) => browser.chrome.once("exit", resolve));
+    page.ws.close();
+    browser.chrome.kill("SIGTERM");
+    await Promise.race([exited, sleep(5000)]);
+    assert(browser.chrome.exitCode !== null || browser.chrome.signalCode !== null, "Chromium did not close for cold-start test");
+    browser = await launchChromium(persistedProfile);
+    const coldPage = await newPage(browser.cdpPort, "about:blank");
+    try {
+      await coldPage.call("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+      await coldPage.call("Page.navigate", { url: origin + "/" });
+      await waitFor(coldPage.call, "document.querySelector('#notice')?.textContent?.length > 0 && document.querySelectorAll('.tile').length === 4", "cold offline PWA launcher", 120);
+      await evaluate(coldPage.call, "document.querySelectorAll('.tile')[1].click()");
+      await waitFor(coldPage.call, "!document.querySelector('.tile') && !document.querySelector('#back').hidden", "cold offline section", 100);
+      console.log("offline_cold_start=green");
+    } finally { coldPage.ws.close(); }
     console.log("GO_IRL_WEB002_A2_BROWSER_PWA_GREEN");
   } finally {
     page.ws.close();
