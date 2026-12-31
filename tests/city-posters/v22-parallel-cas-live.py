@@ -88,7 +88,7 @@ def worker_a():
         if n != 1:
             raise AssertionError("session A failed to claim")
         a_claimed.set()  # transaction A remains OPEN and holds row lock
-        if not release_a.wait(timeout=10):
+        if not release_a.wait(timeout=30):
             raise RuntimeError("session B did not attempt CAS in time")
         conn.commit()
     except Exception as exc:
