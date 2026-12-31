@@ -5,6 +5,7 @@ import { assertPreviewExternalActionAllowed } from "../_shared/preview-external-
 import { createVercelHandler } from "../_shared/vercel-handler.js";
 import { isReminderWorkerAuthorized } from "../_shared/worker-authorization.js";
 import { runGroupEventReminders } from "../_shared/group-event-reminders.js";
+import { ensureBotStartDescription } from "../_shared/bot-start-description.js";
 import { handleCityPostersMaintenance } from "../_shared/city-posters-maintenance.js";
 import { SupabaseReminderRepository } from "../../src/reminders/supabase-repository.js";
 import {
@@ -466,6 +467,11 @@ export async function handleReminderRun(request: Request) {
     } catch {
       groupReminders = { error: "group_reminders_failed" };
       console.warn("group_reminders_failed");
+    }
+    try {
+      await ensureBotStartDescription(serviceClient, requireEnv("SUPABASE_URL"), requireEnv("SUPABASE_SERVICE_ROLE_KEY"));
+    } catch (error) {
+      console.warn("bot_start_description_failed", { code: error instanceof Error ? error.message.slice(0, 60) : "unknown" });
     }
     if (!stages.reminders.ok || !stages.notifications.ok) {
       throw new Error(
