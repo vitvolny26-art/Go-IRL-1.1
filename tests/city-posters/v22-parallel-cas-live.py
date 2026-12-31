@@ -12,7 +12,6 @@ import sys
 import threading
 import time
 import uuid
-from urllib.parse import urlparse
 
 try:
     import psycopg2
@@ -42,7 +41,6 @@ ready = threading.Event()
 a_claimed = threading.Event()
 b_attempting = threading.Event()
 release_a = threading.Event()
-a_done = threading.Event()
 results = {}
 lock = threading.Lock()
 
@@ -87,13 +85,11 @@ def worker_a():
         if not release_a.wait(timeout=10):
             raise RuntimeError("session B did not attempt CAS in time")
         conn.commit()
-        a_done.set()
     except Exception as exc:
         errors.put(("A", type(exc).__name__, str(exc)))
         if conn:
             conn.rollback()
         a_claimed.set()
-        a_done.set()
     finally:
         if conn:
             conn.close()
@@ -149,9 +145,22 @@ def main():
             raise RuntimeError("session B did not start")
         if not a_claimed.is_set() or not errors.empty():
             raise RuntimeError("session A failed before B attempt")
-        # B's query has started while A's transaction is still open.
-        # Hold the lock briefly, then commit A to unblock B.
-        time.sleep(0.75)
+        # Prove real lock contention via PostgreSQL, not just thread events.
+        deadline = time.monotonic() + 8
+        observed_block = False
+        while time.monotonic() < deadline:
+            if not errors.empty():
+                raise RuntimeError("worker failed before lock observation")
+            with admin.cursor() as cur:
+                cur.execute("SELECT pg_blocking_pids(%s)", (results["pid_b"],))
+                blockers = cur.fetchone()[0]
+            admin.rollback()
+            if results["pid_a"] in blockers:
+                observed_block = True
+                break
+            time.sleep(0.05)
+        if not observed_block:
+            raise AssertionError("PostgreSQL row-lock contention not observed")
         release_a.set()
         ta.join(timeout=15)
         tb.join(timeout=15)
@@ -174,25 +183,32 @@ def main():
         admin.rollback()
         if state != (2, "q1r1", "q2r2"):
             raise AssertionError("post-CAS invariants failed")
-        print(json.dumps({
+        output = {
             "status": "PASS", "test": "real_parallel_cas",
             "pid_a": results["pid_a"], "pid_b": results["pid_b"],
             "claim_a": 1, "claim_b": 0, "state_version": state[0],
             "snapshot_revision": state[1], "claim_id": state[2],
-            "fixture_key": key, "production_touched": False,
-        }, sort_keys=True))
+            "fixture_key": key, "server_block_observed": True,
+        }
     finally:
         release_a.set()
+        for thread in (locals().get('ta'), locals().get('tb')):
+            if thread is not None:
+                thread.join(timeout=15)
         if admin:
             try:
                 admin.rollback()
                 if created:
+                    if any(t is not None and t.is_alive() for t in (locals().get('ta'), locals().get('tb'))):
+                        raise RuntimeError('workers still active; fixture retained for inspection')
                     with admin.cursor() as cur:
                         cur.execute("DELETE FROM public.city_posters_queue WHERE queue_key=%s", (key,))
                         if cur.rowcount != 1:
                             raise RuntimeError("fixture cleanup did not delete exactly one row")
                     admin.commit()
                     print("CLEANUP PASS: exactly one TEST fixture deleted")
+                    if "output" in locals():
+                        print(json.dumps(output, sort_keys=True))
             finally:
                 admin.close()
 
@@ -201,5 +217,5 @@ if __name__ == "__main__":
     try:
         main()
     except Exception as exc:
-        print("FAIL: " + type(exc).__name__ + ": " + str(exc), file=sys.stderr)
+        print("FAIL: " + type(exc).__name__ + " (details withheld)", file=sys.stderr)
         sys.exit(1)
