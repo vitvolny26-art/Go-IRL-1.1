@@ -73,8 +73,7 @@ def worker_a():
         conn, pid = connect()
         with lock:
             results["pid_a"] = pid
-        ready.wait(timeout=8)
-        if not ready.is_set():
+        if not ready.wait(timeout=8):
             raise RuntimeError("session coordination timeout")
         n = claim(conn, "q2r2")
         with lock:
@@ -88,11 +87,17 @@ def worker_a():
     except Exception as exc:
         errors.put(("A", type(exc).__name__, str(exc)))
         if conn:
-            conn.rollback()
+            try:
+                conn.rollback()
+            except psycopg2.Error:
+                pass
         a_claimed.set()
     finally:
         if conn:
-            conn.close()
+            try:
+                conn.close()
+            except psycopg2.Error:
+                pass
 
 
 def worker_b():
@@ -101,7 +106,8 @@ def worker_b():
         conn, pid = connect()
         with lock:
             results["pid_b"] = pid
-        ready.wait(timeout=8)
+        if not ready.wait(timeout=8):
+            raise RuntimeError("session coordination timeout")
         if not a_claimed.wait(timeout=8):
             raise RuntimeError("session A did not claim")
         if not errors.empty():
@@ -115,7 +121,10 @@ def worker_b():
     except Exception as exc:
         errors.put(("B", type(exc).__name__, str(exc)))
         if conn:
-            conn.rollback()
+            try:
+                conn.rollback()
+            except psycopg2.Error:
+                pass
         b_attempting.set()
     finally:
         if conn:
@@ -151,6 +160,8 @@ def main():
         while time.monotonic() < deadline:
             if not errors.empty():
                 raise RuntimeError("worker failed before lock observation")
+            if "pid_a" not in results or "pid_b" not in results:
+                raise RuntimeError("missing backend PID")
             with admin.cursor() as cur:
                 cur.execute("SELECT pg_blocking_pids(%s)", (results["pid_b"],))
                 blockers = cur.fetchone()[0]
@@ -206,7 +217,10 @@ def main():
             except psycopg2.Error:
                 pass
             finally:
-                admin.close()
+                try:
+                    admin.close()
+                except psycopg2.Error:
+                    pass
         if created:
             if active:
                 raise RuntimeError("workers still active; fixture retained for manual cleanup")
@@ -226,11 +240,17 @@ def main():
                     print(json.dumps(output, sort_keys=True))
             except Exception:
                 if cleanup and not cleanup.closed:
-                    cleanup.rollback()
+                    try:
+                        cleanup.rollback()
+                    except psycopg2.Error:
+                        pass
                 raise
             finally:
                 if cleanup:
-                    cleanup.close()
+                    try:
+                        cleanup.close()
+                    except psycopg2.Error:
+                        pass
 
 
 if __name__ == "__main__":
