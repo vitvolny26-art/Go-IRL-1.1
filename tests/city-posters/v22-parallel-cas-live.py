@@ -126,7 +126,7 @@ def main():
     admin = None
     created = False
     try:
-        admin, admin_pid = connect()
+        admin, _admin_pid = connect()
         with admin.cursor() as cur:
             cur.execute(
                 """INSERT INTO public.city_posters_queue
@@ -136,8 +136,8 @@ def main():
             )
         admin.commit()
         created = True
-        ta = threading.Thread(target=worker_a, daemon=True)
-        tb = threading.Thread(target=worker_b, daemon=True)
+        ta = threading.Thread(target=worker_a, daemon=False)
+        tb = threading.Thread(target=worker_b, daemon=False)
         ta.start()
         tb.start()
         ready.set()
@@ -155,6 +155,8 @@ def main():
                 cur.execute("SELECT pg_blocking_pids(%s)", (results["pid_b"],))
                 blockers = cur.fetchone()[0]
             admin.rollback()
+            if results.get("pid_a") == results.get("pid_b"):
+                raise AssertionError("PostgreSQL sessions share a backend PID")
             if results["pid_a"] in blockers:
                 observed_block = True
                 break
@@ -192,25 +194,43 @@ def main():
         }
     finally:
         release_a.set()
-        for thread in (locals().get('ta'), locals().get('tb')):
+        for thread in (locals().get("ta"), locals().get("tb")):
             if thread is not None:
                 thread.join(timeout=15)
+        active = any(t is not None and t.is_alive()
+                     for t in (locals().get("ta"), locals().get("tb")))
         if admin:
             try:
-                admin.rollback()
-                if created:
-                    if any(t is not None and t.is_alive() for t in (locals().get('ta'), locals().get('tb'))):
-                        raise RuntimeError('workers still active; fixture retained for inspection')
-                    with admin.cursor() as cur:
-                        cur.execute("DELETE FROM public.city_posters_queue WHERE queue_key=%s", (key,))
-                        if cur.rowcount != 1:
-                            raise RuntimeError("fixture cleanup did not delete exactly one row")
-                    admin.commit()
-                    print("CLEANUP PASS: exactly one TEST fixture deleted")
-                    if "output" in locals():
-                        print(json.dumps(output, sort_keys=True))
+                if not admin.closed:
+                    admin.rollback()
+            except psycopg2.Error:
+                pass
             finally:
                 admin.close()
+        if created:
+            if active:
+                raise RuntimeError("workers still active; fixture retained for manual cleanup")
+            # Fresh connection: cleanup works even if observer/admin connection failed.
+            cleanup = None
+            try:
+                cleanup, _ = connect()
+                with cleanup.cursor() as cur:
+                    cur.execute("SET LOCAL lock_timeout = '3000ms'")
+                    cur.execute("DELETE FROM public.city_posters_queue WHERE queue_key=%s", (key,))
+                    deleted = cur.rowcount
+                if deleted != 1:
+                    raise RuntimeError("fixture cleanup did not delete exactly one row")
+                cleanup.commit()
+                print("CLEANUP PASS: exactly one TEST fixture deleted")
+                if "output" in locals():
+                    print(json.dumps(output, sort_keys=True))
+            except Exception:
+                if cleanup and not cleanup.closed:
+                    cleanup.rollback()
+                raise
+            finally:
+                if cleanup:
+                    cleanup.close()
 
 
 if __name__ == "__main__":
