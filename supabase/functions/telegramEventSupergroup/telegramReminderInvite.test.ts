@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { handleActivityJoinCallback } from "./activityJoinCallbackBase";
+import { botDescriptions, reminderInviteCopy, setBotDescriptions } from "./telegramReminderInvite";
 import { handleReminderStart, handleReminderStopCallback, parseReminderStart } from "./telegramReminderStart";
 
 type Button = { text: string; url?: string; callback_data?: string };
@@ -96,6 +97,25 @@ describe("reminder invitation after joining in a group", () => {
     expect(reply?.method).toBe("editEphemeralMessageText");
     expect(reply?.body.text).toContain("Вы больше не участвуете");
     expect(rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe("hints about the Start button", () => {
+  it("explains Start in the group and in the empty bot chat, in every language", () => {
+    for (const text of Object.values(reminderInviteCopy)) expect(text.ask).toMatch(/👉 .*(Старт|Start)/);
+    for (const text of Object.values(botDescriptions)) {
+      expect(text).toMatch(/Старт|Start/);
+      expect(text.length).toBeLessThanOrEqual(512);
+    }
+  });
+
+  it("returns the previous descriptions and changes nothing in a dry run", async () => {
+    const send = vi.fn(async (method: string) => method === "getMyDescription" ? { description: "old" } : true);
+    expect(await setBotDescriptions(send as never, true)).toMatchObject({ updated: false, previous: { default: "old", ru: "old" } });
+    expect(send).not.toHaveBeenCalledWith("setMyDescription", expect.anything());
+    await setBotDescriptions(send as never);
+    expect(send).toHaveBeenCalledWith("setMyDescription", { language_code: "", description: botDescriptions.ru });
+    expect(send.mock.calls.filter(([method]) => method === "setMyDescription")).toHaveLength(7);
   });
 });
 

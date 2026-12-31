@@ -28,6 +28,7 @@ Invite people who join from a city group to allow reminders, and remind them in 
 - After a join in a group the private answer offers a reminder. The button opens the bot, and Start is the permission.
 - Three hours before the start, people without permission get a group message visible only to them. Each is sent at most once.
 - After three invitations only a small bell button stays. "Don't remind me" turns reminders off; news about cancelled or moved events stays on.
+- The invitation says that the bot will open and Start must be pressed once. The service action `set_bot_descriptions` puts the same hint into the empty bot chat and returns the previous texts (`dry_run` only reads them).
 - Table `telegram_reminder_settings` holds the audience: `nobody` (default), `testers`, `everyone`.
 
 ## Checks

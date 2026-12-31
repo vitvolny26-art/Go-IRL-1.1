@@ -4,12 +4,12 @@ export type ReminderInviteMode = "off" | "on" | "ask" | "quiet";
 type InviteLanguage = "ru" | "uk" | "cs" | "en" | "pl" | "sk";
 
 export const reminderInviteCopy: Record<InviteLanguage, { ask: string; button: string; on: string }> = {
-  ru: { ask: "Напомнить за 3 часа, чтобы вы не забыли? Ещё напишу, если событие перенесут или отменят.", button: "🔔 Да, напомнить", on: "🔔 Напомню за 3 часа." },
-  uk: { ask: "Нагадати за 3 години, щоб ви не забули? Ще напишу, якщо подію перенесуть або скасують.", button: "🔔 Так, нагадати", on: "🔔 Нагадаю за 3 години." },
-  cs: { ask: "Připomenout 3 hodiny předem, abyste nezapomněli? Napíšu i tehdy, když se událost přesune nebo zruší.", button: "🔔 Ano, připomenout", on: "🔔 Připomenu 3 hodiny předem." },
-  en: { ask: "Shall I remind you 3 hours before, so you don't forget? I will also write if the event is moved or cancelled.", button: "🔔 Yes, remind me", on: "🔔 I will remind you 3 hours before." },
-  pl: { ask: "Przypomnieć 3 godziny wcześniej, żeby nie zapomnieć? Napiszę też, jeśli wydarzenie zostanie przełożone lub odwołane.", button: "🔔 Tak, przypomnij", on: "🔔 Przypomnę 3 godziny wcześniej." },
-  sk: { ask: "Pripomenúť 3 hodiny vopred, aby ste nezabudli? Napíšem aj vtedy, keď sa udalosť presunie alebo zruší.", button: "🔔 Áno, pripomenúť", on: "🔔 Pripomeniem 3 hodiny vopred." },
+  ru: { ask: "Напомнить за 3 часа, чтобы вы не забыли? Ещё напишу, если событие перенесут или отменят.\n\n👉 Откроется бот: нажмите там «Старт». Это нужно только один раз.", button: "🔔 Да, напомнить", on: "🔔 Напомню за 3 часа." },
+  uk: { ask: "Нагадати за 3 години, щоб ви не забули? Ще напишу, якщо подію перенесуть або скасують.\n\n👉 Відкриється бот: натисніть там «Старт». Це потрібно лише один раз.", button: "🔔 Так, нагадати", on: "🔔 Нагадаю за 3 години." },
+  cs: { ask: "Připomenout 3 hodiny předem, abyste nezapomněli? Napíšu i tehdy, když se událost přesune nebo zruší.\n\n👉 Otevře se bot: stiskněte v něm „Start“. Stačí to jednou.", button: "🔔 Ano, připomenout", on: "🔔 Připomenu 3 hodiny předem." },
+  en: { ask: "Shall I remind you 3 hours before, so you don't forget? I will also write if the event is moved or cancelled.\n\n👉 The bot will open: press “Start” there. You only need to do this once.", button: "🔔 Yes, remind me", on: "🔔 I will remind you 3 hours before." },
+  pl: { ask: "Przypomnieć 3 godziny wcześniej, żeby nie zapomnieć? Napiszę też, jeśli wydarzenie zostanie przełożone lub odwołane.\n\n👉 Otworzy się bot: naciśnij w nim „Start”. Wystarczy raz.", button: "🔔 Tak, przypomnij", on: "🔔 Przypomnę 3 godziny wcześniej." },
+  sk: { ask: "Pripomenúť 3 hodiny vopred, aby ste nezabudli? Napíšem aj vtedy, keď sa udalosť presunie alebo zruší.\n\n👉 Otvorí sa bot: stlačte v ňom „Start“. Stačí to raz.", button: "🔔 Áno, pripomenúť", on: "🔔 Pripomeniem 3 hodiny vopred." },
 };
 
 /** Opens the private chat with a Start button; the bot then receives `/start remind_<event>`. */
@@ -34,4 +34,30 @@ export const noteTelegramGroupJoin = async (supabase: SupabaseClient, input: {
   } catch {
     return "off";
   }
+};
+
+/** Shown by Telegram in the empty chat above the Start button. */
+export const botDescriptions: Record<InviteLanguage, string> = {
+  ru: "Нажмите «Старт», и я напомню о событиях, на которые вы записались.\n\nНапишу за 3 часа до начала, а ещё если событие перенесут или отменят.",
+  uk: "Натисніть «Старт», і я нагадаю про події, на які ви записалися.\n\nНапишу за 3 години до початку, а ще якщо подію перенесуть або скасують.",
+  cs: "Stiskněte „Start“ a připomenu vám události, na které jste se přihlásili.\n\nNapíšu 3 hodiny předem a také když se událost přesune nebo zruší.",
+  en: "Press “Start” and I will remind you about the events you joined.\n\nI write 3 hours before the start, and if an event is moved or cancelled.",
+  pl: "Naciśnij „Start”, a przypomnę o wydarzeniach, na które się zapisano.\n\nNapiszę 3 godziny wcześniej, a także gdy wydarzenie zostanie przełożone lub odwołane.",
+  sk: "Stlačte „Start“ a pripomeniem vám udalosti, na ktoré ste sa prihlásili.\n\nNapíšem 3 hodiny vopred a tiež keď sa udalosť presunie alebo zruší.",
+};
+
+/** Returns the previous texts, so a release can be undone. Russian is also the default, as in the bot's answers. */
+export const setBotDescriptions = async (
+  telegramApi: <T>(method: string, body?: Record<string, unknown>) => Promise<T>,
+  dryRun = false,
+) => {
+  const previous: Record<string, string> = {};
+  for (const code of ["", ...Object.keys(botDescriptions)] as Array<"" | InviteLanguage>) {
+    const current = await telegramApi<{ description?: string }>("getMyDescription", { language_code: code });
+    previous[code || "default"] = current?.description || "";
+  }
+  if (!dryRun) for (const code of ["", ...Object.keys(botDescriptions)] as Array<"" | InviteLanguage>) {
+    await telegramApi("setMyDescription", { language_code: code, description: botDescriptions[code || "ru"] });
+  }
+  return { updated: !dryRun, previous };
 };

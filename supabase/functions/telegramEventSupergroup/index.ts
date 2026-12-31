@@ -9,6 +9,7 @@ import {
   sendCommunicationVerificationRequests,
 } from "./communicationVerification.ts";
 import { handlePostEventCallback } from "./postEventCallback.ts";
+import { setBotDescriptions } from "./telegramReminderInvite.ts";
 import { handleReminderStart, handleReminderStopCallback } from "./telegramReminderStart.ts";
 import { handleMaster001TelegramDecision } from "./master001TelegramDecision.ts";
 import {
@@ -710,6 +711,13 @@ actualServe(async (request) => {
           : await publishDueCityPosterEvents({ supabase, telegramApi: telegram, limit: Number.isInteger(body.limit) ? Math.max(1, Math.min(Number(body.limit), 200)) : 50 });
         const expiryResult = await maintainExpiredCityPosterPublications({ supabase, telegramApi: telegram, limit: Number.isInteger(body.limit) ? Math.max(1, Math.min(Number(body.limit), 200)) : 100, dryRun: body.dry_run === true });
         return new Response(JSON.stringify({ ok: true, cityPosterMaintenance: { publish: publishResult, expiry: expiryResult } }), { status: 200, headers: { ...corsResponseHeaders(request), "Content-Type": "application/json; charset=utf-8" } });
+      }
+      if (body.action === "set_bot_descriptions") {
+        const result = await setBotDescriptions(
+          <T>(method: string, payload: TelegramRequestBody = {}) => telegramApi<T>(botToken, method, payload),
+          body.dry_run === true,
+        );
+        return new Response(JSON.stringify({ ok: true, ...result }), { status: 200, headers: { "Content-Type": "application/json" } });
       }
       if (body.action === "repair_telegram_webhook") {
         const webhookUrl = `${supabaseUrl.replace(/\/+$/, "")}/functions/v1/telegramEventSupergroup`;
