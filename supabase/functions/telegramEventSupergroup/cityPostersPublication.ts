@@ -164,6 +164,7 @@ export async function repairCinemaTelegramCaption({supabase,telegramApi,input,se
 export async function publishCityPosterEvent({supabase,telegramApi,eventId,language="cs"}:{supabase:SupabaseClient;telegramApi:TelegramApi;eventId:string;language?:string}){
  const requestedUi=lang(language),isNocVedy2026=(canonicalSlug:string)=>canonicalSlug.startsWith("noc-vedy-2026-");
  const event=await loadEvent(supabase,eventId,requestedUi);if(!event||event.status!=="published"||!event.occurrence)return{published:false,skipped:"inactive"} as const;
+ if(event.metadata?.cpbot_transport_v1||event.metadata?.cpbot_approval_pending_v1===true)return{published:false,skipped:"cpbot_sealed_event"} as const;
  const ui:UiLanguage=isNocVedy2026(event.canonical_slug)?"ru":requestedUi;
  const cinemaDaily=event.metadata&&typeof event.metadata==="object"&&event.metadata.cinemaDaily&&typeof event.metadata.cinemaDaily==="object"?event.metadata.cinemaDaily as Record<string,unknown>:null;
  const expiresAt=event.lastOccurrence?.ends_at||event.lastOccurrence?.starts_at||event.occurrence.ends_at||event.occurrence.starts_at;if(new Date(expiresAt).getTime()<=Date.now())return{published:false,skipped:"expired"} as const;

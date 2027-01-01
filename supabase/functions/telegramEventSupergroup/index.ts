@@ -205,6 +205,13 @@ actualServe(async (request) => {
     const exactCityPostersServiceRoleAuthorized = apiKeyServiceRoleAuthorized || bearerServiceRoleAuthorized;
     const trustedAuthorization = apiKeyServiceRoleAuthorized && serviceRoleKey ? `Bearer ${serviceRoleKey}` : authorization;
 
+    if (action === "cpbot_live_channel_dispatch") {
+      // C06.5: separate, disabled-by-default live channel action. Legacy paths unchanged.
+      const { dispatchCpbotLiveEdge } = await import("./cpbotLiveEdge.ts");
+      return dispatchCpbotLiveEdge(request, supabaseUrl, botToken,
+        (method, payload) => telegramApi(botToken, method, payload));
+    }
+
     if (action === "join_signed_invitation") {
       if (!supabaseUrl || !serviceRoleKey || !botToken) {
         return new Response(JSON.stringify({ error: "invite_service_unavailable" }), {
@@ -279,9 +286,14 @@ actualServe(async (request) => {
       }
       const supabase = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false } });
       const telegram = <T>(method: string, payload: TelegramRequestBody = {}) => telegramApi<T>(botToken, method, payload);
-      const targets = await supabase.from("city_posters_events").select("id,status,published_at").in("id", eventIds);
+      const targets = await supabase.from("city_posters_events").select("id,status,published_at,metadata").in("id", eventIds);
       if (targets.error) throw targets.error;
       const targetById = new Map((targets.data || []).map((event) => [String(event.id), event]));
+      if ((targets.data || []).some((event) => event.metadata?.cpbot_transport_v1 || event.metadata?.cpbot_approval_pending_v1 === true)) {
+        return new Response(JSON.stringify({ error: "cpbot_sealed_event_requires_channel_dispatch" }), {
+          status: 409, headers: { ...corsResponseHeaders(request), "Content-Type": "application/json" },
+        });
+      }
       if (targetById.size !== eventIds.length || eventIds.some((eventId) => !["ready", "published"].includes(String(targetById.get(eventId)?.status || "")))) {
         return new Response(JSON.stringify({ error: "city_posters_publish_targets_not_ready" }), {
           status: 409,

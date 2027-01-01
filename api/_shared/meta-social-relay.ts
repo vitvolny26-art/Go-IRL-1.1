@@ -2,7 +2,7 @@ import {createHash} from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { readEnv,requireEnv } from "./env.js";
 import { productionPilotDependencies,PILOT_ACTIVITY_ID } from "./instagram-city-poster-pilot.js";
-import { productionCredentials,verifyMetaBindings,publishMetaPlacement,instagramContainerStatus,publishFinishedInstagramContainer,dueAt,removeMetaFeed,verifyPlacementAbsent,verifyMetaPlacementPresent,type Placement,type Receipt,type PublishResult } from "./meta-omnichannel-publisher.js";
+import { PAGE_ID,IG_ID,productionCredentials,verifyMetaBindings,publishMetaPlacement,instagramContainerStatus,publishFinishedInstagramContainer,dueAt,removeMetaFeed,verifyPlacementAbsent,verifyMetaPlacementPresent,type Placement,type Receipt,type PublishResult } from "./meta-omnichannel-publisher.js";
 import { runMetaExpiry,type ExpiryRow } from "./meta-omnichannel-expiry.js";
 import { preparedMasterUrl, assertPreparedCaption } from "./meta-prepared-master.js";
 
@@ -30,7 +30,7 @@ function diagnostic(error:unknown,placement:Placement,stage:string){
  const safe=/^(?:meta_provider:[a-z_]+:\d{3}:\d{1,10}:\d{1,10}|meta_transport:[a-z_]+|meta_[a-z_]+)$/.test(message)?message:"meta_unknown_failure";
  console.warn(JSON.stringify({event:"meta_social_relay_failure",placement,stage,code:safe}));
 }
-export type RelaySpec={eventId:string;revision:string;expiresAt:string};
+export type RelaySpec={eventId:string;revision:string;expiresAt:string;cpbotSelected?:Placement[];cpbotEnabled?:boolean};
 const LEGACY_SPEC:RelaySpec={eventId:PILOT_ACTIVITY_ID,revision:RELAY_REVISION,expiresAt:RELAY_EXPIRY};
 const exact=(r:RelayRow,s:RelaySpec)=>r.event_id===s.eventId&&r.revision===s.revision&&Date.parse(r.event_expires_at)===Date.parse(s.expiresAt);
 const story=(p:Placement)=>p.endsWith("_story");
@@ -50,10 +50,19 @@ export async function verifyRelayImage(placement:Placement,fetcher:typeof fetch=
 export async function runSocialRelay(d:RelayDeps,now=Date.now(),spec:RelaySpec=LEGACY_SPEC,maxSteps=Infinity){
  const rows=await d.list();const result:Record<string,string>={};
  if(!rows.length)return result;
+ // Only CPBot groups use the selected-placement gate. Legacy groups are unchanged.
+ if(spec.cpbotSelected){
+  const selected=spec.cpbotSelected;
+  if(!selected.length||new Set(selected).size!==selected.length||
+    rows.some(r=>!selected.includes(r.placement)&&(r.status!=="cancelled"||r.provider_id!==null||r.upload_id!==null)))
+   throw Error("meta_cpbot_selection_invalid");
+  if(spec.cpbotEnabled!==true)return Object.fromEntries(selected.map(p=>[p,"cpbot_disabled"]));
+ }
  if(rows.length!==4||!RELAY_ORDER.every(p=>rows.filter(r=>r.placement===p&&exact(r,spec)).length===1))throw new Error("meta_relay_scope_invalid");
  let steps=0;
  for(const placement of RELAY_ORDER){
   const r=rows.find(x=>x.placement===placement)!;
+  if(spec.cpbotSelected&&!spec.cpbotSelected.includes(placement)){result[placement]="cancelled";continue;}
   if(maxSteps!==Infinity&&((r.status==="published"&&!/^\d{5,30}(?:_\d{5,30})?$/.test(r.provider_id??""))||
     ["removed","expired_verified"].includes(r.status))){result[placement]="invalid_or_retired_receipt";break;}
   if(r.status==="published"||r.status==="removed"||r.status==="expired_verified"){result[placement]=r.status;continue;}
@@ -112,7 +121,7 @@ export async function runSocialRelay(d:RelayDeps,now=Date.now(),spec:RelaySpec=L
 }
 
 
-export type ApprovedManifest={reviewKey:string;locale:string;caption:string;sourceUpdatedAt:string;feedSha256:string;storySha256:string;approvedAt:string;sourceKind?:'activity'|'event'|'offer'|'afisha'|'master'|'movie';sourceSlug?:string;occurrenceId?:string;sourceFingerprint?:string;preparedFeed?:true;masterProfession?:string;catalogFingerprint?:string};
+export type ApprovedManifest={reviewKey:string;locale:string;caption:string;sourceUpdatedAt:string;feedSha256:string;storySha256:string;approvedAt:string;sourceKind?:'activity'|'event'|'offer'|'afisha'|'master'|'movie';sourceSlug?:string;occurrenceId?:string;sourceFingerprint?:string;preparedFeed?:true;masterProfession?:string;catalogFingerprint?:string;cpbot_manifest_sha256?:string;cpbot_approval_id?:string;cpbot_selected_placements?:Placement[];cpbot_target_map?:Partial<Record<Placement,string>>};
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const digest=/^[a-f0-9]{64}$/;
 export function approvedActivityCard(spec:RelaySpec,m:ApprovedManifest){
@@ -164,6 +173,23 @@ export function assertPreparedFeedScope(rows:RelayRow[],m:ApprovedManifest){
     rows.some(r=>story(r.placement)&&(r.status!=="cancelled"||r.provider_id!==null||r.upload_id!==null))))
   throw Error("meta_prepared_feed_story_scope_invalid");
 }
+/** CPBot can only use the existing verified Olomouc page/account and owner-selected placements. */
+export function assertCpbotRelayScope(rows:RelayRow[],m:ApprovedManifest,revision:string):Placement[]|undefined {
+ const marked=revision.startsWith("social-003-cpbot-")||m.cpbot_manifest_sha256!==undefined||
+  m.cpbot_approval_id!==undefined||m.cpbot_selected_placements!==undefined||m.cpbot_target_map!==undefined;
+ if(!marked)return undefined;
+ const selected=m.cpbot_selected_placements,map=m.cpbot_target_map;
+ if(!/^social-003-cpbot-[a-f0-9]{32}$/.test(revision)||!digest.test(m.cpbot_manifest_sha256??"")||
+  !uuid.test(m.cpbot_approval_id??"")||!Array.isArray(selected)||selected.length<1||selected.length>4||
+  new Set(selected).size!==selected.length||!selected.every(p=>RELAY_ORDER.includes(p))||!map||
+  Object.keys(map).length!==selected.length||rows.length!==4||
+  !RELAY_ORDER.every(p=>rows.filter(r=>r.placement===p).length===1)||
+  rows.some(r=>!selected.includes(r.placement)&&(r.status!=="cancelled"||r.provider_id!==null||r.upload_id!==null))||
+  !selected.every(p=>map[p]===((p.startsWith("facebook")?"facebook:"+PAGE_ID:"instagram:"+IG_ID)+":"+(story(p)?"story":"feed"))))
+  throw Error("meta_cpbot_scope_invalid");
+ return selected;
+}
+
 export function assertFastRelayScope(rows:ApprovedRelayRow[],target:FastRelayTarget){
  const first=rows[0];
  if(!first?.approval_manifest||first.approval_manifest.reviewKey!==target.reviewKey||
@@ -177,17 +203,18 @@ export function summarizeFastRelay(rows:ApprovedRelayRow[],target:FastRelayTarge
  assertFastRelayScope(rows,target);
  const exactPublished=(r:RelayRow)=>r.status==="published"&&typeof r.provider_id==="string"&&/^\d{5,30}(?:_\d{5,30})?$/.test(r.provider_id);
  const cancelled=(r:RelayRow)=>r.status==="cancelled"&&!r.provider_id;
+ const selected=assertCpbotRelayScope(rows,rows[0].approval_manifest,target.revision);
  const published=rows.filter(exactPublished).length;
- const terminal=published===4||rows.some(r=>r.status==="needs_review")||rows.every(cancelled)||
+ const terminal=(selected?selected.every(p=>rows.some(r=>r.placement===p&&exactPublished(r))):published===4)||rows.some(r=>r.status==="needs_review")||rows.every(cancelled)||
   rows.filter(r=>!story(r.placement)).every(exactPublished)&&rows.filter(r=>story(r.placement)).every(cancelled);
- const next=RELAY_ORDER.map(p=>rows.find(r=>r.placement===p)!).find(r=>!exactPublished(r)&&!cancelled(r));
+ const next=RELAY_ORDER.filter(p=>!selected||selected.includes(p)).map(p=>rows.find(r=>r.placement===p)!).find(r=>!exactPublished(r)&&!cancelled(r));
  // Fail closed: no fast loop on prerequisites, removed/invalid receipts,
  // unknown states or incomplete mixed cancellation. The durable scheduler
  // handles deferred jobs independently; only verified terminal rows can report.
  let state:"terminal"|"continue"|"deferred"="deferred",retryAfterSeconds=0;
  if(terminal)state="terminal";
  else if(next&&["queued","uploaded","claimed","published_pending_verification"].includes(next.status)&&
-  !Object.values(results).includes("prerequisite_pending")){
+  !Object.values(results).includes("prerequisite_pending")&&!Object.values(results).includes("cpbot_disabled")){
   state="continue";
   // Immediately advance a verified placement; poll provider readiness at a
   // conservative interval. A concurrent claim/readback is also read-only wait.
@@ -224,6 +251,8 @@ export async function runProductionMetaSocialRelay(target?:FastRelayTarget){
   const spec:RelaySpec={eventId:first.event_id,revision:first.revision,expiresAt:first.event_expires_at};
   const m=first.approval_manifest;
   if(rows.some(row=>JSON.stringify(row.approval_manifest)!==JSON.stringify(m)||!exact(row,spec)))throw Error("meta_relay_generic_manifest_mismatch");
+  const selected=assertCpbotRelayScope(rows,m,spec.revision);
+  if(selected){spec.cpbotSelected=selected;spec.cpbotEnabled=readEnv("CPBOT_META_ENABLED")==="true";}
   const card=approvedActivityCard(spec,m);
   assertPreparedFeedScope(rows,m);
   const key=spec.eventId+":"+spec.revision;
@@ -232,6 +261,7 @@ export async function runProductionMetaSocialRelay(target?:FastRelayTarget){
    if(fastTarget&&(assertFastRelayScope(fresh,fastTarget).approval_manifest.reviewKey!==m.reviewKey||
     fresh.some(row=>JSON.stringify(row.approval_manifest)!==JSON.stringify(m)||!exact(row,spec))))
     throw Error("meta_relay_fast_scope_invalid");
+   if(spec.cpbotSelected)assertCpbotRelayScope(fresh,m,spec.revision);
    return fresh;
   };
   const deps:RelayDeps={

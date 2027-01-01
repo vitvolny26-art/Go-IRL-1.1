@@ -28,9 +28,11 @@ describe("AFISHI007 exact City Posters manual dispatch", () => {
     expect(edge).toContain("for (const eventId of eventIds)");
     expect(edge).toContain("publishCityPosterEvent({ supabase, telegramApi: telegram, eventId, language: body?.language })");
     expect(edge).toContain("cityPosterPublications: results");
-    expect(edge).toContain('.select("id,status,published_at").in("id", eventIds)');
+    expect(edge).toContain('.select("id,status,published_at,metadata").in("id", eventIds)');
     expect(edge).toContain('!["ready", "published"].includes');
     expect(edge).toContain('error: "city_posters_publish_targets_not_ready"');
+    expect(edge).toContain('error: "cpbot_sealed_event_requires_channel_dispatch"');
+    expect(edge).toContain('event.metadata?.cpbot_approval_pending_v1 === true');
     expect(edge).toContain('const readyEventIds = eventIds.filter');
     expect(edge).toContain('.update({ status: "published", published_at: new Date().toISOString() })');
     expect(edge).toContain('.in("id", readyEventIds)');
