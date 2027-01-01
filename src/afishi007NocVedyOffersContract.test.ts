@@ -17,11 +17,11 @@ describe("AFISHI007 Noc vědy offers placement", () => {
     expect(app).toContain("legacyOffers={legacyOffers}");
   });
 
-  it("shows the campaign artwork without putting copy on top", () => {
+  it("shows square cover cards and an overlaid full-page detail", () => {
     expect(catalog).toContain('className="offers-promo-grid"');
-    expect(styles).toMatch(/\.offer-promo-media\s*\{[^}]*aspect-ratio: 4 \/ 3/);
-    expect(styles).toMatch(/\.offer-detail-media\s*\{[^}]*aspect-ratio: 9 \/ 16/);
-    expect(styles).toContain("object-fit: contain;");
+    expect(styles).toMatch(/\.offer-promo-card--catalog\s*\{[^}]*aspect-ratio: 1 \/ 1/);
+    expect(styles).toMatch(/\.offer-promo-media img, \.offer-detail-media img\s*\{[^}]*object-fit: cover/);
+    expect(styles).toContain(".offer-detail-content");
   });
 
   it("keeps planning and sharing and moves official links into the detail page", () => {

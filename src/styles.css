@@ -308,37 +308,99 @@ button, input, textarea, select { letter-spacing: 0; }
   .offer-promo-description { max-width:94% !important; font-size:14px !important; }
   .offer-promo-actions { grid-template-columns:1fr; }
 }
-/* Offer tiles only show artwork and actions; the copy lives on the detail route. */
+/* The full square cover is the catalog link; sharing stays a separate control. */
 .offer-promo-card--catalog {
-  aspect-ratio: auto;
+  aspect-ratio: 1 / 1;
   align-content: start;
   padding: 0;
   background: #151318;
 }
-.offer-promo-card--catalog::after { display: none; }
-.offer-promo-media {
+.offer-promo-card--catalog::after {
+  z-index: 1;
   display: block;
-  aspect-ratio: 4 / 3;
+  background: linear-gradient(180deg, rgba(0,0,0,.58), transparent 54%, rgba(0,0,0,.18));
+}
+.offer-promo-media {
+  position: absolute;
+  inset: 0;
+  display: block;
   width: 100%;
+  height: 100%;
+  color: #fff;
+  text-decoration: none;
   background: #0c0b0f;
 }
 .offer-promo-media img, .offer-detail-media img {
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: cover;
 }
-.offer-promo-preview-actions { display: grid; padding: 12px; }
-.offer-promo-card--catalog:not(:has(.offer-promo-media)) { padding-top: 52px; }
-.offer-promo-card--catalog .offer-promo-cta, .offer-detail-page .offer-promo-cta { text-decoration: none; }
-.offer-detail-page { margin: 0 auto; max-width: 520px; min-width: 0; display: grid; gap: 16px; }
-.offer-detail-back { color: #f99dc7; text-decoration: none; font-weight: 750; width: fit-content; }
+.offer-promo-media:focus-visible { outline: 3px solid #fff; outline-offset: -4px; }
+.offer-promo-preview-title {
+  position: absolute;
+  top: 17px;
+  left: 16px;
+  right: 66px;
+  z-index: 2;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: clamp(16px, 4.6vw, 22px);
+  font-weight: 900;
+  line-height: 1.18;
+  overflow-wrap: anywhere;
+  text-shadow: 0 2px 9px #000;
+}
+.offer-promo-card--catalog .offer-promo-share-action { z-index: 3; }
+.offer-detail-page .offer-promo-cta { text-decoration: none; }
+.offer-detail-page {
+  position: relative;
+  isolation: isolate;
+  margin: 0 auto;
+  padding: 18px;
+  max-width: 520px;
+  min-width: 0;
+  min-height: min(820px, calc(100dvh - 124px));
+  aspect-ratio: 9 / 16;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  border-radius: 20px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  background: #151318;
+}
+.offer-detail-page::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(180deg, rgba(0,0,0,.58), rgba(0,0,0,.20) 30%, rgba(0,0,0,.72) 75%, rgba(0,0,0,.88));
+  pointer-events: none;
+}
+.offer-detail-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.offer-detail-header .offer-promo-cta { min-height: 40px; font-size: 12px; }
+.offer-detail-back { color: #fff; text-decoration: none; font-weight: 750; width: fit-content; padding: 10px 12px; border-radius: 12px; background: rgba(0,0,0,.58); backdrop-filter: blur(10px); }
+.offer-detail-share { position: relative; z-index: 3; }
+.offer-detail-header { position: relative; z-index: 2; }
 .offer-detail-media {
-  margin: 0 auto; aspect-ratio: 9 / 16; width: min(100%, 390px);
-  overflow: hidden; border-radius: 16px; background: #0c0b0f;
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #0c0b0f;
 }
+.offer-detail-content { display: grid; gap: 14px; margin-top: auto; padding: 16px; min-width: 0; border-radius: 18px; background: rgba(10,12,18,.67); backdrop-filter: blur(14px); }
 .offer-detail-page h1 { margin: 0; line-height: 1.18; font-size: clamp(22px, 6vw, 32px); overflow-wrap: anywhere; }
 .offer-detail-description { margin: 0; color: #ece9ef; font-size: 16px; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
+@media (max-width:380px) {
+  .offer-detail-page { padding: 10px; min-height: min(740px, calc(100dvh - 110px)); }
+  .offer-detail-content { padding: 12px; }
+}
 @media (min-width:700px) and (max-width:959px) {
   .offers-promo-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }

@@ -10,18 +10,29 @@ const offer: PublicOffer = {
   priceFrom: null, priceTo: null, currency: null,
 };
 describe("offer card and first-party detail page", () => {
-  it("renders only the cover and actions, with an internal details link", () => {
+  it("renders a full-card details link and independent share action", () => {
     const html = renderToStaticMarkup(<OfferPreviewCard offer={offer} language="ru" />);
     expect(html).toContain('href="/offers?event=ccc-olomouc&amp;city=olomouc"');
     expect(html).toContain('src="/picture-4x3.jpg"');
     expect(html).not.toContain(offer.description);
     expect(html).not.toContain(offer.officialUrl);
-    expect(html).not.toContain("<h2");
+    expect(html).toContain('class="offer-promo-preview-title"');
+    expect(html).toContain(offer.title);
+    expect(html).not.toContain('class="offer-promo-preview-actions"');
+    expect(html).toContain('class="offer-promo-share-action"');
     expect(html).not.toContain("24 дек.");
+  });
+  it("keeps the full-card link and title without an image", () => {
+    const html = renderToStaticMarkup(<OfferPreviewCard offer={{ ...offer, coverUrl: "" }} language="en" />);
+    expect(html).toContain('class="offer-promo-media"');
+    expect(html).toContain('class="offer-promo-preview-title"');
+    expect(html).not.toContain('src="/picture-4x3.jpg"');
   });
   it("shows the portrait, description, inclusive dates, and original link inside the full page", () => {
     const html = renderToStaticMarkup(<OfferDetails offer={offer} language="ru" />);
     expect(html).toContain('src="/picture-9x16.jpg"');
+    expect(html).toContain('class="offer-detail-content"');
+    expect(html).toContain('class="offer-detail-share"');
     expect(html).toContain(offer.description);
     expect(html).toContain("24 дек.");
     expect(html).not.toContain("25 дек.");
