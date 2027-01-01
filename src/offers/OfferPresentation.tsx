@@ -54,6 +54,7 @@ export function OfferPreviewCard({ offer, language }: { offer: PublicOffer; lang
       <a className="offer-promo-media" href={href} onClick={open} aria-label={t.details + ": " + offer.title}>
         {offer.coverUrl && <img src={offer.coverUrl} alt="" loading="lazy" decoding="async" />}
         <span className="offer-promo-preview-title">{offer.title}</span>
+        <span className="offer-promo-details-cta">{t.details}<ChevronRight size={20} aria-hidden="true" /></span>
       </a>
       <div className="offer-promo-share-action">
         <CardShareAction title={offer.title} date={formatOfferDates(offer, language)} address={getCity(offer.cityId).name[language]}
@@ -94,7 +95,10 @@ export function OfferDetails({ offer, language }: { offer: PublicOffer; language
             label={t.share} onTelegramShare={() => sharePreparedTelegramCityPostersEvent(offer.canonicalSlug, language)} />
           </div>
       </div>
-      {image && <div className="offer-detail-media"><img src={image} alt="" onError={() => { if (portrait) setFailedPortrait(image); }} /></div>}
+      {image && <div className={portrait ? "offer-detail-media" : "offer-detail-media offer-detail-media--landscape"}>
+        {!portrait && <img className="offer-detail-media-blur" src={image} alt="" aria-hidden="true" />}
+        <img src={image} alt="" onError={() => { if (portrait) setFailedPortrait(image); }} />
+      </div>}
       <div className="offer-detail-content">
         <h1>{offer.title}</h1>
         <div className="offer-promo-meta">
