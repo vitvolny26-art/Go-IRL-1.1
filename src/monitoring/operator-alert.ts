@@ -63,6 +63,21 @@ export const sendClaimedTelegramAlert = async (
   if (!response.ok) {
     throw new Error(`operator_alert_telegram_${response.status}`);
   }
+  // HTTP success is insufficient: Telegram can return ok:false.
+  // Keep the claim on ambiguous results to avoid automatic duplicate sends.
+  let receipt: unknown;
+  try {
+    receipt = await response.json();
+  } catch {
+    throw new Error("operator_alert_telegram_invalid_receipt");
+  }
+  const data = receipt as { ok?: unknown; result?: { message_id?: unknown; chat?: { id?: unknown } } } | null;
+  if (data?.ok !== true ||
+      !Number.isSafeInteger(data.result?.message_id) ||
+      Number(data.result?.message_id) <= 0 ||
+      String(data.result?.chat?.id) !== options.chatId) {
+    throw new Error("operator_alert_telegram_invalid_receipt");
+  }
   return { sent: true, reason: "sent" as const };
 };
 
