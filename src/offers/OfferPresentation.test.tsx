@@ -18,6 +18,8 @@ describe("offer card and first-party detail page", () => {
     expect(html).not.toContain(offer.officialUrl);
     expect(html).toContain('class="offer-promo-preview-title"');
     expect(html).toContain(offer.title);
+    expect(html).toContain('class="offer-promo-details-cta"');
+    expect(html).toContain("Подробнее");
     expect(html).not.toContain('class="offer-promo-preview-actions"');
     expect(html).toContain('class="offer-promo-share-action"');
     expect(html).not.toContain("24 дек.");
@@ -42,6 +44,8 @@ describe("offer card and first-party detail page", () => {
   it("handles legacy landscape-only covers and hides unsafe original links", () => {
     const html = renderToStaticMarkup(<OfferDetails offer={{ ...offer, portraitUrl: null, officialUrl: "javascript:alert(1)" }} language="en" />);
     expect(html).toContain('src="/picture-4x3.jpg"');
+    expect(html).toContain('class="offer-detail-media offer-detail-media--landscape"');
+    expect(html).toContain('class="offer-detail-media-blur"');
     expect(html).not.toContain("Original offer");
   });
 });
