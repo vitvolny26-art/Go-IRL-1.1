@@ -51,18 +51,14 @@ export function OfferPreviewCard({ offer, language }: { offer: PublicOffer; lang
   };
   return (
     <article className="offer-promo-card offer-promo-card--catalog" data-offer-id={offer.canonicalSlug}>
-      {offer.coverUrl && (
-        <a className="offer-promo-media" href={href} onClick={open} aria-label={offer.title}>
-          <img src={offer.coverUrl} alt="" loading="lazy" decoding="async" />
-        </a>
-      )}
+      <a className="offer-promo-media" href={href} onClick={open} aria-label={t.details + ": " + offer.title}>
+        {offer.coverUrl && <img src={offer.coverUrl} alt="" loading="lazy" decoding="async" />}
+        <span className="offer-promo-preview-title">{offer.title}</span>
+      </a>
       <div className="offer-promo-share-action">
         <CardShareAction title={offer.title} date={formatOfferDates(offer, language)} address={getCity(offer.cityId).name[language]}
           url={typeof window === "undefined" ? href : new URL(href, window.location.origin).href}
           label={t.share} onTelegramShare={() => sharePreparedTelegramCityPostersEvent(offer.canonicalSlug, language)} />
-      </div>
-      <div className="offer-promo-preview-actions">
-        <a className="offer-promo-cta" href={href} onClick={open} aria-label={t.details + ": " + offer.title}><span>{t.details}</span><ChevronRight /></a>
       </div>
     </article>
   );
@@ -78,27 +74,36 @@ export function OfferDetails({ offer, language }: { offer: PublicOffer; language
   const source = safeOfferSource(offer.officialUrl);
   return (
     <article className="offer-detail-page" data-offer-detail={offer.canonicalSlug}>
-      <a className="offer-detail-back" href={"/offers?" + new URLSearchParams({ city: offer.cityId })} onClick={(event) => {
-        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-        const result = closeOfferDetail(window.history, window.location.href);
-        if (!result) return;
-        event.preventDefault();
-        if (result === "replaced") window.dispatchEvent(new PopStateEvent("popstate"));
-      }}>‹ {t.back}</a>
-      {image && <div className="offer-detail-media"><img src={image} alt="" onError={() => { if (portrait) setFailedPortrait(image); }} /></div>}
-      <h1>{offer.title}</h1>
-      <div className="offer-promo-meta">
-        <span>{getCity(offer.cityId).name[language]}</span>{date && <span>{date}</span>}{price && <span>{price}</span>}
-      </div>
-      <p className="offer-detail-description">{offer.description}</p>
-      <div className="offer-promo-actions">
-        <button type="button" className="offer-promo-plan" onClick={() => plan(offer)}><CalendarPlus /><span>{t.plan}</span></button>
-        {source && <a className="offer-promo-cta" href={source} target="_blank" rel="noopener noreferrer" onClick={event => {
-          const webApp = getTelegramWebApp();
-          if (!webApp?.openLink) return;
+      <div className="offer-detail-header">
+        <a className="offer-detail-back" href={"/offers?" + new URLSearchParams({ city: offer.cityId })} onClick={(event) => {
+          if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+          const result = closeOfferDetail(window.history, window.location.href);
+          if (!result) return;
           event.preventDefault();
-          webApp.openLink(source, { try_instant_view: false });
+          if (result === "replaced") window.dispatchEvent(new PopStateEvent("popstate"));
+        }}>‹ {t.back}</a>
+        {source && <a className="offer-promo-cta" href={source} target="_blank" rel="noopener noreferrer" onClick={event => {
+            const webApp = getTelegramWebApp();
+            if (!webApp?.openLink) return;
+            event.preventDefault();
+            webApp.openLink(source, { try_instant_view: false });
         }}><span>{t.source}</span><ChevronRight /></a>}
+          <div className="offer-detail-share">
+          <CardShareAction title={offer.title} date={date} address={getCity(offer.cityId).name[language]}
+            url={typeof window === "undefined" ? buildOfferDetailsHref(offer) : new URL(buildOfferDetailsHref(offer), window.location.origin).href}
+            label={t.share} onTelegramShare={() => sharePreparedTelegramCityPostersEvent(offer.canonicalSlug, language)} />
+          </div>
+      </div>
+      {image && <div className="offer-detail-media"><img src={image} alt="" onError={() => { if (portrait) setFailedPortrait(image); }} /></div>}
+      <div className="offer-detail-content">
+        <h1>{offer.title}</h1>
+        <div className="offer-promo-meta">
+          <span>{getCity(offer.cityId).name[language]}</span>{date && <span>{date}</span>}{price && <span>{price}</span>}
+        </div>
+        <p className="offer-detail-description">{offer.description}</p>
+        <div className="offer-promo-actions">
+          <button type="button" className="offer-promo-plan" onClick={() => plan(offer)}><CalendarPlus /><span>{t.plan}</span></button>
+        </div>
       </div>
     </article>
   );
