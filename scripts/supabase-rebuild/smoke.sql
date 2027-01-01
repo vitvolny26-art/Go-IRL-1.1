@@ -174,3 +174,29 @@ begin
   end if;
 end
 $$;
+
+-- CPBot private editor: migration must add qualified, disabled-by-default functions
+-- but never open the existing writer, direct mutators, or public data.
+do $$
+begin
+  if to_regprocedure('cpbot_live.editor_port(jsonb)') is null
+     or to_regprocedure('cpbot_live.prepare_reviewed_and_stage(uuid,text,bigint)') is null then
+    raise exception 'cpbot_private_editor_missing';
+  end if;
+  if not has_function_privilege('cpbot_live_writer','cpbot_live.editor_port(jsonb)','EXECUTE')
+    or has_function_privilege('cpbot_live_writer','cpbot_live.editor_apply(uuid,integer,text,jsonb)','EXECUTE')
+    or has_function_privilege('cpbot_live_writer','cpbot_live.reserve_private(jsonb)','EXECUTE')
+    or has_function_privilege('cpbot_live_writer','cpbot_live.claim_private_delivery(jsonb)','EXECUTE')
+    or has_function_privilege('cpbot_live_writer','cpbot_live.bind_private_delivery(jsonb)','EXECUTE')
+    or has_function_privilege('anon','cpbot_live.editor_port(jsonb)','EXECUTE')
+    or has_function_privilege('authenticated','cpbot_live.editor_port(jsonb)','EXECUTE')
+    or has_function_privilege('service_role','cpbot_live.editor_port(jsonb)','EXECUTE') then
+    raise exception 'cpbot_private_editor_acl_mismatch';
+  end if;
+  if exists(select 1 from pg_roles where rolname='cpbot_live_writer' and (rolcanlogin or rolsuper or rolbypassrls)) then
+    raise exception 'cpbot_private_writer_opened';
+  end if;
+  if cpbot_live.editor_port('{}'::jsonb)->>'status' is distinct from 'HOLD_ROLE' then
+    raise exception 'cpbot_private_editor_wrong_session_not_rejected';
+  end if;
+end $$;

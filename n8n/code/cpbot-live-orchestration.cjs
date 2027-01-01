@@ -77,7 +77,7 @@ function bindReceipt(staged,response){
 }
 function routeUpdate(update){
  const s=update?.callback_query?.data;
- if(typeof s==="string"&&/^cp3:(a|n|t[1-5]):[a-f0-9]{32}$/.test(s))return "CPBOT"; // DB resolves exact owner/bot/token
+ if(typeof s==="string"&&(/^(?:cp3:(?:a|n|t[1-5])|cpe:(?:s|e|v|n|t[1-5])):[a-f0-9]{32}$/.test(s))||typeof update?.message?.reply_to_message?.text==="string"&&update.message.reply_to_message.text.startsWith("CPBot • Предпросмотр"))return "CPBOT"; // DB resolves exact owner/bot/token/revision
  if(typeof s==="string"&&s.startsWith("af:")||typeof update?.message?.reply_to_message?.text==="string"&&update.message.reply_to_message.text.startsWith("АФИШИ: что исправить?"))return "LEGACY_AFISHI";
  return "OTHER";
 }
