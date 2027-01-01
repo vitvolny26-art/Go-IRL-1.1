@@ -1,3 +1,3 @@
-// Exact synthetic 1200×900 JPEG fixture, losslessly compressed for textual CI patches.
+// Exact synthetic 1080×1080 JPEG fixture, losslessly compressed for textual CI patches.
 import {gunzipSync} from "node:zlib";
-export const cpbotSyntheticJpeg = gunzipSync(Buffer.from("H4sIAAAAAAACA+3OTWoCQRAF4Cpbp6czPWjHiai08S8wCiI6DkQh4kIQknN5CDfeIUfIIguP4M/Gm7RjdjErt+F9tXs8qsrt3ZlKH6v3FTETcTbkTrQk3/OkV/CllEr5DzoKdRDo2mO5GDXqzedG3drWyzBudQZda3uv/cFonKZpM57Np8nbcJIm1yWslNKBroZhNWnbdnI390XGF+v8p+AO5QwLw+6bnn5e/UVmcVS6TSlLK8y3bZG/ts3f9pG04OyOMLSgLe02BAAAAAAAAAAAAAAA8G8Jd7gAB4UwIisaAAA=","base64"));
+export const cpbotSyntheticJpeg = gunzipSync(Buffer.from("H4sIAAAAAAAAA+3MTQ7BQBjG8ffV6Uw7ETpagyJEU6ZCYtmdhYO5ghM4i4VD+DjMSJdY2crzWz755/E3/6QDSRHKUEgZSqVkpBOt41hnnW47GWTD4SCzNp+Ws3xcTKydb+bFclWtq9Fsu9u6Xekq15ywUkpHOtU6dbnN3c/8hUwkalEHvKCW4cCwv1KfmOmd9FfKks+Vmpi/YtHE5jt+UDtgapnA0J7O3Dt9FgAAAAAAAAAAAAAAAAD/5+jvL+8xll0kHAAA","base64"));

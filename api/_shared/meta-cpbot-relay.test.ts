@@ -17,3 +17,67 @@ describe("CPBot exact existing Meta Relay",()=>{
  it("normal scheduled runner skips all unselected placements; only two chosen stories",async()=>{const {d,spec,list}=setup();const result=await runSocialRelay(d,now,spec);expect(result.facebook_feed).toBe("cancelled");expect(result.instagram_feed).toBe("cancelled");expect(vi.mocked(d.begin).mock.calls.map(x=>x[0])).toEqual(selected);expect(list[0].status).toBe("cancelled");await runSocialRelay(d,now,spec);expect(vi.mocked(d.begin).mock.calls).toHaveLength(2);expect(list.filter(x=>x.status==="published").length).toBe(2);expect(summarizeFastRelay(list,{eventId,revision,reviewKey:manifest.reviewKey},{}).state).toBe("terminal")});
  it("legacy manifest remains unchanged",()=>{const legacy=structuredClone(manifest);delete legacy.cpbot_manifest_sha256;delete legacy.cpbot_approval_id;delete legacy.cpbot_selected_placements;delete legacy.cpbot_target_map;expect(assertCpbotRelayScope(rows(),legacy,"social-003-legacytest")).toBeUndefined()});
 });
+
+const setupAll=()=>{
+ const {list,d,spec}=setup();
+ for(const r of list)r.status="queued";
+ const all=[...RELAY_ORDER];
+ vi.mocked(d.begin).mockImplementation(async(p,journal)=>{
+  const id=String(100000+all.indexOf(p));
+  await journal(id);
+  return p.startsWith("instagram")?{pending:true,uploadId:id}:{providerId:id+"_123456",uploadId:id};
+ });
+ return {list,d,spec:{...spec,cpbotSelected:all}};
+};
+describe("CPBot independent placement recovery",()=>{
+ it("dispatches all four exact placements and finishes IG containers without duplicate posts",async()=>{
+  const {list,d,spec}=setupAll();
+  await runSocialRelay(d,now,spec);
+  expect(vi.mocked(d.begin).mock.calls.map(x=>x[0])).toEqual(RELAY_ORDER);
+  await runSocialRelay(d,now,spec);
+  await runSocialRelay(d,now,spec);
+  expect(list.every(x=>x.status==="published")).toBe(true);
+  expect(d.begin).toHaveBeenCalledTimes(4);
+  expect(d.finishIg).toHaveBeenCalledTimes(2);
+ });
+ it("an ambiguous first send holds only that channel, never resends it and lets three siblings finish",async()=>{
+  const {list,d,spec}=setupAll();
+  const base=vi.mocked(d.begin).getMockImplementation()!;
+  vi.mocked(d.begin).mockImplementation(async(p,journal)=>{
+   if(p==="facebook_feed")throw Error("meta_transport_timeout");
+   return base(p,journal);
+  });
+  await runSocialRelay(d,now,spec);await runSocialRelay(d,now,spec);
+  expect(list.find(x=>x.placement==="facebook_feed")?.status).toBe("needs_review");
+  expect(list.filter(x=>x.status==="published")).toHaveLength(3);
+  expect(vi.mocked(d.begin).mock.calls.filter(x=>x[0]==="facebook_feed")).toHaveLength(1);
+  expect(d.begin).toHaveBeenCalledTimes(4);
+ });
+ it("a known receipt with lost readback never triggers a repeated provider POST",async()=>{
+  const {list,d,spec}=setupAll();
+  vi.mocked(d.verifyPresent).mockImplementation(async p=>p!=="facebook_feed");
+  await runSocialRelay(d,now,spec);await runSocialRelay(d,now,spec);
+  expect(list.find(x=>x.placement==="facebook_feed")?.status).toBe("published_pending_verification");
+  expect(list.filter(x=>x.status==="published")).toHaveLength(3);
+  vi.mocked(d.verifyPresent).mockResolvedValue(true);
+  await runSocialRelay(d,now,spec);
+  expect(list.every(x=>x.status==="published")).toBe(true);
+  expect(d.begin).toHaveBeenCalledTimes(4);
+ });
+ it("retains global canonical fail-closed but isolates a placement hash failure",async()=>{
+  const {list,d,spec}=setupAll();
+  vi.mocked(d.checkAsset).mockImplementation(async p=>{if(p==="facebook_feed")throw Error("meta_relay_asset_changed")});
+  await runSocialRelay(d,now,spec);await runSocialRelay(d,now,spec);
+  expect(list.find(x=>x.placement==="facebook_feed")?.status).toBe("queued");
+  expect(list.filter(x=>x.status==="published")).toHaveLength(3);
+  expect(vi.mocked(d.begin).mock.calls.some(x=>x[0]==="facebook_feed")).toBe(false);
+  const fresh=setupAll();vi.mocked(fresh.d.checkCanonical).mockRejectedValue(Error("meta_relay_source_changed"));
+  await runSocialRelay(fresh.d,now,fresh.spec);
+  expect(fresh.d.begin).not.toHaveBeenCalled();
+ });
+ it("skips a held channel even with the one-send fast budget",async()=>{
+  const {list,d,spec}=setupAll();list[0].status="needs_review";
+  await runSocialRelay(d,now,spec,1);
+  expect(vi.mocked(d.begin).mock.calls.map(x=>x[0])).toEqual(["instagram_feed"]);
+ });
+});

@@ -145,9 +145,9 @@ function jpegDimensions(bytes: Uint8Array): [number,number] | null {
   return null;
 }
 const validMedia = async (m: Media | null, b: Binding): Promise<boolean> =>
-  !!m && m.mime === "image/jpeg" && m.width === 1200 && m.height === 900 &&
+  !!m && m.mime === "image/jpeg" && m.width === 1080 && m.height === 1080 &&
   m.bytes.byteLength <= 10 * 1024 * 1024 &&
-  jpegDimensions(m.bytes)?.join("x") === "1200x900" &&
+  jpegDimensions(m.bytes)?.join("x") === "1080x1080" &&
   m.caption.length > 0 && m.caption.length <= 1024 &&
   await sha256(m.bytes) === b.assetSha256 && await sha256(m.caption) === b.captionSha256;
 

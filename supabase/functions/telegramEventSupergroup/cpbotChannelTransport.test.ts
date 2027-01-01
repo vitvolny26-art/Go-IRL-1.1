@@ -17,7 +17,7 @@ const options={now:()=>time};
 async function fixture(ch:"site"|"telegram", mode:"test"|"live"="test"){
   const currentIdentity=mode==="test"?identity:{...identity,eventId:"a1111111-1111-4111-8111-111111111111"};
   const targetKey=mode==="test"?"fixture:"+ch:ch==="site"?"site:olomouc/"+currentIdentity.slug:"telegram:-1000000000001:9";
-  const media={bytes,mime:"image/jpeg" as const,caption,width:1200,height:900};
+  const media={bytes,mime:"image/jpeg" as const,caption,width:1080,height:1080};
   const assetSha=await sha256(bytes),captionSha=await sha256(caption);
   const manifest=canonicalJson({schema_version:2, canonical_event_uuid:currentIdentity.eventId,event_revision:"r1",media_revision:"m1",
     selected_channels:[ch],channels:[{channel:ch,target:targetKey,rights_verified:true,asset_sha256:assetSha,caption_sha256:captionSha}]});
@@ -136,7 +136,7 @@ describe("CPBot independent transport and durable one-shot boundary",()=>{
   it("rejects wrong dimensions from approved JPEG bytes",async()=>{
     const f=await fixture("telegram");const changed=Uint8Array.from(bytes);
     const p=changed.findIndex((v,i)=>v===255 && changed[i+1]===192);expect(p).toBeGreaterThan(0);
-    changed[p+7]=0;changed[p+8]=100; // SOF actual width 100 despite reported 1200
+    changed[p+7]=0;changed[p+8]=100; // SOF actual width 100 despite reported 1080
     const m=JSON.parse(f.wire.canonical_manifest_json);const h=await sha256(changed);m.channels[0].asset_sha256=h;
     const raw=canonicalJson(m);f.ports.readApprovedTelegramMedia.mockResolvedValue({...f.media,bytes:changed});
     expect(await f.resign({...f.wire,canonical_manifest_json:raw,service_envelope:{...f.wire.service_envelope,asset_sha256:h,manifest_sha256:await sha256(raw)}})).toMatchObject({code:"APPROVED_MEDIA_MISMATCH"});
@@ -182,12 +182,12 @@ describe("concrete existing provider ports (mock network)",()=>{
       return {chat:{id:target.chatId},message_thread_id:9,message_id:123};
     });
     const sender=createApprovedPhotoSender(api as never);
-    expect(await sender(target,{bytes,mime:"image/jpeg",caption,width:1200,height:900})).toEqual({...target,messageId:123});
+    expect(await sender(target,{bytes,mime:"image/jpeg",caption,width:1080,height:1080})).toEqual({...target,messageId:123});
     expect(api).toHaveBeenCalledTimes(1);
   });
   it("throws if provider returns the wrong thread, without a second send",async()=>{
     const api=vi.fn(async()=>({chat:{id:target.chatId},message_thread_id:99,message_id:123}));
-    await expect(createApprovedPhotoSender(api as never)(target,{bytes,mime:"image/jpeg",caption,width:1200,height:900})).rejects.toThrow("telegram_exact_target_receipt_missing");
+    await expect(createApprovedPhotoSender(api as never)(target,{bytes,mime:"image/jpeg",caption,width:1080,height:1080})).rejects.toThrow("telegram_exact_target_receipt_missing");
     expect(api).toHaveBeenCalledTimes(1);
   });
   const publicRow={eventId,cityId:identity.cityId,canonicalSlug:identity.slug,startsAt:identity.startsAt,endsAt:identity.endsAt,coverUrl:identity.coverUrl,portraitUrl:identity.portraitUrl,officialUrl:identity.officialUrl,timezone:identity.timezone};
