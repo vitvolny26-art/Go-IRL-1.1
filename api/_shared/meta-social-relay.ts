@@ -63,33 +63,42 @@ export async function runSocialRelay(d:RelayDeps,now=Date.now(),spec:RelaySpec=L
  for(const placement of RELAY_ORDER){
   const r=rows.find(x=>x.placement===placement)!;
   if(spec.cpbotSelected&&!spec.cpbotSelected.includes(placement)){result[placement]="cancelled";continue;}
-  if(maxSteps!==Infinity&&((r.status==="published"&&!/^\d{5,30}(?:_\d{5,30})?$/.test(r.provider_id??""))||
-    ["removed","expired_verified"].includes(r.status))){result[placement]="invalid_or_retired_receipt";break;}
+  if((maxSteps!==Infinity||spec.cpbotSelected)&&((r.status==="published"&&!/^\d{5,30}(?:_\d{5,30})?$/.test(r.provider_id??""))||
+    ["removed","expired_verified"].includes(r.status))){result[placement]="invalid_or_retired_receipt";if(spec.cpbotSelected)continue;break;}
   if(r.status==="published"||r.status==="removed"||r.status==="expired_verified"){result[placement]=r.status;continue;}
   // In fast mode one unfinished placement per request, so a provider or DB
   // timeout cannot keep a single invocation open across the whole packet.
   if(maxSteps!==Infinity&&r.status==="cancelled"){result[placement]=r.status;if(r.provider_id)break;continue;}
+  // A blocked CPBot placement does not consume the fast-send budget or block siblings.
+  if(spec.cpbotSelected&&!["queued","uploaded","published_pending_verification"].includes(r.status)){
+   if(r.status==="claimed"&&now-Date.parse(r.updated_at)>900000){
+    await d.update(r,"claimed",{status:"needs_review"});result[placement]="needs_review";
+   }else result[placement]=r.status;
+   continue;
+  }
   if(steps>=maxSteps)break;
   steps++;
   if(r.status==="published_pending_verification"){
    if(r.provider_id){try{if(await d.verifyPresent(placement,r.provider_id)&&await d.update(r,r.status,{status:"published"})){result[placement]="published";continue;}}catch(error){diagnostic(error,placement,"readback");/* no repeat POST */}}
-   result[placement]="published_pending_verification";break;
+   result[placement]="published_pending_verification";if(spec.cpbotSelected)continue;break;
   }
-  if(r.status==="claimed"&&now-Date.parse(r.updated_at)>900000){await d.update(r,"claimed",{status:"needs_review"});result[placement]="needs_review";break;}
+  if(r.status==="claimed"&&now-Date.parse(r.updated_at)>900000){await d.update(r,"claimed",{status:"needs_review"});result[placement]="needs_review";if(spec.cpbotSelected)continue;break;}
   const current=()=>now+Date.now()-started; const started=Date.now();
   const expired=()=>Date.parse(spec.expiresAt)<=current()||(story(placement)&&Date.parse(spec.expiresAt)-current()<86400000);
   if(expired()){if(["queued","uploaded"].includes(r.status))await d.update(r,r.status,{status:"cancelled"});result[placement]="cancelled";continue;}
-  if(r.status!=="queued"&&r.status!=="uploaded"){result[placement]=r.status;break;}
-  try{await d.checkCanonical();await d.checkAsset(placement);await d.preflight();}catch(error){diagnostic(error,placement,"prerequisite");result[placement]="prerequisite_pending";break;}
+  if(r.status!=="queued"&&r.status!=="uploaded"){result[placement]=r.status;if(spec.cpbotSelected)continue;break;}
+  try{await d.checkCanonical();}catch(error){diagnostic(error,placement,"prerequisite");result[placement]="prerequisite_pending";break;}
+  try{await d.checkAsset(placement);}catch(error){diagnostic(error,placement,"prerequisite");result[placement]="prerequisite_pending";if(spec.cpbotSelected)continue;break;}
+  try{await d.preflight();}catch(error){diagnostic(error,placement,"prerequisite");result[placement]="prerequisite_pending";break;}
   const claimFrom=r.status;
   if(r.status==="uploaded"){
-   if(!placement.startsWith("instagram_")||!numericId(r.upload_id)){await d.update(r,"uploaded",{status:"needs_review"});result[placement]="needs_review";break;}
+   if(!placement.startsWith("instagram_")||!numericId(r.upload_id)){await d.update(r,"uploaded",{status:"needs_review"});result[placement]="needs_review";if(spec.cpbotSelected)continue;break;}
    let state:unknown;
-   try{state=await d.poll(r.upload_id);}catch(error){diagnostic(error,placement,"poll");result[placement]="uploaded";break;}
-   if(state==="IN_PROGRESS"){if(current()-Date.parse(r.created_at)>3600000){await d.update(r,"uploaded",{status:"needs_review"});result[placement]="needs_review";}else result[placement]="uploaded";break;}
-   if(state!=="FINISHED"){await d.update(r,"uploaded",{status:"needs_review"});result[placement]="needs_review";break;}
+   try{state=await d.poll(r.upload_id);}catch(error){diagnostic(error,placement,"poll");result[placement]="uploaded";if(spec.cpbotSelected)continue;break;}
+   if(state==="IN_PROGRESS"){if(current()-Date.parse(r.created_at)>3600000){await d.update(r,"uploaded",{status:"needs_review"});result[placement]="needs_review";}else result[placement]="uploaded";if(spec.cpbotSelected)continue;break;}
+   if(state!=="FINISHED"){await d.update(r,"uploaded",{status:"needs_review"});result[placement]="needs_review";if(spec.cpbotSelected)continue;break;}
   }
-  if(!await d.update(r,claimFrom,{status:"claimed"})){result[placement]="already_claimed";break;}
+  if(!await d.update(r,claimFrom,{status:"claimed"})){result[placement]="already_claimed";if(spec.cpbotSelected)continue;break;}
   let journaled=r.upload_id;
   try{
    if(expired())throw new Error("meta_relay_expired");
@@ -99,7 +108,7 @@ export async function runSocialRelay(d:RelayDeps,now=Date.now(),spec:RelaySpec=L
     if(!await d.update({...r,status:"claimed",upload_id:journaled},"claimed",{status:next,upload_id:id}))throw new Error("meta_relay_journal_failed");
     journaled=id;
    });
-   if("pending" in receipt){if(receipt.uploadId!==journaled)throw new Error("meta_relay_container_mismatch");result[placement]="uploaded";break;}
+   if("pending" in receipt){if(receipt.uploadId!==journaled)throw new Error("meta_relay_container_mismatch");result[placement]="uploaded";if(spec.cpbotSelected)continue;break;}
    if(receipt.uploadId!==journaled||!receipt.providerId)throw new Error("meta_relay_receipt_mismatch");
    const publishedAt=new Date(current()).toISOString();
    if(!await d.update({...r,status:"claimed",upload_id:journaled},"claimed",{status:"published_pending_verification",provider_id:receipt.providerId,published_at:publishedAt,expires_at:dueAt(placement,publishedAt,spec.expiresAt)}))throw new Error("meta_relay_receipt_write_failed");
@@ -107,14 +116,14 @@ export async function runSocialRelay(d:RelayDeps,now=Date.now(),spec:RelaySpec=L
    try{
     if(await d.verifyPresent(placement,receipt.providerId)&&await d.update({...r,status:"published_pending_verification",provider_id:receipt.providerId,upload_id:journaled},"published_pending_verification",{status:"published"})){result[placement]="published";continue;}
    }catch(error){diagnostic(error,placement,"readback");/* safely pending */}
-   result[placement]="published_pending_verification";break;
+   result[placement]="published_pending_verification";if(spec.cpbotSelected)continue;break;
   }catch(error){
    diagnostic(error,placement,"publication");
    // Ambiguity after a provider POST is never retried automatically. A journaled
    // IG container is eligible for polling only when begin returned pending.
    await d.update({...r,upload_id:journaled},"claimed",{status:"needs_review"}).catch(()=>undefined);
    if(placement.startsWith("instagram_"))await d.update({...r,upload_id:journaled},"uploaded",{status:"needs_review"}).catch(()=>undefined);
-   result[placement]="needs_review";break;
+   result[placement]="needs_review";if(spec.cpbotSelected)continue;break;
   }
  }
  return result;

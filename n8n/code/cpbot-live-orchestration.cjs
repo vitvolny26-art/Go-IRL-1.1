@@ -19,12 +19,24 @@ function buildManifest(ready,source,renderer,selected,targets){
  throw Error("CPBOT_SOURCE_OR_RENDERER_HOLD");
  const sb=renderer.site_asset_binding;
  if(!sb||sb.cover_url!==ready.site_cover||sb.portrait_url!==ready.portrait||!hash(sb.portrait_sha256)||!prodAsset(sb.cover_url)||!prodAsset(sb.portrait_url))throw Error("CPBOT_PORTRAIT_BINDING_HOLD");
+ const ref=renderer.reference_proof_v1,d=ref?.derivation,side=d?.source_width;
+ const dims={site:[1200,900],telegram:[1080,1080],fb_feed:[1080,1350],ig_feed:[1080,1350],fb_story:[1080,1920],ig_story:[1080,1920]};
+ const roles={site:'cover',telegram:'telegram',fb_feed:'feed',ig_feed:'feed',fb_story:'story',ig_story:'story'};
+ if(ref?.media_standard!=='AFISHI_3SRC_4OUT_V1'||d?.standard!==ref.media_standard||d?.method!=='center_crop_10_each_v1'||
+ !Number.isSafeInteger(side)||side<1350||side>6000||side%10!==0||side!==d.source_height||d.crop_x!==side/10||d.crop_y!==0||d.crop_width!==side*8/10||d.crop_height!==side||
+ d.safe_left_pct!==15||d.safe_right_pct!==15||d.physical_outputs!==4||d.actual_generation_count!==0||renderer.actual_generation!==false||
+ !hash(d.parent_square_sha256)||d.parent_square_sha256!==d.source_hashes?.square||d.source_hashes?.cover!==ref.variants?.cover?.sha256||d.source_hashes?.story!==ref.variants?.story?.sha256||
+ d.telegram_sha256!==ref.variants?.telegram?.sha256||d.feed_sha256!==ref.variants?.feed?.sha256||
+ !Array.isArray(d.important_bbox)||d.important_bbox.length!==4||!d.important_bbox.every(Number.isFinite)||d.important_bbox[0]<.15||d.important_bbox[2]>.85||d.important_bbox[1]<0||d.important_bbox[3]>1||d.important_bbox[2]<=d.important_bbox[0]||d.important_bbox[3]<=d.important_bbox[1]||
+ source.media_revision!=='afishi-v2-'+sha(JSON.stringify([d.source_hashes.cover,d.source_hashes.square,d.source_hashes.story,d.method,side])).slice(0,32))throw Error('CPBOT_AFISHI_CROP_HOLD');
  const specs=channels.map(channel=>{
   const a=renderer.assets.filter(x=>x.channel===channel);
   if(a.length!==1||!prodAsset(a[0].asset_url)||!hash(a[0].asset_sha256)||typeof a[0].caption!=="string"||!a[0].caption||
    !a[0].asset_id||!Number.isInteger(a[0].width)||!Number.isInteger(a[0].height)||
    !targets[channel]||typeof targets[channel]!=="string"||targets[channel].startsWith("fixture:"))throw Error("CPBOT_ASSET_BINDING_HOLD");
   const x=a[0];
+  if(x.width!==dims[channel][0]||x.height!==dims[channel][1]||x.asset_sha256!==ref.variants[roles[channel]]?.sha256)throw Error("CPBOT_AFISHI_FORMAT_HOLD");
+  if(channel==="telegram"&&x.asset_url===ready.site_cover)throw Error("CPBOT_AFISHI_TELEGRAM_HOLD");
   if(channel==="site"&&x.asset_url!==ready.site_cover)throw Error("CPBOT_COVER_BINDING_HOLD");
   return {channel,target:targets[channel],caption_sha256:sha(x.caption),asset_sha256:x.asset_sha256,source_sha256:source.source_sha256,asset_id:x.asset_id,width:x.width,height:x.height,rights_verified:true};
  });

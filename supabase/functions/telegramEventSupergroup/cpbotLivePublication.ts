@@ -76,7 +76,7 @@ export function createLivePorts(port:Port,wire:Obj,digest:string,anonKey:string,
     readApprovedTelegramMedia:async r=>{
       if(!seal?.telegramAssetUrl||typeof seal.caption!=="string")return null;
       const bytes=await readSealedAsset(seal.telegramAssetUrl,r.assetSha256,fetcher);
-      return bytes?{bytes,mime:"image/jpeg",caption:seal.caption,width:1200,height:900}:null;
+      return bytes?{bytes,mime:"image/jpeg",caption:seal.caption,width:1080,height:1080}:null;
     },
     sendTelegramPhoto:async (target,media)=>{
       // Recheck durable authorization immediately before the only provider call.
