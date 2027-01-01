@@ -44,7 +44,7 @@ describe("operator alert", () => {
   });
 
   it("sends a claimed alert without link previews", async () => {
-    const fetchImpl = vi.fn().mockResolvedValue(new Response("{}", { status: 200 }));
+    const fetchImpl = vi.fn().mockResolvedValue(new Response(JSON.stringify({ ok: true, result: { message_id: 42, chat: { id: 123 } } }), { status: 200 }));
     await expect(sendClaimedTelegramAlert("worker failure / unsafe", "alert", {
       botToken: "token",
       chatId: "123",
@@ -67,8 +67,22 @@ describe("operator alert", () => {
       }),
     );
   });
-});
+  it("rejects Telegram ok:false despite HTTP 200", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(new Response(JSON.stringify({ ok: false }), { status: 200 }));
+    await expect(sendClaimedTelegramAlert("error", "alert", {
+      botToken: "token", chatId: "123", claim: async () => true, fetchImpl,
+    })).rejects.toThrow("operator_alert_telegram_invalid_receipt");
+  });
 
+  it("rejects missing or mismatched Telegram receipts", async () => {
+    for (const payload of ["{}", "not-json", JSON.stringify({ ok: true, result: { message_id: 1, chat: { id: 456 } } })]) {
+      const fetchImpl = vi.fn().mockResolvedValue(new Response(payload, { status: 200 }));
+      await expect(sendClaimedTelegramAlert("error", "alert", {
+        botToken: "token", chatId: "123", claim: async () => true, fetchImpl,
+      })).rejects.toThrow("operator_alert_telegram_invalid_receipt");
+    }
+  });
+});
 
 describe("operator issue alerts", () => {
   const issues = { clientErrors: [], jobErrors: [], failedCalls: 0, cronFailures: [] };
