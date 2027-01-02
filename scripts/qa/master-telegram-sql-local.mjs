@@ -28,7 +28,7 @@ insert into public.beauty_professional_services values('33333333-3333-4333-8333-
 insert into public.beauty_share_cards values('${id}','ready','fixture','2027-01-01','2027-01-01','fixture-owner/beauty-share-card/generated/fixture/telegram/cs.jpg',array['33333333-3333-4333-8333-333333333333'::uuid]);
 insert into storage.objects values('44444444-4444-4444-8444-444444444444','beauty-share-cards','fixture-owner/beauty-share-card/generated/fixture/telegram/cs.jpg','{"mimetype":"image/jpeg"}','2027-01-01');
 `);
-await db.exec(await readFile(new URL(process.env.MASTER_TG_MIGRATION_URL || '../../supabase/migrations/20270102140000_master_telegram_publication_ledger.sql',import.meta.url),'utf8'));
+await db.exec(await readFile(new URL(process.env.MASTER_TG_MIGRATION_URL || '../../supabase/migrations/20270102140001_master_telegram_publication_ledger.sql',import.meta.url),'utf8'));
 await eq('select public.master_tg_enabled()',[],false,'default disabled');
 await eq("select has_table_privilege('authenticated','public.master_telegram_publications','select')",[],false,'private ledger');
 await eq("select has_function_privilege('authenticated','public.master_tg_claim(uuid,text)','execute')",[],false,'claim ACL');
