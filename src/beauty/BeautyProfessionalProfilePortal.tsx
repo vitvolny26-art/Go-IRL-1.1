@@ -33,7 +33,7 @@ import "./beauty-portfolio-rail.css";
 
 type OpenProfile = {
   slug: string;
-  opener: HTMLElement;
+  opener: HTMLElement | null;
 };
 
 const locale: Record<Language, string> = {
@@ -284,11 +284,34 @@ const price = (value: number, currency: string, language: Language) =>
 export function BeautyProfessionalProfilePortal() {
   const language = useAppStore((state) => state.language);
   const selectedCityId = useAppStore((state) => state.selectedCityId);
-  const [openProfile, setOpenProfile] = useState<OpenProfile | null>(null);
+  const [openProfile, setOpenProfile] = useState<OpenProfile | null>(() => {
+    const slug = new URLSearchParams(window.location.search).get("master");
+    return window.location.pathname === "/services" && slug && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)
+      ? { slug, opener: null } : null;
+  });
+  const closeProfile = () => {
+    if (new URLSearchParams(window.location.search).has("master")) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("master");
+      window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+    }
+    setOpenProfile(null);
+  };
   const [selectedImage, setSelectedImage] = useState<{ url: string; alt: string } | null>(null);
   const [professionals, setProfessionals] = useState<ServicesProfessional[]>([]);
   const [state, setState] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const text = copy[language];
+
+  useEffect(() => {
+    const syncDeepLink = () => {
+      const slug = window.location.pathname === "/services"
+        ? new URLSearchParams(window.location.search).get("master") : null;
+      setOpenProfile(slug && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)
+        ? { slug, opener: null } : null);
+    };
+    window.addEventListener("popstate", syncDeepLink);
+    return () => window.removeEventListener("popstate", syncDeepLink);
+  }, []);
 
   useEffect(() => {
     const captureProfileOpen = (event: MouseEvent) => {
@@ -331,7 +354,7 @@ export function BeautyProfessionalProfilePortal() {
       if (event.key !== "Escape") return;
       if (selectedImage) return setSelectedImage(null);
       const nestedOverlayOpen = document.querySelector(".service-sheet-backdrop, .service-popup-backdrop");
-      if (!nestedOverlayOpen) setOpenProfile(null);
+      if (!nestedOverlayOpen) closeProfile();
     };
     window.addEventListener("keydown", closeOnEscape);
     return () => {
@@ -349,15 +372,16 @@ export function BeautyProfessionalProfilePortal() {
   if (!openProfile) return null;
 
   const triggerCardAction = (selector: string) => {
-    const wrapper = openProfile.opener.closest<HTMLElement>("[data-beauty-slug]");
+    const wrapper = openProfile.opener?.closest<HTMLElement>("[data-beauty-slug]")
+      || document.querySelector<HTMLElement>(`[data-beauty-slug="${openProfile.slug}"]`);
     window.requestAnimationFrame(() => wrapper?.querySelector<HTMLButtonElement>(selector)?.click());
   };
 
   if (state !== "ready" || !summary) {
     return createPortal(
-      <div className="beauty-pro-profile-backdrop" onPointerDown={() => setOpenProfile(null)}>
+      <div className="beauty-pro-profile-backdrop" onPointerDown={closeProfile}>
         <section className="beauty-pro-profile-shell beauty-pro-profile-state" role="dialog" aria-modal="true" aria-label={text.eyebrow} onPointerDown={(event) => event.stopPropagation()}>
-          <button className="beauty-pro-profile-close" type="button" aria-label={text.close} onClick={() => setOpenProfile(null)}><X /></button>
+          <button className="beauty-pro-profile-close" type="button" aria-label={text.close} onClick={closeProfile}><X /></button>
           <Sparkles />
           <strong>{state === "error" ? text.unavailable : text.loading}</strong>
         </section>
@@ -369,7 +393,7 @@ export function BeautyProfessionalProfilePortal() {
   return createPortal(
     <BeautyProfessionalProfileContent
       summary={summary} language={language} triggerCardAction={triggerCardAction}
-      onClose={() => setOpenProfile(null)} selectedImage={selectedImage} setSelectedImage={setSelectedImage} />,
+      onClose={closeProfile} selectedImage={selectedImage} setSelectedImage={setSelectedImage} />,
     document.body,
   );
 }
