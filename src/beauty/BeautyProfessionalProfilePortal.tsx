@@ -25,6 +25,7 @@ import {
 import { barberArtwork, massageArtwork, hairdresserArtwork, resolveServiceArtwork } from "../services/serviceArtwork";
 import { loadProfessionalDirectory, type ServicesProfessional } from "../services/servicesProfessionalDirectory";
 import { useAppStore } from "../store";
+import { showBackButton } from "../telegram";
 import type { Language } from "../types";
 import { buildBeautyProfessionalProfileSummary, type BeautyProfessionalProfileSummary } from "./beautyProfessionalProfileModel";
 import { beautyProfessionalPhotoPortfolioId } from "./beautyProfessionalPhoto";
@@ -344,6 +345,14 @@ export function BeautyProfessionalProfilePortal() {
       });
     return () => { active = false; };
   }, [language, openProfile, selectedCityId]);
+
+  useEffect(() => {
+    if (!openProfile) return;
+    return showBackButton(() => {
+      if (selectedImage) setSelectedImage(null);
+      else closeProfile();
+    }, { priority: 100 });
+  }, [openProfile, selectedImage]);
 
   useEffect(() => {
     if (!openProfile) return;
