@@ -71,6 +71,9 @@ describe("Masters Telegram Mini App direct launch", () => {
     expect(masterMiniAppCatalogPath("hairdresser-ludmila")).toBe("/services?master=ludmila");
     expect(masterMiniAppCatalogPath("hairdresser-ludmila__tgmsg")).toBe("/services?master=ludmila");
     expect(masterMiniAppCatalogPath("barber-viktor")).toBe("/services?master=viktor");
+    // Telegram routing must not rewrite the independently addressable public web URL.
+    const { buildMasterPublicLink } = await import("./beautyPublicSlug");
+    expect(buildMasterPublicLink("hairdresser", "ludmila")).toBe("/master/hairdresser/ludmila");
     expect(masterMiniAppCatalogPath("invalid--master")).toBeNull();
     expect(masterMiniAppCatalogPath("m1-admin")).toBeNull();
     expect(masterMiniAppCatalogPath(null)).toBeNull();
