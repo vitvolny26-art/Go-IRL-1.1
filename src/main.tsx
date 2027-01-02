@@ -387,7 +387,11 @@ if (window.location.pathname === "/" && window.Telegram?.WebApp?.initData) {
     // Telegram public master invitations open inside the normal app shell.
     // Standalone /master/... URLs remain untouched for web visitors.
     const masterPath = masterMiniAppCatalogPath(window.Telegram.WebApp.initDataUnsafe?.start_param);
-    if (masterPath) window.history.replaceState(null, "", masterPath);
+    if (masterPath) {
+      // Preserve an in-app catalog history entry for Android/system Back.
+      window.history.replaceState(null, "", "/services");
+      window.history.pushState({ goIrlMasterOverlay: true }, "", masterPath);
+    }
   }
 }
 const adminRoute = resolveAdminRoute(window.location.pathname);
