@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { cityPostersTelegramTarget } from "./city-posters/events/cityPostersEntryKind";
 
 const page = readFileSync(resolve(process.cwd(), "src/city-posters/CityPostersPage.tsx"), "utf8");
 const repository = readFileSync(resolve(process.cwd(), "src/city-posters/events/cityPostersEventRepository.ts"), "utf8");
@@ -8,6 +9,7 @@ const catalog = readFileSync(resolve(process.cwd(), "src/city-posters/events/Cit
 const styles = readFileSync(resolve(process.cwd(), "src/city-posters/city-posters.css"), "utf8");
 const migration = readFileSync(resolve(process.cwd(), "supabase/migrations/20260924103000_afishi007_city_posters_visibility_pipeline.sql"), "utf8");
 const launch = readFileSync(resolve(process.cwd(), "src/launchSurface.ts"), "utf8");
+const entry = readFileSync(resolve(process.cwd(), "src/app-entry.ts"), "utf8");
 
 describe("AFISHI007 City Posters visibility pipeline", () => {
   it("keeps the generic canonical catalog available with the six-category Home navigation", () => {
@@ -46,7 +48,11 @@ describe("AFISHI007 City Posters visibility pipeline", () => {
   });
 
   it("routes Telegram promotion deep links into the exact Offers surface in the Mini App", () => {
-    expect(launch).toContain('new URL("/offers", window.location.origin)');
+    expect(cityPostersTelegramTarget("kino-days", { vertical: "cinema", subcategory: "promotion" })).toBe("/offers?event=kino-days");
+    expect(cityPostersTelegramTarget("festival", { vertical: "festivals" })).toBe("/city-posters?detail=festival");
+    expect(entry).toContain("target = cityPostersTelegramTarget(cityPosterSlug, row)");
+    expect(entry).toContain('window.history.replaceState(null, "", target)');
+    expect(launch).not.toContain("window.location.assign(");
     expect(launch).not.toContain('useAppStore.setState({ selectedCityId: "olomouc", view: "discover" })');
     expect(page).toContain("focusedEventSlug");
     expect(page).toContain('focusedSlug={focusedEventSlug}');

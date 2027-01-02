@@ -8,6 +8,11 @@ export const requestLaunchSurface = () => {
   }
 };
 
+// The independent City Posters entry must inspect this without consuming it before main starts.
+export const hasLaunchSurfaceRequest = () => {
+  try { return sessionStorage.getItem(forceLaunchStorageKey) === "1"; } catch { return false; }
+};
+
 export const consumeLaunchSurfaceRequest = () => {
   try {
     const requested = sessionStorage.getItem(forceLaunchStorageKey) === "1";

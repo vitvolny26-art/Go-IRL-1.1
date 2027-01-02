@@ -11,7 +11,8 @@ describe("Activity invite For You focus", () => {
     expect(inviteFlow).toContain("setFocusedInviteActivityId(invitedActivity.id)");
     expect(inviteFlow).toContain("store.setSelectedCity(invitedActivity.cityId)");
     expect(inviteFlow).toContain('store.setView("discover")');
-    expect(inviteFlow).not.toContain("openActivity(invitedActivity)");
+    expect(inviteFlow).toContain("setSelected(getTelegramWebApp()?.initData && parsedStartParam?.eventId ? invitedActivity : null)");
+    expect(inviteFlow).not.toContain("window.location.assign(");
 
     expect(source).toContain("focusedActivityId={focusedInviteActivityId}");
     expect(source).toContain('store.view !== "discover" && focusedInviteActivityId');

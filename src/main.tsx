@@ -27,6 +27,8 @@ import { resolveAdminRoute } from "./admin/adminSession";
 import { isProfilePath } from "./profile/profileRoute";
 import { useAppStore } from "./store";
 import { defaultDomainEntryView, normalizeAppPath, servicesMiniAppCatalogEntry } from "./appDomainRoutes";
+import { isValidInvitationEventId } from "./invitationLink";
+import { hasLaunchSurfaceRequest } from "./launchNavigation";
 import { LaunchPage } from "./LaunchPage";
 import { AppErrorBoundary } from "./components/AppErrorBoundary";
 import { resolveLaunchSurface, type LaunchSurface } from "./launchSurface";
@@ -380,13 +382,16 @@ const ServicesCatalogView = lazy(() => import("./services/ServicesClientViews").
 const ServicesExperiencePortals = lazy(() => import("./services/ServicesExperiencePortals").then((module) => ({ default: module.ServicesExperiencePortals })));
 const queryClient = new QueryClient();
 // Resolve Telegram launch navigation before any admin/cabinet route is selected.
-if (window.location.pathname === "/" && window.Telegram?.WebApp?.initData) {
+if (window.location.pathname === "/" && window.Telegram?.WebApp?.initData && !hasLaunchSurfaceRequest()) {
   const startParam = window.Telegram.WebApp.initDataUnsafe?.start_param;
   const servicesEntry = servicesMiniAppCatalogEntry(startParam);
   const privatePath = masterTelegramPathForStart(startParam, true);
   if (servicesEntry) {
     window.history.replaceState(null, "", servicesEntry.path);
     useAppStore.setState({ view: servicesEntry.view, selectedCategory: null });
+  } else if (startParam && isValidInvitationEventId(startParam)) {
+    window.history.replaceState(null, "", "/activities");
+    useAppStore.setState({ view: "discover", selectedCategory: null });
   } else if (privatePath) window.history.replaceState(null, "", privatePath);
   else {
     // Telegram public master invitations open inside the normal app shell.

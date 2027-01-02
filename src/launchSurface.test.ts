@@ -60,7 +60,7 @@ describe("resolveLaunchSurface", () => {
     }
   });
 
-  it("routes City Posters Telegram startapp links to the exact offer in the Mini App", () => {
+  it("does not redirect a City Posters intent already resolved by app-entry", () => {
     const assign = vi.fn();
     vi.stubGlobal("window", {
       location: { hostname: "go-irl.fun", origin: "https://go-irl.fun", assign },
@@ -71,11 +71,19 @@ describe("resolveLaunchSurface", () => {
         hash: "",
         search: "",
         telegramStartParam: "city-poster-noc-vedy-2026-ostrava",
-      })).toBe("app");
-      expect(assign).toHaveBeenCalledWith("/offers?event=noc-vedy-2026-ostrava");
+      })).toBe("launch");
+      expect(assign).not.toHaveBeenCalled();
+      expect(resolveLaunchSurface({ pathname: "/offers", hash: "", search: "?event=noc-vedy-2026-ostrava", telegramStartParam: "city-poster-noc-vedy-2026-ostrava" })).toBe("app");
+      expect(assign).not.toHaveBeenCalled();
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it("keeps the boot-routed Activity UUID in the full app but allows returning home", () => {
+    const id = "3b172dd9-d5e2-4328-86a4-d4107a6359fc";
+    expect(resolveLaunchSurface({ pathname: "/activities", hash: "", search: "", telegramStartParam: id })).toBe("app");
+    expect(resolveLaunchSurface({ pathname: "/", hash: "", search: "", telegramStartParam: id })).toBe("launch");
   });
 
   it("returns to the GO IRL launch chooser from an opened City Posters offer", () => {
