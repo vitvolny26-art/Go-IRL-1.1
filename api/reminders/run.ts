@@ -214,6 +214,19 @@ export async function handleReminderRun(request: Request) {
       return json(200,await runEventNotificationWorker(repository,dispatcher,20));
     } catch {return json(503,{error:"promotion_notify_failed"});}
   }
+  if (mode === "master-telegram-publish-v1") {
+    if (!isReminderWorkerAuthorized(request)) return json(401,{error:"unauthorized"});
+    if (request.method!=="POST") return json(405,{error:"method_not_allowed"});
+    if (readEnv("MASTER_TELEGRAM_ENABLED")!=="true") return json(503,{error:"master_telegram_disabled"});
+    try {
+      const body=await request.json() as {id?:string};
+      if(!body||Object.keys(body).length!==1||typeof body.id!=="string")return json(400,{error:"master_telegram_input"});
+      const db=createClient(requireEnv("SUPABASE_URL"),requireEnv("SUPABASE_SERVICE_ROLE_KEY"),{auth:{persistSession:false,autoRefreshToken:false}});
+      const botId=Number(requireEnv("MASTER_TELEGRAM_EXPECTED_BOT_ID"));
+      const {publishMasterTelegram,sendMasterTelegramOnce}=await import("../_shared/master-telegram-worker.js");
+      return json(200,await publishMasterTelegram(db,body.id,botId,(row,bytes,url)=>sendMasterTelegramOnce(requireEnv("TELEGRAM_BOT_TOKEN"),botId,row,bytes,url)));
+    } catch {return json(409,{error:"master_telegram_held"});}
+  }
   if (mode === "city-posters-maintenance") return handleCityPostersMaintenance(request);
   if (mode === "meta-master-prepared-preview" || mode === "meta-master-prepared-stage") {
     // Authenticated exact feed admission; stage writes only a verified private JPEG. Unknown or invalid
@@ -461,6 +474,18 @@ export async function handleReminderRun(request: Request) {
         50,
       ),
     );
+    // Existing VPS reminder cadence; one explicitly approved master Telegram item at most.
+    // Default OFF. No Meta enrollment or re-send when a claim is uncertain.
+    if(vpsCoreOnly&&readEnv("MASTER_TELEGRAM_ENABLED")==="true"){
+      try{
+        const ready=await serviceClient.rpc("master_tg_ready");
+        if(!ready.error&&typeof ready.data==="string"){
+          const botId=Number(requireEnv("MASTER_TELEGRAM_EXPECTED_BOT_ID"));
+          const {publishMasterTelegram,sendMasterTelegramOnce}=await import("../_shared/master-telegram-worker.js");
+          await publishMasterTelegram(serviceClient,ready.data,botId,(row,bytes,url)=>sendMasterTelegramOnce(requireEnv("TELEGRAM_BOT_TOKEN"),botId,row,bytes,url));
+        }
+      }catch{console.warn("master_telegram_worker_held");}
+    }
     let groupReminders: unknown;
     try {
       groupReminders = await runGroupEventReminders(serviceClient, requireEnv("TELEGRAM_BOT_TOKEN"));

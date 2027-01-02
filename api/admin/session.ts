@@ -6,7 +6,7 @@ import { fetchBeautyMasterRequests } from "../_shared/beauty-master-requests.js"
 import { checkInstagramPublisherReadiness } from "../_shared/instagram-publisher-readiness.js";
 import { publishSocialEvent, type SocialPublishLanguage, type SocialPublishTarget } from "../_shared/social-publishing.js";
 import { createVercelHandler } from "../_shared/vercel-handler.js";
-import { requireEnv } from "../_shared/env.js";
+import { requireEnv, readEnv } from "../_shared/env.js";
 import { handleOffers } from "../_shared/offers.js";
 
 const json = (status: number, payload: unknown) => new Response(JSON.stringify(payload), {
@@ -156,6 +156,12 @@ export async function handleAdminSession(request: Request) {
     if (cabinetHandoffActions.has(action)) {
       const handoff = await handleCabinetHandoff(body,result);
       return json(handoff.status,handoff.payload);
+    }
+    if ((action==="master_telegram_prepare"||action==="master_telegram_moderate")&&body) {
+      if(result.role!=="superadmin")return json(403,{error:"access_denied"});
+      if(readEnv("MASTER_TELEGRAM_ENABLED")!=="true")return json(503,{error:"master_telegram_disabled"});
+      const {handleMasterTelegramAdmin}=await import("../_shared/master-telegram-admin.js");
+      return handleMasterTelegramAdmin(body,result.userKey);
     }
     if ((action === "social019_prepare" || action === "social019_status") && body) {
       const { handleSocial019Consent } = await import("../_shared/social019-feed-consent.js");
