@@ -221,3 +221,7 @@
     margin:12px 0 0!important;
   }
 }
+
+/* Master modal scrolls independently of the app shell and Telegram viewport. */
+.beauty-pro-profile-backdrop:not(.beauty-pro-profile-backdrop--page){overscroll-behavior:contain}
+.beauty-pro-profile-backdrop:not(.beauty-pro-profile-backdrop--page) .beauty-pro-profile-shell{overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;max-height:calc(100dvh - env(safe-area-inset-top, 0px));}

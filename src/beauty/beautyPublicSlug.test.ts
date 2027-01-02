@@ -64,3 +64,18 @@ describe("categorized master links", () => {
     expect(buildTelegramMasterShareInviteUrl("hairdresser","ludmila","GOirl_bot")).toBe("https://t.me/GOirl_bot?startapp=hairdresser-ludmila__tgmsg");
   });
 });
+
+describe("Masters Telegram Mini App direct launch", () => {
+  it("opens a public master inside the full Services shell instead of a standalone page", async () => {
+    const { masterMiniAppCatalogPath } = await import("./beautyPublicSlug");
+    expect(masterMiniAppCatalogPath("hairdresser-ludmila")).toBe("/services?master=ludmila");
+    expect(masterMiniAppCatalogPath("hairdresser-ludmila__tgmsg")).toBe("/services?master=ludmila");
+    expect(masterMiniAppCatalogPath("barber-viktor")).toBe("/services?master=viktor");
+    // Telegram routing must not rewrite the independently addressable public web URL.
+    const { buildMasterPublicLink } = await import("./beautyPublicSlug");
+    expect(buildMasterPublicLink("hairdresser", "ludmila")).toBe("/master/hairdresser/ludmila");
+    expect(masterMiniAppCatalogPath("invalid--master")).toBeNull();
+    expect(masterMiniAppCatalogPath("m1-admin")).toBeNull();
+    expect(masterMiniAppCatalogPath(null)).toBeNull();
+  });
+});

@@ -125,3 +125,9 @@ export const buildTelegramMasterShareInviteUrl = (profession: MasterProfessionRo
   const start = profession ? buildTelegramMasterInviteStartParam(profession, slug) : (isValidMasterPublicSlug(slug) ? `master-${slug}` : "");
   return start ? buildTelegramBeautyUrl(start + telegramBeautyMessageStartParamSuffix, bot, app) : null;
 };
+
+/** Telegram public master launch stays inside the full Services shell; web routes are separate. */
+export const masterMiniAppCatalogPath = (startParam: string | null | undefined) => {
+  const master = parseMasterStartParam(startParam);
+  return master ? `/services?master=${encodeURIComponent(master.slug)}` : null;
+};
