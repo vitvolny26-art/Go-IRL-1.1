@@ -292,9 +292,13 @@ export function BeautyProfessionalProfilePortal() {
   });
   const closeProfile = () => {
     if (new URLSearchParams(window.location.search).has("master")) {
-      const url = new URL(window.location.href);
-      url.searchParams.delete("master");
-      window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+      if (window.history.state?.goIrlMasterOverlay === true) {
+        window.history.back();
+      } else {
+        const url = new URL(window.location.href);
+        url.searchParams.delete("master");
+        window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+      }
     }
     setOpenProfile(null);
   };
