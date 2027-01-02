@@ -205,6 +205,23 @@ actualServe(async (request) => {
     const exactCityPostersServiceRoleAuthorized = apiKeyServiceRoleAuthorized || bearerServiceRoleAuthorized;
     const trustedAuthorization = apiKeyServiceRoleAuthorized && serviceRoleKey ? `Bearer ${serviceRoleKey}` : authorization;
 
+    if (action === "cpbot_private_editor_v1") {
+      const { handleCpbotPrivateEditor } = await import("./cpbotPrivateEditorEdge.ts");
+      const enabled = Deno.env.get("CPBOT_PRIVATE_EDITOR_ENABLED") === "true"
+        && ["https://tygfsvjkznypilfyyvdc.supabase.co", "https://fgajrdwtpvmhgnxhwjqs.supabase.co"].includes(supabaseUrl)
+        && Boolean(serviceRoleKey);
+      return handleCpbotPrivateEditor(request, {
+        enabled,
+        token: Deno.env.get("CPBOT_PRIVATE_EDITOR_TOKEN") ?? "",
+        rpc: async (q, nonce, issuedMs) => {
+          const client = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false } });
+          const { data, error } = await client.rpc("cpbot_private_editor_gateway_v1", { q, nonce, issued_ms: issuedMs });
+          if (error) throw Error("EDITOR_RPC_HOLD");
+          return data;
+        },
+      });
+    }
+
     if (action === "cpbot_live_channel_dispatch") {
       // C06.5: separate, disabled-by-default live channel action. Legacy paths unchanged.
       const { dispatchCpbotLiveEdge } = await import("./cpbotLiveEdge.ts");
