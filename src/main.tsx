@@ -1,4 +1,5 @@
 import { publicMasterRoute } from "./services/masterPublicRoute";
+import { parseMasterStartParam } from "./beauty/beautyPublicSlug";
 import { lazy, StrictMode, Suspense, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -382,6 +383,16 @@ const queryClient = new QueryClient();
 if (window.location.pathname === "/" && window.Telegram?.WebApp?.initData) {
   const privatePath = masterTelegramPathForStart(window.Telegram.WebApp.initDataUnsafe?.start_param, true);
   if (privatePath) window.history.replaceState(null, "", privatePath);
+  else {
+    // Telegram public master invitations open inside the normal app shell.
+    // Standalone /master/... URLs remain untouched for web visitors.
+    const master = parseMasterStartParam(window.Telegram.WebApp.initDataUnsafe?.start_param);
+    if (master) {
+      const target = new URL("/services", window.location.origin);
+      target.searchParams.set("master", master.slug);
+      window.history.replaceState(null, "", target.pathname + target.search);
+    }
+  }
 }
 const adminRoute = resolveAdminRoute(window.location.pathname);
 const beautyPath = window.location.pathname.replace(/\/+$/, "");
