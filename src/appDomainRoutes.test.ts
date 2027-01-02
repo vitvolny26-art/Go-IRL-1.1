@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { defaultDomainEntryView, isActivitiesDomainPath, isOffersDomainPath, isServicesDomainPath, shouldShowInternalHeader } from "./appDomainRoutes";
+import { defaultDomainEntryView, isActivitiesDomainPath, isOffersDomainPath, isServicesDomainPath, servicesMiniAppCatalogEntry, shouldShowInternalHeader } from "./appDomainRoutes";
 
 describe("app domain routes", () => {
+  it("maps the exact public Services Telegram intent to the full catalog", () => {
+    expect(servicesMiniAppCatalogEntry("services")).toEqual({ path: "/services", view: "explore" });
+    for (const other of [undefined, null, "", "hairdresser-ludmila__tgmsg", "m1-admin", "/services", "services/../admin", "https://evil.test", "Services"]) {
+      expect(servicesMiniAppCatalogEntry(other)).toBeNull();
+    }
+  });
+
   it.each(["/activities", "/activities/", "/services", "/services/"])(
     "opens recommendations at the domain entry %s",
     (path) => expect(defaultDomainEntryView(path)).toBe("discover"),

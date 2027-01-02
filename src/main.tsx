@@ -26,7 +26,7 @@ import { masterTelegramPathForStart } from "./notifications/masterTelegramRoute"
 import { resolveAdminRoute } from "./admin/adminSession";
 import { isProfilePath } from "./profile/profileRoute";
 import { useAppStore } from "./store";
-import { defaultDomainEntryView, normalizeAppPath } from "./appDomainRoutes";
+import { defaultDomainEntryView, normalizeAppPath, servicesMiniAppCatalogEntry } from "./appDomainRoutes";
 import { LaunchPage } from "./LaunchPage";
 import { AppErrorBoundary } from "./components/AppErrorBoundary";
 import { resolveLaunchSurface, type LaunchSurface } from "./launchSurface";
@@ -379,14 +379,19 @@ const PublicMasterPage = lazy(() => import("./services/PublicMasterPage").then((
 const ServicesCatalogView = lazy(() => import("./services/ServicesClientViews").then((module) => ({ default: module.ServicesCatalogView })));
 const ServicesExperiencePortals = lazy(() => import("./services/ServicesExperiencePortals").then((module) => ({ default: module.ServicesExperiencePortals })));
 const queryClient = new QueryClient();
-// Resolve private Telegram navigation before any admin/cabinet route is selected.
+// Resolve Telegram launch navigation before any admin/cabinet route is selected.
 if (window.location.pathname === "/" && window.Telegram?.WebApp?.initData) {
-  const privatePath = masterTelegramPathForStart(window.Telegram.WebApp.initDataUnsafe?.start_param, true);
-  if (privatePath) window.history.replaceState(null, "", privatePath);
+  const startParam = window.Telegram.WebApp.initDataUnsafe?.start_param;
+  const servicesEntry = servicesMiniAppCatalogEntry(startParam);
+  const privatePath = masterTelegramPathForStart(startParam, true);
+  if (servicesEntry) {
+    window.history.replaceState(null, "", servicesEntry.path);
+    useAppStore.setState({ view: servicesEntry.view, selectedCategory: null });
+  } else if (privatePath) window.history.replaceState(null, "", privatePath);
   else {
     // Telegram public master invitations open inside the normal app shell.
     // Standalone /master/... URLs remain untouched for web visitors.
-    const masterPath = masterMiniAppCatalogPath(window.Telegram.WebApp.initDataUnsafe?.start_param);
+    const masterPath = masterMiniAppCatalogPath(startParam);
     if (masterPath) {
       // Preserve an in-app catalog history entry for Android/system Back.
       window.history.replaceState(null, "", "/services");

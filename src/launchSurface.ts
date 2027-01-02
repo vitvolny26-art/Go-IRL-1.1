@@ -1,4 +1,5 @@
 import { isLoggedOutBrowserGuest } from "./authSession";
+import { servicesMiniAppCatalogEntry } from "./appDomainRoutes";
 import { webAuthCallbackPath } from "./auth/webAuthFlow";
 import { parseBeautyStartAttribution, parseBeautyStartParam, parseMasterStartParam, buildMasterPublicLink } from "./beauty/beautyPublicSlug";
 import { isPublicGuestAppRoute } from "./guestAppAccess";
@@ -95,6 +96,8 @@ export const resolveLaunchSurface = ({
     return "app";
   }
   if (normalizedPath !== "") return "app";
+  // The Services intent is consumed at boot; returning home must not reopen it.
+  if (servicesMiniAppCatalogEntry(startParam)) return "launch";
   if (startParam) return "app";
   if (hash === "#activities" || hash === "#services") return "app";
   return "launch";

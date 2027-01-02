@@ -3,6 +3,10 @@ const uuidLikeSegment = "[^/?#]+";
 
 export const normalizeAppPath = (pathname: string) => pathname.replace(/\/+$/, "") || "/";
 
+// A public Telegram launch intent, never an activity ID or arbitrary URL.
+export const servicesMiniAppCatalogEntry = (startParam: string | null | undefined) =>
+  startParam === "services" ? { path: "/services", view: "explore" as const } : null;
+
 // Only domain entry points opt into recommendations. Explicit catalog, profile,
 // offer and deep-link routes retain their existing handling.
 export const defaultDomainEntryView = (pathname: string): "discover" | undefined => {
