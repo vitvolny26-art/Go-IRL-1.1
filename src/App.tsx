@@ -441,11 +441,8 @@ function App() {
       return;
     }
     if (startParam?.startsWith("city-poster-")) {
+      // app-entry has already selected the exact City Posters or Offers detail route.
       invitationHandled.current = true;
-      const eventSlug = startParam.slice("city-poster-".length).trim();
-      if (eventSlug) {
-        window.location.assign(`/city-posters?event=${encodeURIComponent(eventSlug)}`);
-      }
       return;
     }
     const activityEntryIntent = resolveActivityEntryIntent(window.location);
@@ -461,7 +458,8 @@ function App() {
       const invitedActivity = store.activities.find((item) => item.id === invitedId);
       if (invitedActivity) {
         invitationHandled.current = true;
-        setSelected(null);
+        // Telegram's Details button opens the full sheet; ordinary web /join keeps the card focus.
+        setSelected(getTelegramWebApp()?.initData && parsedStartParam?.eventId ? invitedActivity : null);
         setSelectedMembersOpen(false);
         setSelectedChatRequest(0);
         setFocusedInviteActivityId(invitedActivity.id);

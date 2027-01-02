@@ -372,7 +372,7 @@ export function CityPostersPage() {
             <ArrowLeft />
           </button>
         )}
-        onBrandClick={() => window.location.assign("/")}
+        onBrandClick={() => { requestLaunchSurface(); window.location.assign("/"); }}
         onCityChange={(cityId) => {
           setFocusedMovie(null);
           setFocusedEventSlug(null);

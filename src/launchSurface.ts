@@ -1,5 +1,7 @@
 import { isLoggedOutBrowserGuest } from "./authSession";
 import { servicesMiniAppCatalogEntry } from "./appDomainRoutes";
+import { cityPostersTelegramSlug } from "./city-posters/events/cityPostersEntryKind";
+import { isValidInvitationEventId } from "./invitationLink";
 import { webAuthCallbackPath } from "./auth/webAuthFlow";
 import { parseBeautyStartAttribution, parseBeautyStartParam, parseMasterStartParam, buildMasterPublicLink } from "./beauty/beautyPublicSlug";
 import { isPublicGuestAppRoute } from "./guestAppAccess";
@@ -72,16 +74,8 @@ export const resolveLaunchSurface = ({
     return "launch";
   }
 
-  const cityPosterPrefix = "city-poster-";
-  if (startParam.startsWith(cityPosterPrefix) && startParam.length > cityPosterPrefix.length) {
-    const cityPosterSlug = startParam.slice(cityPosterPrefix.length);
-    if (typeof window !== "undefined") {
-      const target = new URL("/offers", window.location.origin);
-      target.searchParams.set("event", cityPosterSlug);
-      window.location.assign(`${target.pathname}${target.search}`);
-    }
-    return "app";
-  }
+  // app-entry resolves the City Posters entry once, before mounting its independent shell.
+  if (cityPostersTelegramSlug(startParam)) return normalizedPath ? "app" : "launch";
   const master = parseMasterStartParam(startParam);
   const beautySlug = parseBeautyStartParam(startParam);
   const beautyAttribution = parseBeautyStartAttribution(startParam);
@@ -96,8 +90,8 @@ export const resolveLaunchSurface = ({
     return "app";
   }
   if (normalizedPath !== "") return "app";
-  // The Services intent is consumed at boot; returning home must not reopen it.
-  if (servicesMiniAppCatalogEntry(startParam)) return "launch";
+  // Signed domain intents are consumed at boot; returning home must not reopen them.
+  if (servicesMiniAppCatalogEntry(startParam) || (telegramStartParam && isValidInvitationEventId(telegramStartParam))) return "launch";
   if (startParam) return "app";
   if (hash === "#activities" || hash === "#services") return "app";
   return "launch";

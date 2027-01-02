@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { cityPostersTelegramSlug, cityPostersTelegramTarget } from "./city-posters/events/cityPostersEntryKind";
 
-const app = readFileSync(new URL("./App.tsx", import.meta.url), "utf8");
-
-describe("SHARE020 City Posters Telegram startapp deep link", () => {
-  it("routes city-poster start params to the exact City Posters event", () => {
-    expect(app).toContain('startParam?.startsWith("city-poster-")');
-    expect(app).toContain('const eventSlug = startParam.slice("city-poster-".length).trim()');
-    expect(app).toContain("window.location.assign(" + "`/city-posters?event=${encodeURIComponent(eventSlug)}`" + ")");
+describe("SHARE020 City Posters Telegram startapp routing", () => {
+  it("resolves existing City Posters and Offers tokens to the exact full page", () => {
+    expect(cityPostersTelegramSlug("city-poster-burger-street-festival")).toBe("burger-street-festival");
+    expect(cityPostersTelegramTarget("burger-street-festival", { vertical: "festivals" })).toBe("/city-posters?detail=burger-street-festival");
+    expect(cityPostersTelegramTarget("kino-days", { vertical: "cinema", subcategory: "promotion" })).toBe("/offers?event=kino-days");
+    expect(cityPostersTelegramTarget("local-offer", { subcategory: "offer" })).toBe("/offers?event=local-offer");
+    expect(cityPostersTelegramTarget("unknown", null)).toBe("/city-posters?detail=unknown");
   });
-
-  it("does not silently consume the City Posters start param", () => {
-    expect(app).not.toContain('if (startParam?.startsWith("city-poster-")) {\n      invitationHandled.current = true;\n      return;');
+  it("rejects malformed or external payloads and preserves the published legacy movie slug", () => {
+    for (const input of ["city-poster-", "city-poster-../admin", "city-poster-https://evil.test", "services", undefined]) expect(cityPostersTelegramSlug(input)).toBe("");
+    expect(cityPostersTelegramSlug("city-poster-cinema-vsichni-fotri-jsou-lotri-cs-olomouc-premiere-vsichni-")).toBe("cinema-vsichni-fotri-jsou-lotri-cs-olomouc-premiere-vsichni-");
   });
 });
