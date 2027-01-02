@@ -1,7 +1,7 @@
 import { buildFallbackQueueUrl, canReconcile, deletionEvidence, deletionReconcileBody, exactTargetCasUrl, isDueFallbackTarget, isExactReconcileReceipt, exactMessagePresent, fallbackDisposition, isExactDispositionReceipt, isDeleteForbidden, type FallbackReviewReason, type FallbackTarget } from "./city-posters-mtproto-consumer-core.ts";
 import { MemoryStorage } from "jsr:@mtcute/core@0.32.2";
 import { TelegramClient } from "jsr:@mtcute/deno@0.32.2";
-import { resolveCityTelegramChatId, resolveCityTelegramUsername } from "../api/_shared/telegram-city-publication-core.ts";
+import { resolveCityTelegramChatId, resolveCityTelegramUsername, resolveCityTelegramBeautyHealthTopicId } from "../api/_shared/telegram-city-publication-core.ts";
 
 type Row=FallbackTarget;
 const env=(n:string)=>{const v=Deno.env.get(n)?.trim();if(!v)throw new Error(`del000_missing_env:${n}`);return v};
@@ -78,6 +78,30 @@ try{
    try{await disposition(row,reason)}catch{failed++}
   }
  }
+  // MASTERS001 durable Telegram receipts share the existing DEL000 transport.
+  if(Deno.env.get("DEL000_MASTER_TELEGRAM_ENABLED")==="true"){
+    const call=async(name:string,args:Record<string,unknown>)=>{const r=await fetch(base+"/rest/v1/rpc/"+name,{method:"POST",headers,body:JSON.stringify(args)});if(!r.ok)throw Error("master_tg_rpc");return await r.json()};
+    const masters=await call("master_tg_del_queue",{p_limit:limit});
+    if(!Array.isArray(masters)||masters.length>limit)throw Error("master_tg_queue");
+    const me=await telegram.getMe();
+    for(const row of masters){
+      const chatId=resolveCityTelegramChatId(row.city_id),topicId=resolveCityTelegramBeautyHealthTopicId(row.city_id),username=resolveCityTelegramUsername(row.city_id);
+      if(!chatId||!topicId||!username||row.chat_id!==chatId||row.topic_id!==topicId||row.bot_id!==me.id||!Number.isSafeInteger(row.message_id)||row.message_id<=0){review++;continue;}
+      const exact={p_id:row.id,p_fingerprint:row.fingerprint,p_chat:chatId,p_topic:topicId,p_bot:row.bot_id,p_message:row.message_id};
+      let token:string|null=null;
+      try{
+        const destination=await telegram.getChat(username);if(destination.id!==chatId){review++;continue;}
+        token=await call("master_tg_del_claim",{...exact,p_version:row.version});if(typeof token!=="string"){conflicts++;continue;}
+        const before=exactMessagePresent(await telegram.getMessages(chatId,[row.message_id]),row.message_id);
+        if(!before){await call("master_tg_del_finish",{...exact,p_token:token,p_evidence:"needs_review"});review++;continue;}
+        await telegram.deleteMessagesById(chatId,[row.message_id]);
+        const after=exactMessagePresent(await telegram.getMessages(chatId,[row.message_id]),row.message_id);
+        if(!canReconcile(deletionEvidence(before,after,true))){await call("master_tg_del_finish",{...exact,p_token:token,p_evidence:"needs_review"});review++;continue;}
+        if(await call("master_tg_del_finish",{...exact,p_token:token,p_evidence:"confirmed_deleted"})!==true){conflicts++;continue;}
+        deleted++;
+      }catch{if(token)try{await call("master_tg_del_finish",{...exact,p_token:token,p_evidence:"needs_review"});}catch{/* Exact claim remains held for manual review. */}failed++;}
+    }
+  }
 }finally{await telegram.destroy()}
 const ok=ambiguous===0&&failed===0&&review===0&&deferred===0&&conflicts===0;
 console.log(JSON.stringify({ok,limit,checked:rows.length,deleted,initiallyAbsent,present,ambiguous,failed,review,blocked403,deferred,conflicts}));
