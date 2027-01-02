@@ -15,6 +15,12 @@ describe("resolveLaunchSurface", () => {
     expect(resolveLaunchSurface({ pathname: "/services", hash: "", search: "" })).toBe("app");
   });
 
+  it("keeps the boot-routed Services intent in the app but allows returning home", () => {
+    expect(resolveLaunchSurface({ pathname: "/services", hash: "", search: "", telegramStartParam: "services" })).toBe("app");
+    expect(resolveLaunchSurface({ pathname: "/", hash: "", search: "", telegramStartParam: "services" })).toBe("launch");
+    expect(resolveLaunchSurface({ pathname: "/", hash: "", search: "" })).toBe("launch");
+  });
+
   it("treats public catalogs and event entries as canonical guest app routes", () => {
     const activityId = "3b172dd9-d5e2-4328-86a4-d4107a6359fc";
     expect(isCanonicalGuestAppRoute("/activities")).toBe(true);

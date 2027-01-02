@@ -104,7 +104,7 @@ import {
 } from "./invitationLink";
 import { navigationCopy } from "./navigationCopy";
 import { closeOfferDetail } from "./offers/offerNavigation";
-import { isOffersDomainPath, isServicesDomainPath, shouldShowInternalHeader } from "./appDomainRoutes";
+import { isOffersDomainPath, isServicesDomainPath, servicesMiniAppCatalogEntry, shouldShowInternalHeader } from "./appDomainRoutes";
 import { EventWeatherStrip } from "./components/EventWeatherStrip";
 import { isOutdoorGenericActivity } from "./eventWeather";
 import { getEventSheetBackgroundStyle } from "./eventSheetBackground";
@@ -450,7 +450,7 @@ function App() {
     }
     const activityEntryIntent = resolveActivityEntryIntent(window.location);
     const pathId = activityEntryIntent?.activityId || "";
-    const parsedStartParam = startParam ? parseInvitationStartParam(startParam) : null;
+    const parsedStartParam = startParam && !servicesMiniAppCatalogEntry(startParam) ? parseInvitationStartParam(startParam) : null;
     if (parsedStartParam && !parsedStartParam.valid) {
       invitationHandled.current = true;
       showNotice(t.invalidInvitationLink);
